@@ -4,6 +4,13 @@ compatibility_date = "2026-10-01"
 
 [vars]
 ORIGENS = "https://geisbelly.github.io"
+# Endereço do site, para o Mercado Pago voltar à página do evento depois do pagamento.
+SITE_URL = "https://geisbelly.github.io/giotto-eventi"
+# Preço para publicar um evento, em centavos (2990 = R$ 29,90).
+PRECO_EVENTO_CENTAVOS = "2990"
+# Quem se cadastra (ou entra) com um destes e-mails vira admin. Separe por vírgula.
+ADMIN_EMAILS = ""
+# Segredos (npx wrangler secret put ...): CHAVE_EDICAO (chave antiga, vale como admin) e MP_ACCESS_TOKEN (Mercado Pago).
 
 [[d1_databases]]
 binding = "DB"

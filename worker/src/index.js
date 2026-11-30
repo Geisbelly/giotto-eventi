@@ -1,26 +1,49 @@
-// API das visitas: Cloudflare Worker + D1 (plano gratuito).
-// GET  /visitas            -> lista pública de visitas
-// GET  /verificar          -> 204 se a chave (header X-Chave) estiver certa
-// PUT  /visitas/:local_id  -> grava a visita (sem chave)
-// GET  /dados/:colecao     -> locais e fornecedores são públicos; eventos e confirmacoes exigem X-Chave (?evento=id filtra)
-// PUT  /dados/:colecao/:id -> locais e fornecedores sem chave (excluir exige X-Chave); eventos só com X-Chave;
-//                             confirmacoes sem chave só para um evento que existe, sem excluir nem trocar de evento
-// GET  /convite/:evento    -> só o que o convidado vê (?c=id do convidado traz o nome e os lugares dele)
+// API do Giotto Eventi: Cloudflare Worker + D1.
+//
+// Credencial: header X-Chave (ou Authorization: Bearer) com o token da sessão de uma conta, ou a chave de
+// edição antiga (CHAVE_EDICAO), que vale como admin e enxerga tudo como antes das contas.
+//
+// Contas
+//   GET  /config               -> preço por evento e se o pagamento está ligado (público)
+//   POST /conta/cadastro       -> { nome, email, senha } cria a conta e já entra
+//   POST /conta/entrar         -> { email, senha } devolve { token, usuario }
+//   POST /conta/sair           -> encerra a sessão do token enviado
+//   GET  /conta                -> quem está logado
+//   PUT  /conta                -> { nome?, senha_atual?, senha_nova? }
+//   GET  /verificar            -> 204 se a credencial vale
+//
+// Catálogo e planejamento
+//   GET  /visitas              -> avaliações de quem está logado (sem login, lista vazia)
+//   PUT  /visitas/:local_id    -> grava a avaliação de quem está logado
+//   GET  /dados/:colecao       -> locais e fornecedores são públicos; eventos só os da conta (?evento=id filtra confirmações)
+//   PUT  /dados/:colecao/:id   -> locais e fornecedores pedem login (excluir é do admin); eventos só do dono;
+//                                 confirmações do convidado sem login, só para evento publicado
+//   GET  /convite/:evento      -> só o que o convidado vê; rascunho só abre para o dono (402 para os outros)
+//
+// Pagamento por evento (Mercado Pago)
+//   POST /pagamentos/checkout  -> { evento } cria a cobrança e devolve { url } do checkout
+//   POST /pagamentos/conferir  -> { evento } consulta no Mercado Pago os pagamentos pendentes do evento
+//   POST /pagamentos/webhook   -> aviso do Mercado Pago; a API sempre confirma o pagamento direto no Mercado Pago
+//
+// Console de admin (papel admin ou chave antiga)
+//   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos
+//   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
+//   PUT  /admin/eventos/:id    -> { ativo?, dono_email? }
 
 const MAX_BYTES = 20_000;
 const MAX_BYTES_DADOS = 300_000;
 const MAX_HTML = 200_000; // campos *_html (modelo de convite feito pelo organizador)
-// ler/gravar: 'livre' = sem chave; 'chave' = exige X-Chave. Excluir (removido: true) sempre exige a chave.
-// Eventos têm dados pessoais (contato, convidados, idades, orçamento): só quem tem a chave lê ou grava.
-// confirmacoes = respostas dos convidados. O convidado grava sem chave pelo convite; a lista só sai com a chave.
-const COLECOES = {
-  locais: { ler: 'livre', gravar: 'livre' },
-  fornecedores: { ler: 'livre', gravar: 'livre' },
-  eventos: { ler: 'chave', gravar: 'chave' },
-  confirmacoes: { ler: 'chave', gravar: 'livre' },
-};
+const SESSAO_DIAS = 30;
+const PRECO_PADRAO = 2990; // centavos
+const MP = 'https://api.mercadopago.com';
+// Catálogo: público para ler, gravar pede login. Eventos e confirmações têm regras próprias abaixo.
+const COLECOES = ['locais', 'fornecedores', 'eventos', 'confirmacoes'];
 const RE_ID = /^[a-z0-9-]{1,80}$/;
+const RE_EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const enc = new TextEncoder();
+const agora = () => new Date().toISOString();
 
+/* ============ utilidades ============ */
 async function registro(env, col, id) {
   const r = await env.DB.prepare('SELECT dados FROM registros WHERE colecao = ?1 AND id = ?2').bind(col, id).first();
   return r ? JSON.parse(r.dados) : null;
@@ -47,8 +70,8 @@ function cors(env, req) {
   const ok = permitidas.includes(origem) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origem);
   return {
     'Access-Control-Allow-Origin': ok ? origem : permitidas[0] || '',
-    'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Chave',
+    'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Chave, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -60,22 +83,89 @@ function json(dados, status, headers) {
   });
 }
 
-async function chaveOk(req, env) {
-  const recebida = req.headers.get('X-Chave') || '';
-  if (!env.CHAVE_EDICAO || !recebida) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(recebida)),
-    crypto.subtle.digest('SHA-256', enc.encode(env.CHAVE_EDICAO)),
+async function lerJson(req, max = MAX_BYTES) {
+  const corpo = await req.text();
+  if (corpo.length > max) return { erro: 'muito grande', status: 413 };
+  try {
+    const d = JSON.parse(corpo || '{}');
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return { erro: 'formato inválido', status: 400 };
+    return { d };
+  } catch { return { erro: 'json inválido', status: 400 }; }
+}
+
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64url = (buf) => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function sha256(txt) { return new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(txt))); }
+const hex = (u8) => [...u8].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function iguais(a, b) {
+  const [x, y] = await Promise.all([sha256(a), sha256(b)]);
+  return crypto.subtle.timingSafeEqual(x, y);
+}
+
+/* ============ senhas e sessões ============ */
+// PBKDF2-SHA256. O Worker aceita até 100 mil iterações; o número fica gravado junto para poder mudar depois.
+async function derivar(senha, sal, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: iter }, k, 256));
+}
+async function hashSenha(senha, env) {
+  const iter = Math.min(100_000, Math.max(10_000, Number(env.PBKDF2_ITER) || 100_000));
+  const sal = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${iter}$${b64(sal)}$${b64(await derivar(senha, sal, iter))}`;
+}
+async function senhaConfere(senha, guardada) {
+  const [alg, it, s, h] = String(guardada || '').split('$');
+  if (alg !== 'pbkdf2' || !it || !s || !h) return false;
+  const calc = await derivar(senha, deB64(s), Number(it));
+  const esp = deB64(h);
+  return calc.length === esp.length && crypto.subtle.timingSafeEqual(calc, esp);
+}
+async function criarSessao(env, usuarioId) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const expira = new Date(Date.now() + SESSAO_DIAS * 864e5).toISOString();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessoes WHERE expira_em < ?1').bind(agora()),
+    env.DB.prepare('INSERT INTO sessoes (token, usuario_id, criado_em, expira_em) VALUES (?1, ?2, ?3, ?4)')
+      .bind(hex(await sha256(token)), usuarioId, agora(), expira),
+    env.DB.prepare('UPDATE usuarios SET ultimo_acesso = ?1 WHERE id = ?2').bind(agora(), usuarioId),
   ]);
-  return crypto.subtle.timingSafeEqual(a, b);
+  return token;
+}
+const credencial = (req) => req.headers.get('X-Chave') || (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+
+// Quem fez o pedido: null, a chave antiga ({ tipo: 'legado', admin }) ou uma conta ({ tipo: 'usuario', ... }).
+async function autenticar(req, env) {
+  const c = credencial(req);
+  if (!c || c.length > 300) return null;
+  if (env.CHAVE_EDICAO && (await iguais(c, env.CHAVE_EDICAO))) return { tipo: 'legado', admin: true, id: null, nome: 'Chave de edição' };
+  const r = await env.DB.prepare(
+    `SELECT u.id, u.email, u.nome, u.papel, u.bloqueado, s.expira_em FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = ?1`,
+  ).bind(hex(await sha256(c))).first();
+  if (!r || r.bloqueado || r.expira_em < agora()) return null;
+  return { tipo: 'usuario', id: r.id, email: r.email, nome: r.nome, papel: r.papel, admin: r.papel === 'admin' };
+}
+const adminEmails = (env) => (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const usuarioPublico = (u) => ({ id: u.id, email: u.email, nome: u.nome, papel: u.papel, ...(u.tipo === 'legado' ? { legado: true } : {}) });
+const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
+const configPublica = (env) => ({ preco_evento_centavos: preco(env), pagamento: !!env.MP_ACCESS_TOKEN });
+
+/* ============ dono e situação dos eventos ============ */
+const contaEvento = (env, id) => env.DB.prepare('SELECT * FROM eventos_conta WHERE evento_id = ?1').bind(id).first();
+// Sem linha em eventos_conta = evento do tempo da chave antiga: segue publicado e só o admin mexe.
+const eventoAtivo = (conta) => !conta || conta.ativo === 1;
+const situacao = (conta) => ({ ativo: eventoAtivo(conta), origem: conta ? conta.origem || (conta.ativo ? 'admin' : 'rascunho') : 'legado' });
+function gereEvento(quem, conta) {
+  if (!quem) return false;
+  if (quem.admin) return true;
+  return !!conta && conta.usuario_id === quem.id;
 }
 
 // Data da gravação: aceita a do aparelho, mas nunca no futuro (senão travaria as edições seguintes).
 function quando(v) {
-  const agora = Date.now();
   const t = typeof v === 'string' ? Date.parse(v) : NaN;
-  return new Date(isNaN(t) || t > agora ? agora : t).toISOString();
+  const n = Date.now();
+  return new Date(isNaN(t) || t > n ? n : t).toISOString();
 }
 
 function limpar(d) {
@@ -120,103 +210,457 @@ function limparGenerico(v, nivel = 0) {
   return null;
 }
 
-export default {
-  async fetch(req, env) {
-    const h = cors(env, req);
-    const url = new URL(req.url);
-    const partes = url.pathname.split('/').filter(Boolean);
+async function gravarRegistro(env, col, id, dados) {
+  const em = quando(dados.atualizado_em);
+  const limpo = { ...limparGenerico(dados), id, removido: dados.removido === true };
+  await env.DB.prepare(
+    `INSERT INTO registros (colecao, id, dados, atualizado_em) VALUES (?1, ?2, ?3, ?4)
+     ON CONFLICT(colecao, id) DO UPDATE SET dados = excluded.dados, atualizado_em = excluded.atualizado_em
+     WHERE excluded.atualizado_em >= registros.atualizado_em`,
+  ).bind(col, id, JSON.stringify(limpo), em).run();
+  return { limpo, em };
+}
 
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+/* ============ pagamentos (Mercado Pago) ============ */
+const STATUS_MP = {
+  approved: 'aprovado', authorized: 'pendente', pending: 'pendente', in_process: 'pendente', in_mediation: 'pendente',
+  rejected: 'recusado', cancelled: 'cancelado', refunded: 'reembolsado', charged_back: 'reembolsado',
+};
+const mp = (env, caminho, init = {}) => fetch(`${MP}${caminho}`, {
+  ...init, headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+});
 
-    if (req.method === 'GET' && partes[0] === 'visitas' && partes.length === 1) {
-      const { results } = await env.DB.prepare('SELECT local_id, dados, atualizado_em FROM visitas').all();
-      return json(results.map((r) => ({ ...r, dados: JSON.parse(r.dados) })), 200, { ...h, 'Cache-Control': 'no-store' });
+// Aplica um pagamento lido do Mercado Pago (nunca do corpo do aviso): atualiza o registro e publica ou recolhe o evento.
+async function aplicarPagamento(env, p) {
+  const pg = p && p.external_reference ? await env.DB.prepare('SELECT * FROM pagamentos WHERE id = ?1').bind(String(p.external_reference)).first() : null;
+  if (!pg) return null;
+  let st = STATUS_MP[p.status] || 'pendente';
+  const valorOk = p.currency_id === 'BRL' && Math.round(Number(p.transaction_amount) * 100) >= pg.valor_centavos;
+  if (st === 'aprovado' && !valorOk) st = 'recusado';
+  const em = agora();
+  const ops = [env.DB.prepare('UPDATE pagamentos SET status = ?1, provedor_ref = ?2, atualizado_em = ?3 WHERE id = ?4').bind(st, String(p.id), em, pg.id)];
+  if (st === 'aprovado') {
+    ops.push(env.DB.prepare(`UPDATE eventos_conta SET ativo = 1, origem = 'pagamento', ativado_em = coalesce(ativado_em, ?1) WHERE evento_id = ?2`).bind(em, pg.evento_id));
+  } else if (st === 'reembolsado') {
+    // Devolvido: o convite sai do ar se esse era o único pagamento aprovado e não foi o admin que liberou.
+    ops.push(env.DB.prepare(
+      `UPDATE eventos_conta SET ativo = 0 WHERE evento_id = ?1 AND origem = 'pagamento'
+       AND NOT EXISTS (SELECT 1 FROM pagamentos WHERE evento_id = ?1 AND id != ?2 AND status = 'aprovado')`,
+    ).bind(pg.evento_id, pg.id));
+  }
+  await env.DB.batch(ops);
+  return st;
+}
+async function conferirNoMp(env, mpId) {
+  const r = await mp(env, `/v1/payments/${encodeURIComponent(mpId)}`);
+  if (!r.ok) return null;
+  return aplicarPagamento(env, await r.json());
+}
+
+/* ============ rotas ============ */
+async function rotasConta(req, env, partes, h, quem) {
+  if (req.method === 'POST' && partes[1] === 'cadastro') {
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    const email = String(d.email || '').trim().toLowerCase();
+    const nome = String(d.nome || '').trim().slice(0, 120);
+    const senha = String(d.senha || '');
+    if (!RE_EMAIL.test(email)) return json({ erro: 'e-mail inválido' }, 400, h);
+    if (!nome) return json({ erro: 'informe o nome' }, 400, h);
+    if (senha.length < 8 || senha.length > 200) return json({ erro: 'a senha precisa ter pelo menos 8 caracteres' }, 400, h);
+    if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?1').bind(email).first()) return json({ erro: 'e-mail já cadastrado' }, 409, h);
+    const u = { id: crypto.randomUUID(), email, nome, papel: adminEmails(env).includes(email) ? 'admin' : 'cliente' };
+    await env.DB.prepare('INSERT INTO usuarios (id, email, nome, senha, papel, bloqueado, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)')
+      .bind(u.id, u.email, u.nome, await hashSenha(senha, env), u.papel, agora()).run();
+    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...configPublica(env) }, 201, h);
+  }
+  if (req.method === 'POST' && partes[1] === 'entrar') {
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    const email = String(d.email || '').trim().toLowerCase();
+    const u = await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?1').bind(email).first();
+    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) return json({ erro: 'e-mail ou senha incorretos' }, 401, h);
+    if (u.bloqueado) return json({ erro: 'conta bloqueada' }, 403, h);
+    // E-mail que entrou depois em ADMIN_EMAILS vira admin no próximo login.
+    if (u.papel !== 'admin' && adminEmails(env).includes(email)) {
+      u.papel = 'admin';
+      await env.DB.prepare("UPDATE usuarios SET papel = 'admin' WHERE id = ?1").bind(u.id).run();
     }
-
-    if (req.method === 'GET' && partes[0] === 'verificar') {
-      return json(null, (await chaveOk(req, env)) ? 204 : 401, h);
+    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...configPublica(env) }, 200, h);
+  }
+  if (req.method === 'POST' && partes[1] === 'sair') {
+    const c = credencial(req);
+    if (c) await env.DB.prepare('DELETE FROM sessoes WHERE token = ?1').bind(hex(await sha256(c))).run();
+    return json(null, 204, h);
+  }
+  if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
+  if (req.method === 'GET' && partes.length === 1) return json({ usuario: usuarioPublico(quem), ...configPublica(env) }, 200, { ...h, 'Cache-Control': 'no-store' });
+  if (req.method === 'PUT' && partes.length === 1) {
+    if (quem.tipo !== 'usuario') return json({ erro: 'a chave antiga não tem conta para editar' }, 400, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    if (typeof d.nome === 'string' && d.nome.trim()) {
+      await env.DB.prepare('UPDATE usuarios SET nome = ?1 WHERE id = ?2').bind(d.nome.trim().slice(0, 120), quem.id).run();
     }
+    if (d.senha_nova != null) {
+      const nova = String(d.senha_nova);
+      if (nova.length < 8 || nova.length > 200) return json({ erro: 'a senha precisa ter pelo menos 8 caracteres' }, 400, h);
+      const u = await env.DB.prepare('SELECT senha FROM usuarios WHERE id = ?1').bind(quem.id).first();
+      if (!(await senhaConfere(String(d.senha_atual || ''), u.senha))) return json({ erro: 'senha atual incorreta' }, 401, h);
+      // Troca a senha e derruba as outras sessões.
+      await env.DB.batch([
+        env.DB.prepare('UPDATE usuarios SET senha = ?1 WHERE id = ?2').bind(await hashSenha(nova, env), quem.id),
+        env.DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1 AND token != ?2').bind(quem.id, hex(await sha256(credencial(req)))),
+      ]);
+    }
+    const u = await env.DB.prepare('SELECT id, email, nome, papel FROM usuarios WHERE id = ?1').bind(quem.id).first();
+    return json({ usuario: usuarioPublico(u) }, 200, h);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
 
-    if (req.method === 'PUT' && partes[0] === 'visitas' && partes.length === 2) {
-      const id = decodeURIComponent(partes[1]);
-      if (!/^[a-z0-9-]{1,80}$/.test(id)) return json({ erro: 'id inválido' }, 400, h);
-      const corpo = await req.text();
-      if (corpo.length > MAX_BYTES) return json({ erro: 'muito grande' }, 413, h);
-      let dados;
-      try { dados = JSON.parse(corpo); } catch { return json({ erro: 'json inválido' }, 400, h); }
-      const em = quando(dados.atualizado_em);
+async function rotasPagamento(req, env, partes, h, quem, url) {
+  if (req.method === 'POST' && partes[1] === 'webhook') {
+    // O aviso só diz qual pagamento mudou; o status vem sempre do próprio Mercado Pago.
+    let tipo = url.searchParams.get('type') || url.searchParams.get('topic') || '';
+    let id = url.searchParams.get('data.id') || url.searchParams.get('id') || '';
+    try { const b = JSON.parse(await req.text() || '{}'); tipo = tipo || b.type || b.topic || ''; id = id || (b.data && b.data.id) || ''; } catch { /* sem corpo */ }
+    if (tipo === 'payment' && id && env.MP_ACCESS_TOKEN && /^\d{1,30}$/.test(String(id))) await conferirNoMp(env, String(id));
+    return json({ ok: true }, 200, h);
+  }
+  if (!quem || quem.tipo !== 'usuario') return json({ erro: 'entre na sua conta' }, 401, h);
+  const { d, erro, status } = await lerJson(req);
+  if (erro) return json({ erro }, status, h);
+  const evId = String(d.evento || '');
+  if (!RE_ID.test(evId)) return json({ erro: 'id inválido' }, 400, h);
+  const conta = await contaEvento(env, evId);
+  if (!conta || !gereEvento(quem, conta)) return json({ erro: 'evento de outra conta' }, 403, h);
+
+  if (req.method === 'POST' && partes[1] === 'checkout') {
+    if (conta.ativo) return json({ erro: 'evento já publicado', conta: situacao(conta) }, 409, h);
+    if (!env.MP_ACCESS_TOKEN) return json({ erro: 'pagamento não configurado' }, 503, h);
+    const ev = await registro(env, 'eventos', evId);
+    if (!ev || ev.removido) return json({ erro: 'evento não encontrado' }, 404, h);
+    const pid = crypto.randomUUID();
+    const valor = preco(env);
+    const site = (env.SITE_URL || '').replace(/\/+$/, '');
+    const volta = `${site}/#evento/${evId}`;
+    const r = await mp(env, '/checkout/preferences', {
+      method: 'POST', headers: { 'X-Idempotency-Key': pid },
+      body: JSON.stringify({
+        items: [{ id: 'evento', title: `Giotto Eventi: ${String(ev.nome || 'evento').slice(0, 200)}`, quantity: 1, unit_price: valor / 100, currency_id: 'BRL' }],
+        payer: { email: quem.email },
+        external_reference: pid,
+        notification_url: `${url.origin}/pagamentos/webhook`,
+        ...(site ? { back_urls: { success: volta, pending: volta, failure: volta }, auto_return: 'approved' } : {}),
+        statement_descriptor: 'GIOTTOEVENTI',
+      }),
+    });
+    if (!r.ok) return json({ erro: 'o Mercado Pago recusou a cobrança agora' }, 502, h);
+    const pref = await r.json();
+    await env.DB.prepare(
+      `INSERT INTO pagamentos (id, usuario_id, evento_id, valor_centavos, status, provedor, provedor_ref, criado_em, atualizado_em)
+       VALUES (?1, ?2, ?3, ?4, 'pendente', 'mercadopago', ?5, ?6, ?6)`,
+    ).bind(pid, quem.id, evId, valor, String(pref.id || ''), agora()).run();
+    return json({ url: pref.init_point, pagamento: pid }, 201, h);
+  }
+  if (req.method === 'POST' && partes[1] === 'conferir') {
+    // Para quando o aviso do Mercado Pago atrasa: procura os pagamentos pendentes do evento lá.
+    if (env.MP_ACCESS_TOKEN && !conta.ativo) {
+      const { results } = await env.DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' ORDER BY criado_em DESC LIMIT 5").bind(evId).all();
+      for (const { id } of results) {
+        const r = await mp(env, `/v1/payments/search?external_reference=${encodeURIComponent(id)}&sort=date_created&criteria=desc`);
+        if (!r.ok) continue;
+        for (const p of (await r.json()).results || []) await aplicarPagamento(env, p);
+      }
+    }
+    return json({ conta: situacao(await contaEvento(env, evId)) }, 200, h);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
+
+async function rotasAdmin(req, env, partes, h, quem) {
+  if (!quem || !quem.admin) return json({ erro: 'só para administradores' }, quem ? 403 : 401, h);
+  const sem = { ...h, 'Cache-Control': 'no-store' };
+  const DB = env.DB;
+  if (req.method === 'GET' && partes[1] === 'resumo') {
+    const [u, e, p] = await Promise.all([
+      DB.prepare("SELECT count(*) n, sum(papel = 'admin') admins, sum(bloqueado) bloqueados FROM usuarios").first(),
+      DB.prepare(`SELECT count(*) total, sum(c.evento_id IS NULL) legado, sum(c.ativo = 1) ativos, sum(c.ativo = 0) rascunhos
+                  FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id
+                  WHERE r.colecao = 'eventos' AND coalesce(json_extract(r.dados, '$.removido'), 0) = 0`).first(),
+      DB.prepare("SELECT sum(status = 'aprovado') aprovados, sum(status = 'pendente') pendentes, sum(CASE WHEN status = 'aprovado' THEN valor_centavos ELSE 0 END) receita FROM pagamentos").first(),
+    ]);
+    return json({
+      usuarios: { total: u.n || 0, admins: u.admins || 0, bloqueados: u.bloqueados || 0 },
+      eventos: { total: e.total || 0, ativos: e.ativos || 0, rascunhos: e.rascunhos || 0, legado: e.legado || 0 },
+      pagamentos: { aprovados: p.aprovados || 0, pendentes: p.pendentes || 0, receita_centavos: p.receita || 0 },
+      ...configPublica(env),
+    }, 200, sem);
+  }
+  if (req.method === 'GET' && partes[1] === 'usuarios') {
+    const { results } = await DB.prepare(
+      `SELECT u.id, u.email, u.nome, u.papel, u.bloqueado, u.criado_em, u.ultimo_acesso,
+        (SELECT count(*) FROM eventos_conta c WHERE c.usuario_id = u.id) eventos,
+        (SELECT count(*) FROM eventos_conta c WHERE c.usuario_id = u.id AND c.ativo = 1) ativos,
+        (SELECT coalesce(sum(valor_centavos), 0) FROM pagamentos p WHERE p.usuario_id = u.id AND p.status = 'aprovado') pago_centavos
+       FROM usuarios u ORDER BY u.criado_em DESC`,
+    ).all();
+    return json(results.map((r) => ({ ...r, bloqueado: !!r.bloqueado })), 200, sem);
+  }
+  if (req.method === 'PUT' && partes[1] === 'usuarios' && partes.length === 3) {
+    const id = decodeURIComponent(partes[2]);
+    const u = await DB.prepare('SELECT id FROM usuarios WHERE id = ?1').bind(id).first();
+    if (!u) return json({ erro: 'usuário não encontrado' }, 404, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    const ops = [];
+    if (id === quem.id && (d.papel === 'cliente' || d.bloqueado === true)) return json({ erro: 'você não pode tirar o próprio acesso' }, 400, h);
+    if (d.papel === 'admin' || d.papel === 'cliente') ops.push(DB.prepare('UPDATE usuarios SET papel = ?1 WHERE id = ?2').bind(d.papel, id));
+    if (typeof d.bloqueado === 'boolean') {
+      ops.push(DB.prepare('UPDATE usuarios SET bloqueado = ?1 WHERE id = ?2').bind(d.bloqueado ? 1 : 0, id));
+      if (d.bloqueado) ops.push(DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1').bind(id));
+    }
+    if (d.senha != null) {
+      const s = String(d.senha);
+      if (s.length < 8 || s.length > 200) return json({ erro: 'a senha precisa ter pelo menos 8 caracteres' }, 400, h);
+      ops.push(DB.prepare('UPDATE usuarios SET senha = ?1 WHERE id = ?2').bind(await hashSenha(s, env), id));
+      ops.push(DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1').bind(id));
+    }
+    if (ops.length) await DB.batch(ops);
+    return json({ ok: true }, 200, h);
+  }
+  if (req.method === 'GET' && partes[1] === 'eventos') {
+    const { results } = await DB.prepare(
+      `SELECT r.id, json_extract(r.dados, '$.nome') nome, json_extract(r.dados, '$.data') data, json_extract(r.dados, '$.tipo') tipo,
+        coalesce(json_extract(r.dados, '$.removido'), 0) removido, r.atualizado_em,
+        c.evento_id conta_id, c.ativo, c.origem, c.ativado_em, c.criado_em, u.id dono_id, u.email dono_email, u.nome dono_nome,
+        (SELECT count(*) FROM registros x WHERE x.colecao = 'confirmacoes' AND json_extract(x.dados, '$.evento') = r.id
+          AND coalesce(json_extract(x.dados, '$.removido'), 0) = 0) respostas
+       FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id LEFT JOIN usuarios u ON u.id = c.usuario_id
+       WHERE r.colecao = 'eventos' ORDER BY r.atualizado_em DESC`,
+    ).all();
+    return json(results.map((r) => {
+      const conta = r.conta_id ? { ativo: r.ativo, origem: r.origem } : null;
+      return {
+        id: r.id, nome: r.nome || '', data: r.data || '', tipo: r.tipo || '', removido: !!r.removido, atualizado_em: r.atualizado_em,
+        respostas: r.respostas, criado_em: r.criado_em || null, ativado_em: r.ativado_em || null,
+        dono: r.dono_id ? { id: r.dono_id, email: r.dono_email, nome: r.dono_nome } : null, ...situacao(conta),
+      };
+    }), 200, sem);
+  }
+  if (req.method === 'PUT' && partes[1] === 'eventos' && partes.length === 3) {
+    const id = decodeURIComponent(partes[2]);
+    if (!RE_ID.test(id) || !(await registro(env, 'eventos', id))) return json({ erro: 'evento não encontrado' }, 404, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    let conta = await contaEvento(env, id);
+    if (!conta) {
+      // Evento legado ganha uma linha de controle e continua publicado.
+      await DB.prepare("INSERT OR IGNORE INTO eventos_conta (evento_id, usuario_id, ativo, origem, ativado_em, criado_em) VALUES (?1, NULL, 1, 'legado', ?2, ?2)").bind(id, agora()).run();
+      conta = await contaEvento(env, id);
+    }
+    if (typeof d.dono_email === 'string') {
+      const email = d.dono_email.trim().toLowerCase();
+      const u = email ? await DB.prepare('SELECT id FROM usuarios WHERE email = ?1').bind(email).first() : null;
+      if (email && !u) return json({ erro: 'nenhuma conta com esse e-mail' }, 404, h);
+      await DB.prepare('UPDATE eventos_conta SET usuario_id = ?1 WHERE evento_id = ?2').bind(u ? u.id : null, id).run();
+    }
+    if (typeof d.ativo === 'boolean' && d.ativo !== (conta.ativo === 1)) {
+      await DB.prepare(d.ativo
+        ? "UPDATE eventos_conta SET ativo = 1, origem = 'admin', ativado_em = coalesce(ativado_em, ?1) WHERE evento_id = ?2"
+        : 'UPDATE eventos_conta SET ativo = 0, origem = NULL WHERE evento_id = ?2').bind(agora(), id).run();
+    }
+    return json({ ok: true, conta: situacao(await contaEvento(env, id)) }, 200, h);
+  }
+  if (req.method === 'GET' && partes[1] === 'pagamentos') {
+    const { results } = await DB.prepare(
+      `SELECT p.*, u.email, json_extract(r.dados, '$.nome') evento_nome FROM pagamentos p
+       LEFT JOIN usuarios u ON u.id = p.usuario_id LEFT JOIN registros r ON r.colecao = 'eventos' AND r.id = p.evento_id
+       ORDER BY p.criado_em DESC LIMIT 500`,
+    ).all();
+    return json(results, 200, sem);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
+
+async function rotasVisitas(req, env, partes, h, quem) {
+  if (req.method === 'GET' && partes.length === 1) {
+    let linhas = [];
+    if (quem && quem.tipo === 'legado') {
+      linhas = (await env.DB.prepare('SELECT local_id, dados, atualizado_em FROM visitas').all()).results;
+    } else if (quem) {
+      linhas = (await env.DB.prepare('SELECT local_id, dados, atualizado_em FROM visitas_usuario WHERE usuario_id = ?1').bind(quem.id).all()).results;
+      // O admin herda as avaliações do tempo da chave antiga que ainda não regravou na própria conta.
+      if (quem.admin) {
+        const tem = new Set(linhas.map((l) => l.local_id));
+        const antigas = (await env.DB.prepare('SELECT local_id, dados, atualizado_em FROM visitas').all()).results;
+        linhas = linhas.concat(antigas.filter((l) => !tem.has(l.local_id)));
+      }
+    }
+    return json(linhas.map((r) => ({ ...r, dados: JSON.parse(r.dados) })), 200, { ...h, 'Cache-Control': 'no-store' });
+  }
+  if (req.method === 'PUT' && partes.length === 2) {
+    if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
+    const id = decodeURIComponent(partes[1]);
+    if (!RE_ID.test(id)) return json({ erro: 'id inválido' }, 400, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    const em = quando(d.atualizado_em);
+    const dados = JSON.stringify(limpar(d));
+    if (quem.tipo === 'legado') {
       await env.DB.prepare(
         `INSERT INTO visitas (local_id, dados, atualizado_em) VALUES (?1, ?2, ?3)
          ON CONFLICT(local_id) DO UPDATE SET dados = excluded.dados, atualizado_em = excluded.atualizado_em
          WHERE excluded.atualizado_em >= visitas.atualizado_em`,
-      ).bind(id, JSON.stringify(limpar(dados)), em).run();
-      return json({ ok: true }, 200, h);
+      ).bind(id, dados, em).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO visitas_usuario (usuario_id, local_id, dados, atualizado_em) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(usuario_id, local_id) DO UPDATE SET dados = excluded.dados, atualizado_em = excluded.atualizado_em
+         WHERE excluded.atualizado_em >= visitas_usuario.atualizado_em`,
+      ).bind(quem.id, id, dados, em).run();
+    }
+    return json({ ok: true }, 200, h);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
+
+async function rotaConvite(env, id, url, h, quem) {
+  if (!RE_ID.test(id)) return json({ erro: 'id inválido' }, 400, h);
+  const ev = await registro(env, 'eventos', id);
+  if (!ev || ev.removido) return json({ erro: 'não encontrado' }, 404, h);
+  const conta = await contaEvento(env, id);
+  // Rascunho (ainda não pago): só o dono vê, para conferir como fica.
+  const rascunho = !eventoAtivo(conta);
+  if (rascunho && !gereEvento(quem, conta)) return json({ erro: 'convite não publicado' }, 402, h);
+  // Presentes já reservados: só qual presente e o id da resposta, sem nome de quem reservou.
+  const { results } = await env.DB.prepare(
+    "SELECT id, dados FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') = ?1",
+  ).bind(id).all();
+  const reservas = results.map((r) => ({ id: r.id, d: JSON.parse(r.dados) }))
+    .filter((r) => r.d.presente && r.d.resposta !== 'nao' && !r.d.removido)
+    .map((r) => ({ id: r.id, presente: r.d.presente }));
+  return json({ evento: eventoPublico({ ...ev, id }, url.searchParams.get('c') || ''), reservas, rascunho }, 200, { ...h, 'Cache-Control': 'no-store' });
+}
+
+async function rotasDados(req, env, partes, h, quem, url) {
+  const col = partes[1];
+  const sem = { ...h, 'Cache-Control': 'no-store' };
+  const linhas = (results) => results.map((r) => ({ id: r.id, dados: JSON.parse(r.dados), atualizado_em: r.atualizado_em }));
+
+  if (req.method === 'GET' && partes.length === 2) {
+    if (col === 'locais' || col === 'fornecedores') {
+      return json(linhas((await env.DB.prepare('SELECT id, dados, atualizado_em FROM registros WHERE colecao = ?1').bind(col).all()).results), 200, sem);
+    }
+    if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
+    if (col === 'eventos') {
+      // Conta comum: só os seus. Admin: os seus e os legados. Chave antiga: todos.
+      const filtro = quem.tipo === 'legado' ? '1 = 1' : quem.admin ? '(c.usuario_id = ?1 OR c.evento_id IS NULL)' : 'c.usuario_id = ?1';
+      const st = env.DB.prepare(
+        `SELECT r.id, r.dados, r.atualizado_em, c.evento_id conta_id, c.ativo, c.origem
+         FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id WHERE r.colecao = 'eventos' AND ${filtro}`,
+      );
+      const { results } = await (quem.tipo === 'legado' ? st : st.bind(quem.id)).all();
+      return json(results.map((r) => ({
+        id: r.id, dados: JSON.parse(r.dados), atualizado_em: r.atualizado_em,
+        conta: situacao(r.conta_id ? { ativo: r.ativo, origem: r.origem } : null),
+      })), 200, sem);
+    }
+    // confirmacoes
+    const ev = url.searchParams.get('evento');
+    if (ev && RE_ID.test(ev)) {
+      if (!gereEvento(quem, await contaEvento(env, ev))) return json({ erro: 'evento de outra conta' }, 403, h);
+      const { results } = await env.DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') = ?1").bind(ev).all();
+      return json(linhas(results), 200, sem);
+    }
+    if (!quem.admin) return json({ erro: 'informe o evento' }, 400, h);
+    return json(linhas((await env.DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'confirmacoes'").all()).results), 200, sem);
+  }
+
+  if (req.method === 'PUT' && partes.length === 3) {
+    const id = decodeURIComponent(partes[2]);
+    if (!RE_ID.test(id)) return json({ erro: 'id inválido' }, 400, h);
+    const { d: dados, erro, status } = await lerJson(req, MAX_BYTES_DADOS);
+    if (erro) return json({ erro }, status, h);
+
+    if (col === 'locais' || col === 'fornecedores') {
+      if (!quem) return json({ erro: 'entre na sua conta para cadastrar ou editar' }, 401, h);
+      if (dados.removido === true && !quem.admin) return json({ erro: 'só o admin exclui do catálogo' }, 403, h);
+      dados.editado_por = quem.id || 'chave';
+      const { limpo, em } = await gravarRegistro(env, col, id, dados);
+      return json({ ok: true, item: limpo, atualizado_em: em }, 200, h);
     }
 
-    if (req.method === 'GET' && partes[0] === 'convite' && partes.length === 2) {
-      const id = decodeURIComponent(partes[1]);
-      if (!RE_ID.test(id)) return json({ erro: 'id inválido' }, 400, h);
-      const ev = await registro(env, 'eventos', id);
-      if (!ev || ev.removido) return json({ erro: 'não encontrado' }, 404, h);
-      // Presentes já reservados: só qual presente e o id da resposta, sem nome de quem reservou.
-      const { results } = await env.DB.prepare(
-        "SELECT id, dados FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') = ?1",
-      ).bind(id).all();
-      const reservas = results.map((r) => ({ id: r.id, d: JSON.parse(r.dados) }))
-        .filter((r) => r.d.presente && r.d.resposta !== 'nao' && !r.d.removido)
-        .map((r) => ({ id: r.id, presente: r.d.presente }));
-      return json({ evento: eventoPublico({ ...ev, id }, url.searchParams.get('c') || ''), reservas }, 200, { ...h, 'Cache-Control': 'no-store' });
-    }
-
-    if (partes[0] === 'dados' && COLECOES[partes[1]]) {
-      const col = partes[1];
-      if (req.method === 'GET' && partes.length === 2) {
-        if (COLECOES[col].ler !== 'livre' && !(await chaveOk(req, env))) return json({ erro: 'chave inválida' }, 401, h);
-        const ev = url.searchParams.get('evento');
-        const { results } = ev && RE_ID.test(ev)
-          ? await env.DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = ?1 AND json_extract(dados, '$.evento') = ?2").bind(col, ev).all()
-          : await env.DB.prepare('SELECT id, dados, atualizado_em FROM registros WHERE colecao = ?1').bind(col).all();
-        return json(results.map((r) => ({ ...r, dados: JSON.parse(r.dados) })), 200, { ...h, 'Cache-Control': 'no-store' });
-      }
-      if (req.method === 'PUT' && partes.length === 3) {
-        const id = decodeURIComponent(partes[2]);
-        if (!/^[a-z0-9-]{1,80}$/.test(id)) return json({ erro: 'id inválido' }, 400, h);
-        const corpo = await req.text();
-        if (corpo.length > MAX_BYTES_DADOS) return json({ erro: 'muito grande' }, 413, h);
-        let dados;
-        try { dados = JSON.parse(corpo); } catch { return json({ erro: 'json inválido' }, 400, h); }
-        if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return json({ erro: 'formato inválido' }, 400, h);
-        const temChave = await chaveOk(req, env);
-        if ((COLECOES[col].gravar !== 'livre' || dados.removido === true) && !temChave) return json({ erro: 'chave inválida' }, 401, h);
-        if (col === 'confirmacoes' && !temChave) {
-          // Convidado: a resposta precisa ser de um evento que existe e não pode mudar de evento.
-          const evId = String(dados.evento || '');
-          const ev = RE_ID.test(evId) ? await registro(env, 'eventos', evId) : null;
-          if (!ev || ev.removido) return json({ erro: 'evento não encontrado' }, 404, h);
-          const antes = await registro(env, 'confirmacoes', id);
-          if (antes && (antes.evento !== evId || antes.removido)) return json({ erro: 'resposta de outro evento' }, 409, h);
-          // O mesmo presente não pode ficar com duas pessoas.
-          const pres = typeof dados.presente === 'string' ? dados.presente : '';
-          if (pres && dados.resposta !== 'nao') {
-            const outro = await env.DB.prepare(
-              `SELECT id FROM registros WHERE colecao = 'confirmacoes' AND id != ?1 AND json_extract(dados, '$.evento') = ?2
-               AND json_extract(dados, '$.presente') = ?3 AND coalesce(json_extract(dados, '$.resposta'), '') != 'nao'
-               AND coalesce(json_extract(dados, '$.removido'), 0) = 0 LIMIT 1`,
-            ).bind(id, evId, pres).first();
-            if (outro) return json({ erro: 'presente já reservado' }, 409, h);
-          }
+    if (col === 'eventos') {
+      if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
+      let conta = await contaEvento(env, id);
+      if (quem.tipo === 'usuario') {
+        if (conta) {
+          if (!gereEvento(quem, conta)) return json({ erro: 'evento de outra conta' }, 403, h);
+        } else if (await registro(env, 'eventos', id)) {
+          if (!quem.admin) return json({ erro: 'evento de outra conta' }, 403, h);
+        } else {
+          // Evento novo: nasce rascunho da conta (o admin já nasce publicado).
+          await env.DB.prepare('INSERT OR IGNORE INTO eventos_conta (evento_id, usuario_id, ativo, origem, ativado_em, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, ?5)')
+            .bind(id, quem.id, quem.admin ? 1 : 0, quem.admin ? 'admin' : null, agora()).run();
+          conta = await contaEvento(env, id);
+          if (conta.usuario_id !== quem.id) return json({ erro: 'evento de outra conta' }, 403, h);
         }
-        const em = quando(dados.atualizado_em);
-        const limpo = { ...limparGenerico(dados), id, removido: dados.removido === true };
-        await env.DB.prepare(
-          `INSERT INTO registros (colecao, id, dados, atualizado_em) VALUES (?1, ?2, ?3, ?4)
-           ON CONFLICT(colecao, id) DO UPDATE SET dados = excluded.dados, atualizado_em = excluded.atualizado_em
-           WHERE excluded.atualizado_em >= registros.atualizado_em`,
-        ).bind(col, id, JSON.stringify(limpo), em).run();
-        return json({ ok: true, item: limpo, atualizado_em: em }, 200, h);
       }
+      const { limpo, em } = await gravarRegistro(env, col, id, dados);
+      return json({ ok: true, item: limpo, atualizado_em: em, conta: situacao(conta) }, 200, h);
     }
 
-    return json({ erro: 'não encontrado' }, 404, h);
+    // confirmacoes
+    const evId = String(dados.evento || '');
+    const ev = RE_ID.test(evId) ? await registro(env, 'eventos', evId) : null;
+    if (!ev || ev.removido) return json({ erro: 'evento não encontrado' }, 404, h);
+    const conta = await contaEvento(env, evId);
+    const antes = await registro(env, 'confirmacoes', id);
+    if (antes && antes.evento !== evId && !(quem && quem.tipo === 'legado')) return json({ erro: 'resposta de outro evento' }, 409, h);
+    if (!gereEvento(quem, conta)) {
+      // Convidado: só em evento publicado, sem excluir e sem mexer em resposta já excluída.
+      if (dados.removido === true) return json({ erro: 'entre na sua conta' }, 401, h);
+      if (!eventoAtivo(conta)) return json({ erro: 'convite não publicado' }, 402, h);
+      if (antes && antes.removido) return json({ erro: 'resposta de outro evento' }, 409, h);
+      // O mesmo presente não pode ficar com duas pessoas.
+      const pres = typeof dados.presente === 'string' ? dados.presente : '';
+      if (pres && dados.resposta !== 'nao') {
+        const outro = await env.DB.prepare(
+          `SELECT id FROM registros WHERE colecao = 'confirmacoes' AND id != ?1 AND json_extract(dados, '$.evento') = ?2
+           AND json_extract(dados, '$.presente') = ?3 AND coalesce(json_extract(dados, '$.resposta'), '') != 'nao'
+           AND coalesce(json_extract(dados, '$.removido'), 0) = 0 LIMIT 1`,
+        ).bind(id, evId, pres).first();
+        if (outro) return json({ erro: 'presente já reservado' }, 409, h);
+      }
+    }
+    const { limpo, em } = await gravarRegistro(env, col, id, dados);
+    return json({ ok: true, item: limpo, atualizado_em: em }, 200, h);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
+
+export default {
+  async fetch(req, env) {
+    const h = cors(env, req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+    const url = new URL(req.url);
+    const partes = url.pathname.split('/').filter(Boolean);
+    try {
+      const quem = partes[0] === 'pagamentos' && partes[1] === 'webhook' ? null : await autenticar(req, env);
+      if (req.method === 'GET' && partes[0] === 'config') return json(configPublica(env), 200, h);
+      if (req.method === 'GET' && partes[0] === 'verificar') return json(null, quem ? 204 : 401, h);
+      if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
+      if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem, url);
+      if (partes[0] === 'admin') return await rotasAdmin(req, env, partes, h, quem);
+      if (partes[0] === 'visitas') return await rotasVisitas(req, env, partes, h, quem);
+      if (req.method === 'GET' && partes[0] === 'convite' && partes.length === 2) return await rotaConvite(env, decodeURIComponent(partes[1]), url, h, quem);
+      if (partes[0] === 'dados' && COLECOES.includes(partes[1])) return await rotasDados(req, env, partes, h, quem, url);
+      return json({ erro: 'não encontrado' }, 404, h);
+    } catch (e) {
+      console.error(e);
+      return json({ erro: 'erro interno' }, 500, h);
+    }
   },
 };
