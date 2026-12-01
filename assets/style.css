@@ -2144,3 +2144,5 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .doc-indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .doc-indice a { border: 1px solid var(--linha); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: .86rem; text-decoration: none; color: var(--tinta); }
 .doc-pe { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .9rem; color: var(--suave); }
+/* Menu lateral do evento: selo e aviso legíveis na aba selecionada (fundo escuro) */
+.ev-menu button[aria-current="page"] .selo-lib, .ev-menu button[aria-current="page"] .sec-aviso { background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg); border-color: transparent; opacity: 1; }

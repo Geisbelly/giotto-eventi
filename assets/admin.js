@@ -9,7 +9,7 @@
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
   const diaBR = (d) => { if (!d) return ''; const [a, m, x] = String(d).slice(0, 10).split('-'); return `${x}/${m}/${a}`; };
-  const S = { aba: 'hoje', resumo: null, eventos: [], usuarios: [], pagamentos: [], sugestoes: [], busca: '' };
+  const S = { eu: null, aba: 'hoje', resumo: null, eventos: [], usuarios: [], pagamentos: [], sugestoes: [], busca: '' };
 
   let tt;
   function toast(m) { const t = $('#adm-toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { t.style.display = 'none'; }, 3200); }
@@ -31,7 +31,7 @@
         api('/conta'), api('/admin/resumo'), api('/admin/eventos'), api('/admin/usuarios'), api('/admin/pagamentos'),
         api('/admin/sugestoes').catch(() => []), // API antiga ainda sem sugestões: segue sem elas
       ]);
-      Object.assign(S, { resumo, eventos, usuarios, pagamentos, sugestoes });
+      Object.assign(S, { resumo, eventos, usuarios, pagamentos, sugestoes, eu: conta.usuario.id || null });
       $('#adm-quem').textContent = conta.usuario.legado ? 'Chave de edição antiga' : `${conta.usuario.nome} · ${conta.usuario.email}`;
       render();
     } catch (e) {
@@ -144,7 +144,7 @@
         <td class="adm-acoes"><button class="btn" data-bloquear="${esc(u.id)}" data-v="${u.bloqueado ? '0' : '1'}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
           <button class="btn" data-papel="${esc(u.id)}" data-v="${u.papel === 'admin' ? 'cliente' : 'admin'}">${u.papel === 'admin' ? 'Tirar admin' : 'Tornar admin'}</button>
           <button class="btn" data-senha="${esc(u.id)}">Nova senha</button>
-          <button class="btn perigo" data-excluir="${esc(u.id)}" data-email="${esc(u.email)}">Excluir conta</button></td></tr>`).join('') || '<tr><td colspan="7">Nenhuma conta.</td></tr>'}
+          ${u.id === S.eu ? '' : `<button class="btn perigo" data-excluir="${esc(u.id)}" data-email="${esc(u.email)}">Excluir conta</button>`}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma conta.</td></tr>'}
       </tbody></table></div>`;
   }
   function tabPagamentos() {
