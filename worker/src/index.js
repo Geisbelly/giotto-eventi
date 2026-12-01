@@ -43,7 +43,9 @@
 //   PUT  /admin/sugestoes/:id  -> { status: nova | resolvida | descartada }
 //   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
 //   POST /admin/usuarios/:id/excluir -> { confirmar: e-mail da conta } apaga a conta, os eventos e as respostas (LGPD)
-//   PUT  /admin/eventos/:id    -> { ativo?, dono_email? } (liberar com aviso pendente aprova o aviso)
+//   PUT  /admin/eventos/:id    -> { ativo?, dono_email?, preco_centavos? } (liberar com aviso pendente aprova o aviso;
+//                                 preco_centavos: taxa só deste evento, null volta para a geral)
+//   PUT  /admin/config         -> { preco_evento_centavos } taxa geral de publicar (null volta para a do wrangler.toml)
 //   PUT  /admin/pagamentos/:id -> { status: recusado | cancelado | reembolsado }
 
 const MAX_BYTES = 20_000;
@@ -200,7 +202,25 @@ async function autenticar(req, env) {
 }
 const adminEmails = (env) => (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const usuarioPublico = (u) => ({ id: u.id, email: u.email, nome: u.nome, papel: u.papel, ...(u.tipo === 'legado' ? { legado: true } : {}) });
-const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
+// Taxa de publicar um evento. O admin muda a geral no console (tabela ajustes) e pode dar uma taxa só para um
+// evento (eventos_conta.preco_centavos). Sem ajuste, vale PRECO_EVENTO_CENTAVOS do wrangler.toml.
+const PRECO_MIN = 100, PRECO_MAX = 1_000_000; // R$ 1,00 a R$ 10.000,00
+const centavosValidos = (v) => Number.isInteger(v) && v >= PRECO_MIN && v <= PRECO_MAX;
+const precoEnv = (env) => Math.max(PRECO_MIN, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
+let tabelaAjustes = false;
+async function garantirAjustes(DB) {
+  if (tabelaAjustes) return;
+  await DB.prepare('CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, atualizado_em TEXT NOT NULL)').run();
+  try { await DB.prepare('ALTER TABLE eventos_conta ADD COLUMN preco_centavos INTEGER').run(); } catch { /* a coluna já existe */ }
+  tabelaAjustes = true;
+}
+async function precoGeral(env) {
+  await garantirAjustes(env.DB);
+  const r = await env.DB.prepare("SELECT valor FROM ajustes WHERE chave = 'preco_evento_centavos'").first();
+  const v = r ? Number(r.valor) : NaN;
+  return centavosValidos(v) ? v : precoEnv(env);
+}
+const precoDoEvento = async (env, conta) => (conta && centavosValidos(conta.preco_centavos) ? conta.preco_centavos : precoGeral(env));
 // Plano grátis (evento em rascunho, ainda não pago): o que dá para usar antes de publicar.
 // Vale aqui também, para não depender só da tela. 0 = só depois de publicar.
 const LIMITE_GRATIS = { convidados: 3, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
@@ -213,9 +233,9 @@ function passaLimite(novo, antes) {
   }
   return null;
 }
-const configPublica = (env) => ({
+const configPublica = async (env) => ({
   limites_gratis: LIMITE_GRATIS,
-  preco_evento_centavos: preco(env),
+  preco_evento_centavos: await precoGeral(env),
   pix: env.PIX_CHAVE ? { chave: env.PIX_CHAVE, nome: env.PIX_NOME || '', banco: env.PIX_BANCO || '' } : null,
   whatsapp: String(env.SUPORTE_WHATSAPP || '').replace(/\D/g, '').slice(0, 15) || null,
   prazo: String(env.PRAZO_CONFERENCIA || '').trim().slice(0, 60) || null,
@@ -352,7 +372,7 @@ async function rotasConta(req, env, partes, h, quem) {
     const u = { id: crypto.randomUUID(), email, nome, papel: adminEmails(env).includes(email) ? 'admin' : 'cliente' };
     await env.DB.prepare('INSERT INTO usuarios (id, email, nome, senha, papel, bloqueado, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)')
       .bind(u.id, u.email, u.nome, await hashSenha(senha, env), u.papel, agora()).run();
-    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...configPublica(env) }, 201, h);
+    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...(await configPublica(env)) }, 201, h);
   }
   if (req.method === 'POST' && partes[1] === 'entrar') {
     const { d, erro, status } = await lerJson(req);
@@ -370,7 +390,7 @@ async function rotasConta(req, env, partes, h, quem) {
       u.papel = 'admin';
       await env.DB.prepare("UPDATE usuarios SET papel = 'admin' WHERE id = ?1").bind(u.id).run();
     }
-    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...configPublica(env) }, 200, h);
+    return json({ token: await criarSessao(env, u.id), usuario: usuarioPublico(u), ...(await configPublica(env)) }, 200, h);
   }
   if (req.method === 'POST' && partes[1] === 'sair') {
     const c = credencial(req);
@@ -378,7 +398,7 @@ async function rotasConta(req, env, partes, h, quem) {
     return json(null, 204, h);
   }
   if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
-  if (req.method === 'GET' && partes.length === 1) return json({ usuario: usuarioPublico(quem), ...configPublica(env) }, 200, { ...h, 'Cache-Control': 'no-store' });
+  if (req.method === 'GET' && partes.length === 1) return json({ usuario: usuarioPublico(quem), ...(await configPublica(env)) }, 200, { ...h, 'Cache-Control': 'no-store' });
   if (req.method === 'GET' && partes[1] === 'dados' && partes.length === 2) {
     if (quem.tipo !== 'usuario') return json({ erro: 'a chave antiga não tem conta' }, 400, h);
     const DB = env.DB, evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
@@ -519,10 +539,12 @@ async function rotasPagamento(req, env, partes, h, quem) {
   if (erro) return json({ erro }, status, h);
   const evId = String(d.evento || '');
   if (!RE_ID.test(evId)) return json({ erro: 'id inválido' }, 400, h);
+  await garantirAjustes(env.DB);
   const conta = await contaEvento(env, evId);
   if (!conta || !gereEvento(quem, conta)) return json({ erro: 'evento de outra conta' }, 403, h);
+  const precoEv = await precoDoEvento(env, conta);
   if (req.method === 'POST' && partes[1] === 'aviso') {
-    if (conta.ativo) return json({ erro: 'evento já publicado', conta: situacao(conta) }, 409, h);
+    if (conta.ativo) return json({ erro: 'evento já publicado', conta: situacao(conta), preco_centavos: precoEv }, 409, h);
     // Um aviso pendente por evento: avisar de novo só atualiza a data e o comprovante.
     const nota = String(d.nota || '').trim().slice(0, 300);
     const pend = await env.DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(evId).first();
@@ -532,18 +554,18 @@ async function rotasPagamento(req, env, partes, h, quem) {
       await env.DB.prepare(
         `INSERT INTO pagamentos (id, usuario_id, evento_id, valor_centavos, status, provedor, provedor_ref, criado_em, atualizado_em)
          VALUES (?1, ?2, ?3, ?4, 'pendente', 'pix', ?5, ?6, ?6)`,
-      ).bind(crypto.randomUUID(), quem.id, evId, preco(env), nota, agora()).run();
+      ).bind(crypto.randomUUID(), quem.id, evId, precoEv, nota, agora()).run();
     }
-    return json({ ok: true, conta: situacao(conta), aviso: true }, 200, h);
+    return json({ ok: true, conta: situacao(conta), aviso: true, preco_centavos: precoEv }, 200, h);
   }
   if (req.method === 'POST' && partes[1] === 'cancelar') {
     await env.DB.prepare("UPDATE pagamentos SET status = 'cancelado', atualizado_em = ?1 WHERE evento_id = ?2 AND status = 'pendente'")
       .bind(agora(), evId).run();
-    return json({ ok: true, conta: situacao(conta), aviso: false }, 200, h);
+    return json({ ok: true, conta: situacao(conta), aviso: false, preco_centavos: precoEv }, 200, h);
   }
   if (req.method === 'POST' && partes[1] === 'situacao') {
     const pend = await env.DB.prepare("SELECT atualizado_em FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(evId).first();
-    return json({ conta: situacao(conta), aviso: !!pend, aviso_em: pend ? pend.atualizado_em : null }, 200, h);
+    return json({ conta: situacao(conta), aviso: !!pend, aviso_em: pend ? pend.atualizado_em : null, preco_centavos: precoEv }, 200, h);
   }
   return json({ erro: 'não encontrado' }, 404, h);
 }
@@ -573,6 +595,17 @@ async function rotasAdmin(req, env, partes, h, quem) {
   if (!quem || !quem.admin) return json({ erro: 'só para administradores' }, quem ? 403 : 401, h);
   const sem = { ...h, 'Cache-Control': 'no-store' };
   const DB = env.DB;
+  await garantirAjustes(DB);
+  if (req.method === 'PUT' && partes[1] === 'config' && partes.length === 2) {
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    if (d.preco_evento_centavos === null) await DB.prepare("DELETE FROM ajustes WHERE chave = 'preco_evento_centavos'").run();
+    else if (centavosValidos(d.preco_evento_centavos)) {
+      await DB.prepare(`INSERT INTO ajustes (chave, valor, atualizado_em) VALUES ('preco_evento_centavos', ?1, ?2)
+        ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em`).bind(String(d.preco_evento_centavos), agora()).run();
+    } else return json({ erro: 'valor entre R$ 1,00 e R$ 10.000,00' }, 400, h);
+    return json({ ok: true, preco_evento_centavos: await precoGeral(env), preco_padrao_centavos: precoEnv(env) }, 200, h);
+  }
   if (req.method === 'GET' && partes[1] === 'resumo') {
     const [u, e, p] = await Promise.all([
       DB.prepare("SELECT count(*) n, sum(papel = 'admin') admins, sum(bloqueado) bloqueados FROM usuarios").first(),
@@ -587,7 +620,8 @@ async function rotasAdmin(req, env, partes, h, quem) {
       eventos: { total: e.total || 0, ativos: e.ativos || 0, rascunhos: e.rascunhos || 0, legado: e.legado || 0 },
       pagamentos: { aprovados: p.aprovados || 0, pendentes: p.pendentes || 0, receita_centavos: p.receita || 0 },
       sugestoes: { novas: (sg && sg.n) || 0 },
-      ...configPublica(env),
+      ...(await configPublica(env)),
+      preco_padrao_centavos: precoEnv(env),
     }, 200, sem);
   }
   if (req.method === 'GET' && partes[1] === 'usuarios') {
@@ -646,7 +680,7 @@ async function rotasAdmin(req, env, partes, h, quem) {
     const { results } = await DB.prepare(
       `SELECT r.id, json_extract(r.dados, '$.nome') nome, json_extract(r.dados, '$.data') data, json_extract(r.dados, '$.tipo') tipo,
         coalesce(json_extract(r.dados, '$.removido'), 0) removido, r.atualizado_em,
-        c.evento_id conta_id, c.ativo, c.origem, c.ativado_em, c.criado_em, u.id dono_id, u.email dono_email, u.nome dono_nome,
+        c.evento_id conta_id, c.ativo, c.origem, c.ativado_em, c.criado_em, c.preco_centavos, u.id dono_id, u.email dono_email, u.nome dono_nome,
         (SELECT count(*) FROM registros x WHERE x.colecao = 'confirmacoes' AND json_extract(x.dados, '$.evento') = r.id
           AND coalesce(json_extract(x.dados, '$.removido'), 0) = 0) respostas
        FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id LEFT JOIN usuarios u ON u.id = c.usuario_id
@@ -656,7 +690,7 @@ async function rotasAdmin(req, env, partes, h, quem) {
       const conta = r.conta_id ? { ativo: r.ativo, origem: r.origem } : null;
       return {
         id: r.id, nome: r.nome || '', data: r.data || '', tipo: r.tipo || '', removido: !!r.removido, atualizado_em: r.atualizado_em,
-        respostas: r.respostas, criado_em: r.criado_em || null, ativado_em: r.ativado_em || null,
+        respostas: r.respostas, criado_em: r.criado_em || null, ativado_em: r.ativado_em || null, preco_centavos: r.preco_centavos ?? null,
         dono: r.dono_id ? { id: r.dono_id, email: r.dono_email, nome: r.dono_nome } : null, ...situacao(conta),
       };
     }), 200, sem);
@@ -678,6 +712,15 @@ async function rotasAdmin(req, env, partes, h, quem) {
       if (email && !u) return json({ erro: 'nenhuma conta com esse e-mail' }, 404, h);
       await DB.prepare('UPDATE eventos_conta SET usuario_id = ?1 WHERE evento_id = ?2').bind(u ? u.id : null, id).run();
     }
+    if ('preco_centavos' in d) {
+      if (d.preco_centavos !== null && !centavosValidos(d.preco_centavos)) return json({ erro: 'valor entre R$ 1,00 e R$ 10.000,00' }, 400, h);
+      // Aviso de Pix ainda pendente passa a valer o preço novo.
+      const novo = d.preco_centavos === null ? await precoGeral(env) : d.preco_centavos;
+      await DB.batch([
+        DB.prepare('UPDATE eventos_conta SET preco_centavos = ?1 WHERE evento_id = ?2').bind(d.preco_centavos, id),
+        DB.prepare("UPDATE pagamentos SET valor_centavos = ?1 WHERE evento_id = ?2 AND status = 'pendente'").bind(novo, id),
+      ]);
+    }
     if (typeof d.ativo === 'boolean' && d.ativo !== (conta.ativo === 1)) {
       // Liberar com aviso de PIX pendente conta como pagamento recebido.
       const pend = d.ativo ? await DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(id).first() : null;
@@ -688,7 +731,8 @@ async function rotasAdmin(req, env, partes, h, quem) {
         ...(pend ? [DB.prepare("UPDATE pagamentos SET status = 'aprovado', atualizado_em = ?1 WHERE id = ?2").bind(agora(), pend.id)] : []),
       ]);
     }
-    return json({ ok: true, conta: situacao(await contaEvento(env, id)) }, 200, h);
+    const depois = await contaEvento(env, id);
+    return json({ ok: true, conta: situacao(depois), preco_centavos: depois.preco_centavos ?? null }, 200, h);
   }
   if (req.method === 'GET' && partes[1] === 'sugestoes') {
     const { results } = await DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'sugestoes' ORDER BY atualizado_em DESC LIMIT 300").all();
@@ -891,7 +935,7 @@ export default {
     const partes = url.pathname.split('/').filter(Boolean);
     try {
       const quem = await autenticar(req, env);
-      if (req.method === 'GET' && partes[0] === 'config') return json(configPublica(env), 200, h);
+      if (req.method === 'GET' && partes[0] === 'config') return json(await configPublica(env), 200, h);
       if (req.method === 'GET' && partes[0] === 'verificar') return json(null, quem ? 204 : 401, h);
       if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
       if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem);

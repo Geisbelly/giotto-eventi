@@ -123,10 +123,23 @@ Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N
 - As respostas são buscadas ao abrir Meus eventos, ao voltar para o site e a cada 2 minutos.
 - No app instalado, o ícone mostra o total de respostas novas, quando o celular permite.
 
+## Preços
+
+**Taxa para publicar.** O admin muda no console, na aba Hoje, em "Taxa para publicar" (de R$ 1,00 a R$ 10.000,00). Vale na hora para os eventos que ainda vão ser pagos; "Voltar para R$ …" tira o ajuste e volta ao `PRECO_EVENTO_CENTAVOS` do `wrangler.toml`. Na aba Eventos, o botão **Taxa** dá um valor só para um evento (desconto, por exemplo); vazio volta para a taxa geral. Se já houver um aviso de "Já paguei" pendente, ele passa a valer o valor novo. Para liberar de graça, use Publicar.
+- O ajuste geral fica na tabela `ajustes` e o de cada evento em `eventos_conta.preco_centavos`. A API cria os dois sozinha na primeira vez, sem precisar rodar o `schema.sql`.
+
+**Preço do catálogo em cada evento.** Cada evento tem o seu orçamento, então o valor que uma loja passou para uma festa fica no evento, não no catálogo. No lápis de cada opção, "Valor para este evento" (depois de escolhida, "Valor combinado") guarda esse valor, com o preço da loja de dica no campo. Ele aparece no lugar do preço da loja:
+- na lista de opções do evento ("R$ 1.100 para este evento");
+- no catálogo, ao escolher para o evento, em destaque acima do preço da loja;
+- no item da loja e em "Nos seus eventos", no detalhe de cada local;
+- no Comparar, numa linha "Para <evento>", com o menor em verde.
+
+Opção ainda não escolhida não entra no combinado do orçamento; só conta depois de escolhida.
+
 ## Pagamento por Pix (QR Code e copia e cola)
 
 Na tela de publicar, o organizador vê um **QR Code** e o botão **Copiar Pix copia e cola**. Os dois seguem o padrão do Banco Central (BR Code estático) e já levam:
-- o valor (`PRECO_EVENTO_CENTAVOS`);
+- o valor da taxa daquele evento (veja Preços, abaixo);
 - o nome de quem recebe (`PIX_NOME`, sem acento, até 25 letras), com cidade PALMAS;
 - um **código do evento** (`GIOTTO` + 6 letras ou números) no campo de identificação.
 
@@ -176,6 +189,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `12-modelo` | "Usar como modelo" copia convite e fornecedores para um rascunho novo, sem dados da festa anterior |
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
+| `15-precos` | admin muda a taxa geral e a de um evento (API e console); o Pix cobra a do evento; o valor do evento aparece na opção, no catálogo e no comparar |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 
@@ -310,7 +324,7 @@ npx wrangler login
 npx wrangler d1 create locais-eventos-palmas
 ```
 
-Cole o `database_id` que aparecer em `worker/wrangler.toml`. Se quiser, mude `PRECO_EVENTO_CENTAVOS` em `[vars]` (padrão 2990 = R$ 29,90). O e-mail de admin e os dados do PIX são pessoais e o repositório é público, então vão como segredos da Cloudflare (`npx wrangler secret put ADMIN_EMAILS`, `PIX_CHAVE`, `PIX_NOME`, `PIX_BANCO`), nunca no `wrangler.toml`. Depois:
+Cole o `database_id` que aparecer em `worker/wrangler.toml`. `PRECO_EVENTO_CENTAVOS` em `[vars]` é a taxa inicial (padrão 2990 = R$ 29,90); depois, o admin muda pelo console. O e-mail de admin e os dados do PIX são pessoais e o repositório é público, então vão como segredos da Cloudflare (`npx wrangler secret put ADMIN_EMAILS`, `PIX_CHAVE`, `PIX_NOME`, `PIX_BANCO`), nunca no `wrangler.toml`. Depois:
 
 ```bash
 npx wrangler d1 execute locais-eventos-palmas --remote --file schema.sql

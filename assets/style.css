@@ -2273,3 +2273,8 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .org-ou { margin: -22px auto 0; padding: 0 10px; background: var(--card); color: var(--suave); font-size: .82rem; width: max-content; }
 .org-link input[readonly] { font-size: .82rem; color: var(--suave); }
 .org-link .link-btn { justify-self: start; font-size: .85rem; }
+
+/* Preço que a loja passou para o evento que se está montando (no lugar de destaque, acima do preço da loja) */
+.preco-ev { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--verde) 12%, transparent); color: var(--tinta); font-size: .9rem; line-height: 1.3; }
+.preco-ev svg { flex: none; width: 16px; height: 16px; color: var(--verde); }
+.preco-ev strong { font-size: 1rem; }

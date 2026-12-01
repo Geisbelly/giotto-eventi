@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
   <script src="assets/tema.js?v=1"></script>
-  <link rel="stylesheet" href="assets/style.css?v=106">
+  <link rel="stylesheet" href="assets/style.css?v=107">
   <style>
     body { background: var(--bg); color: var(--tinta); font-family: var(--fonte); margin: 0; }
     .adm-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
@@ -37,6 +37,9 @@
     .pill.pend { background: var(--ambar-fundo); color: var(--ambar); }
     .pill.nao { color: var(--vermelho); }
     .fraco { color: var(--suave); font-size: .82rem; }
+    .adm-taxa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .adm-taxa label { font-weight: 600; width: 100%; }
+    .adm-taxa input { width: 130px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; }
     .adm-busca { width: 100%; max-width: 360px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; margin-bottom: 12px; }
     .adm-msg { padding: 40px 0; text-align: center; }
     .adm-topo-acoes { display: flex; align-items: center; gap: 8px; }
@@ -81,6 +84,6 @@
   </div>
   <div id="adm-toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="assets/admin.js?v=7"></script>
+  <script src="assets/admin.js?v=8"></script>
 </body>
 </html>

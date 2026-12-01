@@ -23,6 +23,14 @@
   const codigoPix = (evId) => 'GIOTTO' + [...String(evId)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).toUpperCase().padStart(6, '0').slice(-6);
   const put = (caminho, corpo) => api(caminho, { method: 'PUT', body: JSON.stringify(corpo) });
   const post = (caminho, corpo) => api(caminho, { method: 'POST', body: JSON.stringify(corpo) });
+  // "29,90", "R$ 1.200,50" ou "30" em centavos; null se não for um valor.
+  const centavosDe = (txt) => {
+    let t = String(txt || '').replace(/R\$|\s/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    const v = Number(t);
+    return t && Number.isFinite(v) ? Math.round(v * 100) : null;
+  };
+  const reais = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',');
   const msg = (h) => { $('#adm').innerHTML = `<div class="adm-msg">${h}</div>`; };
 
   async function carregar() {
@@ -118,22 +126,31 @@
         ${ultimos.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong></td><td>${e.dono ? esc(e.dono.nome) : '<span class="fraco">sem dono</span>'}</td>
           <td>${esc(diaBR(e.data))}</td><td>${pillEv(e)}</td><td><a href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir convite</a></td></tr>`).join('') || '<tr><td colspan="5">Nenhum evento.</td></tr>'}
         </tbody></table></div></section>
-      <p class="fraco">${r.pix ? `Pix para pagamento: <strong>${esc(r.pix.chave)}</strong>${r.pix.nome ? ` (${esc(r.pix.nome)})` : ''}.` : 'A chave Pix ainda não foi configurada (PIX_CHAVE no Worker): os organizadores não veem para onde pagar.'}
-        O preço muda em PRECO_EVENTO_CENTAVOS.</p>
+      <section aria-labelledby="taxa-tit"><div class="adm-sec-cab"><h2 id="taxa-tit">Taxa para publicar</h2>
+        <p class="fraco">Vale para os eventos que ainda vão ser pagos. Para um evento só, mude na aba Eventos.</p></div>
+        <form id="adm-taxa" class="adm-taxa" novalidate>
+          <label for="adm-taxa-v">Valor por evento (R$)</label>
+          <input id="adm-taxa-v" name="valor" inputmode="decimal" autocomplete="off" value="${esc(reais(r.preco_evento_centavos))}">
+          <button class="btn verde" type="submit">Salvar taxa</button>
+          ${r.preco_padrao_centavos && r.preco_padrao_centavos !== r.preco_evento_centavos ? `<button class="btn" type="button" data-taxa-padrao>Voltar para ${esc(brl(r.preco_padrao_centavos))}</button>` : ''}
+        </form></section>
+      <p class="fraco">${r.pix ? `Pix para pagamento: <strong>${esc(r.pix.chave)}</strong>${r.pix.nome ? ` (${esc(r.pix.nome)})` : ''}.` : 'A chave Pix ainda não foi configurada (PIX_CHAVE no Worker): os organizadores não veem para onde pagar.'}</p>
     </div>`;
   }
   function tabEventos() {
     const ls = S.eventos.filter((e) => filtro(`${e.nome} ${e.dono ? `${e.dono.email} ${e.dono.nome}` : ''}`));
-    return `<div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Data</th><th>Dono</th><th>Situação</th><th>Respostas</th><th></th></tr></thead><tbody>
+    return `<div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Data</th><th>Dono</th><th>Situação</th><th>Taxa</th><th>Respostas</th><th></th></tr></thead><tbody>
       ${ls.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong><br><span class="fraco">${esc(e.tipo || '')} · ${esc(e.id)}</span></td>
         <td>${esc(diaBR(e.data))}</td>
         <td>${e.dono ? `${esc(e.dono.nome)}<br><span class="fraco">${esc(e.dono.email)}</span>` : '<span class="fraco">sem dono</span>'}</td>
-        <td>${pillEv(e)}</td><td>${e.respostas}</td>
+        <td>${pillEv(e)}</td>
+        <td>${e.preco_centavos != null ? `<strong>${brl(e.preco_centavos)}</strong><br><span class="fraco">só deste evento</span>` : `${brl(S.resumo.preco_evento_centavos)}<br><span class="fraco">geral</span>`}</td><td>${e.respostas}</td>
         <td class="adm-acoes">${e.removido ? '' : e.ativo
           ? `<button class="btn" data-recolher="${esc(e.id)}">Despublicar</button>`
           : `<button class="btn ouro" data-publicar="${esc(e.id)}">Publicar</button>`}
+          ${e.removido || e.origem === 'legado' ? '' : `<button class="btn" data-taxa-ev="${esc(e.id)}">Taxa</button>`}
           <button class="btn" data-dono="${esc(e.id)}">Trocar dono</button>
-          <a class="btn" href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Convite</a></td></tr>`).join('') || '<tr><td colspan="6">Nenhum evento.</td></tr>'}
+          <a class="btn" href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Convite</a></td></tr>`).join('') || '<tr><td colspan="7">Nenhum evento.</td></tr>'}
       </tbody></table></div>`;
   }
   function tabUsuarios() {
@@ -172,6 +189,16 @@
       const email = prompt('E-mail da conta que passa a ser dona deste evento (vazio = sem dono):');
       if (email !== null) acao(() => put(`/admin/eventos/${encodeURIComponent(d.dono)}`, { dono_email: email }), 'Dono atualizado.');
     }
+    if ('taxaPadrao' in d) acao(() => put('/admin/config', { preco_evento_centavos: null }), 'A taxa voltou para o valor padrão.');
+    if (d.taxaEv) {
+      const e = S.eventos.find((x) => x.id === d.taxaEv) || {};
+      const t = prompt(`Taxa só para "${e.nome || 'este evento'}", em reais. Deixe vazio para usar a taxa geral (${brl(S.resumo.preco_evento_centavos)}).\nPara liberar de graça, use Publicar.`, e.preco_centavos != null ? reais(e.preco_centavos) : '');
+      if (t !== null) {
+        const c = t.trim() ? centavosDe(t) : null;
+        if (t.trim() && c == null) toast('Não entendi o valor. Use, por exemplo, 19,90.');
+        else acao(() => put(`/admin/eventos/${encodeURIComponent(d.taxaEv)}`, { preco_centavos: c }), c == null ? 'O evento voltou para a taxa geral.' : `Taxa deste evento: ${brl(c)}.`);
+      }
+    }
     if (d.sug) acao(() => put(`/admin/sugestoes/${encodeURIComponent(d.sug)}`, { status: d.v }), d.v === 'resolvida' ? 'Sugestão marcada como resolvida.' : d.v === 'descartada' ? 'Sugestão descartada.' : 'Sugestão reaberta.');
     if (d.bloquear) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.bloquear)}`, { bloqueado: d.v === '1' }), d.v === '1' ? 'Conta bloqueada.' : 'Conta desbloqueada.');
     if (d.papel) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.papel)}`, { papel: d.v }), 'Papel atualizado.');
@@ -186,6 +213,13 @@
       const s = prompt('Nova senha para esta conta (mínimo 8 caracteres). Passe para a pessoa por um canal seguro.');
       if (s) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.senha)}`, { senha: s }), 'Senha trocada. As sessões abertas dessa conta foram encerradas.');
     }
+  });
+  document.addEventListener('submit', (ev) => {
+    if (ev.target.id !== 'adm-taxa') return;
+    ev.preventDefault();
+    const c = centavosDe(ev.target.elements.valor.value);
+    if (c == null || c < 100 || c > 1000000) { toast('Use um valor entre R$ 1,00 e R$ 10.000,00.'); return; }
+    acao(() => put('/admin/config', { preco_evento_centavos: c }), `Taxa para publicar: ${brl(c)}.`);
   });
   carregar();
 })();

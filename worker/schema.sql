@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS eventos_conta (
   ativo INTEGER NOT NULL DEFAULT 0,
   origem TEXT,
   ativado_em TEXT,
-  criado_em TEXT NOT NULL
+  criado_em TEXT NOT NULL,
+  preco_centavos INTEGER -- taxa só deste evento, dada pelo admin (vazio = a taxa geral)
 );
 CREATE INDEX IF NOT EXISTS eventos_conta_usuario ON eventos_conta (usuario_id);
 
@@ -95,3 +96,10 @@ CREATE TABLE IF NOT EXISTS convites_org (
   expira_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS convites_org_evento ON convites_org (evento_id);
+
+-- Ajustes que o admin muda no console. preco_evento_centavos: taxa geral de publicar (sem linha = a do wrangler.toml).
+CREATE TABLE IF NOT EXISTS ajustes (
+  chave TEXT PRIMARY KEY,
+  valor TEXT NOT NULL,
+  atualizado_em TEXT NOT NULL
+);

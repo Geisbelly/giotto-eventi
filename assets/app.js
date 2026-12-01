@@ -789,7 +789,7 @@
         </div>
       </div>
       ${st || nEv ? `<div class="card-st">${st ? `<span class="pill-st ${STATUS[v.status].cls}">${ic(STATUS[v.status].icone)}${esc(st)}</span>` : ''}${nEv ? `<span class="pill-st st-ev">${ic('eventos')}em ${nEv} ${nEv === 1 ? 'evento' : 'eventos'}</span>` : ''}</div>` : ''}
-      ${precoCard(l)}
+      ${precoParaEv(l)}${precoCard(l)}
       ${mostraTempo(l) ? tempoHtml(tempoDe(l)) : ehEspaco(l) ? usoHtml(l) : ''}
       ${fatos ? `<ul class="fatos">${fatos}</ul>` : ''}
       <div class="rodape-card">
@@ -979,11 +979,12 @@
         <div class="fo-cab">
           <p class="sobretitulo">${esc(o.tipo || P.um || '')}</p>
           <p class="fo-preco ${num ? '' : 'consulta'}"><strong>${num ? brl(o.valor) : esc(o.valor || 'Sob consulta')}</strong>${num ? ` <small>${esc(porUn(o.unidade))}</small>` : ''}</p>
+          ${precoParaEv(l, nome)}
         </div>
         ${o.obs ? `<p class="fo-desc">${esc(o.obs)}</p>` : ''}
         ${dados.length ? `<dl class="fo-dados">${dados.map(([a, v]) => `<div><dt>${esc(a)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <div class="fo-loja">${miniCapa(l)}<span><small>Quem aluga</small><button type="button" class="link-btn" data-abrir="${l.id}">${esc(l.nome)}</button>${l.atende_em ? `<small>${esc(l.atende_em)}</small>` : ''}</span></div>
-        ${noEv.length ? `<p class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${noEv.map((ev) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a>`).join(', ')}</span></p>` : ''}
+        ${noEv.length ? `<p class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${noEv.map((ev) => { const v = valorNoEvento(ev, l.id, nome); return `<a href="#evento/${ev.id}">${esc(ev.nome)}</a>${v != null ? ` <small>(${brl(v)})</small>` : ''}`; }).join(', ')}</span></p>` : ''}
         <div class="acoes">
           ${zap ? `<a class="btn zap" href="${zap}" target="_blank" rel="noopener">${ic('zap')}Pedir pelo WhatsApp</a>` : l.telefone ? `<a class="btn" href="tel:+55${digitos(l.telefone)}">${ic('fone')}Ligar</a>` : ''}
           ${evEscolha() ? botaoEscolha(l, nome, 'btn ouro') : `<button type="button" class="btn ouro" data-add-evento="${l.id}" data-obj="${esc(nome)}">${ic('eventos')}Ao evento</button>`}
@@ -1059,7 +1060,7 @@
         <p class="meta">${meta}</p>
         <dl class="det-fatos">${fatos.map(([r, v, x]) => `<div><dt>${r}</dt><dd>${esc(v)}${x ? ` <small>${esc(x)}</small>` : ''}</dd></div>`).join('')}</dl>
         ${contatos ? `<div class="contatos">${contatos}</div>` : ''}
-        ${evs.length ? `<div class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${evs.map(({ ev, esc: e }) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a> <small>(${escRot(e.status)})</small>`).join(', ')}</span></div>` : ''}
+        ${evs.length ? `<div class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${evs.map(({ ev, esc: e }) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a> <small>(${escRot(e.status)}${numV(e.valor) ? ` · ${brl(e.valor)}` : ''})</small>`).join(', ')}</span></div>` : ''}
         <div class="segmento" role="tablist">
           <button type="button" role="tab" data-daba="sobre" aria-selected="${S.detalheAba === 'sobre'}">Informações</button>
           <button type="button" role="tab" data-daba="visita" aria-selected="${S.detalheAba === 'visita'}">${ehEspaco(l) ? 'Minha visita' : 'Minha avaliação'}</button>
@@ -1217,6 +1218,10 @@
       return maior ? Math.max(...nums) : Math.min(...nums);
     };
     const precos = ls.map(menorPreco);
+    // Olhando por um evento (escolhendo no catálogo ou pela página do evento): o valor que cada loja passou para ele.
+    const evCmp = evEscolha() || evAtual();
+    const doEv = ls.map((l) => valorNoEvento(evCmp, l.id));
+    const bEv = melhor(doEv, false);
     const caps = ls.map((l) => l.capacidade || null);
     const notas = vs.map((v) => v.nota || null);
     const bp = melhor(precos, false), bc = melhor(caps, true), bn = melhor(notas, true);
@@ -1226,6 +1231,7 @@
     const linhas = [
       ['Tipo', ls.map((l) => esc(tiposDe(l).join(', ') || '—'))],
       [esp ? 'Onde' : 'Atende em', ls.map((l) => esc((esp ? l.bairro : l.atende_em) || '—'))],
+      ...(doEv.some((v) => v != null) ? [[`Para ${esc(evCmp.nome)}`, doEv.map((v) => (v != null ? [`<strong>${brl(v)}</strong>`, v === bEv] : '<small>sem valor no evento</small>'))]] : []),
       ['Menor valor', ls.map((l, i) => {
         // O menor valor pode vir da tabela de preços ou de um item/cardápio da loja.
         const p = (l.precos || []).find((x) => x.valor === precos[i]) || objetosDe(l).find((o) => o.valor === precos[i]) || {};
@@ -1280,6 +1286,16 @@
   S.escolha = (() => { try { return JSON.parse(sessionStorage.getItem('lep.escolhendo') || 'null'); } catch { return null; } })();
   const guardarEscolha = () => { try { if (S.escolha) sessionStorage.setItem('lep.escolhendo', JSON.stringify(S.escolha)); else sessionStorage.removeItem('lep.escolhendo'); } catch { /* sem armazenamento */ } };
   const evEscolha = () => (S.escolha && S.eventos[S.escolha.ev] && !S.eventos[S.escolha.ev].removido ? evCompleto(S.eventos[S.escolha.ev]) : null);
+  // Valor que um evento tem para um item do catálogo (o que a loja passou para aquela festa), ou null.
+  // Cada evento tem o seu orçamento: esse valor aparece no lugar do preço da loja quando se olha pelo evento.
+  const valorNoEvento = (ev, id, obj) => {
+    const e = ev && (ev.escolhas || []).find((x) => x.id === id && (x.obj || '') === (obj || '') && x.status !== 'descartado');
+    return e && numV(e.valor) ? numV(e.valor) : null;
+  };
+  const precoParaEv = (l, obj) => {
+    const ev = evEscolha(); const v = valorNoEvento(ev, l.id, obj);
+    return v == null ? '' : `<p class="preco-ev">${ic('eventos')}<span><strong>${brl(v)}</strong> para ${esc(ev.nome)}</span></p>`;
+  };
   const noEvento = (ev, id, obj) => !!ev && ev.escolhas.some((e) => e.id === id && (obj == null || (e.obj || '') === (obj || '')));
   function entrarEscolha(evId, cat) {
     S.escolha = { ev: evId, cat }; guardarEscolha();
@@ -1340,6 +1356,9 @@
     return S.cfg;
   }
   const precoTxt = () => (S.cfg ? brl(S.cfg.preco_evento_centavos / 100) : '');
+  // Taxa deste evento: o admin pode dar um valor só para ele (vem em /pagamentos/situacao); sem isso, a geral.
+  const precoEvCent = (id) => (id && S.plano[id] && S.plano[id].preco) || (S.cfg && S.cfg.preco_evento_centavos) || null;
+  const precoEvTxt = (id) => (precoEvCent(id) ? brl(precoEvCent(id) / 100) : '');
   // WhatsApp de suporte (SUPORTE_WHATSAPP no Worker). Sem número configurado, os botões de WhatsApp não aparecem.
   const zapSuporte = (texto) => {
     let t = digitos(S.cfg && S.cfg.whatsapp);
@@ -1383,7 +1402,7 @@
             <p class="erro-form" id="conta-erro" role="alert"></p>
             <div class="acoes"><button class="btn perigo-cheio" type="submit">Excluir minha conta</button><button type="button" class="btn ghost" data-acao="conta-modo" data-modo="conta">Cancelar</button></div></form>`
         : `${evs.length ? `<h3 class="conta-sub">Seus eventos</h3><ul class="conta-evs">${evs.map((ev) => { const [r, c] = ESTADO_EV(ev.id); return `<li><a href="#evento/${esc(ev.id)}" data-fechar>
-              <span><strong>${esc(ev.nome || 'Sem nome')}</strong><small>${esc([ev.data ? dataBR(ev.data) : 'sem data', !rascunho(ev.id) ? null : `publicar custa ${precoTxt() || 'a taxa do evento'}`].filter(Boolean).join(' · '))}</small></span>
+              <span><strong>${esc(ev.nome || 'Sem nome')}</strong><small>${esc([ev.data ? dataBR(ev.data) : 'sem data', !rascunho(ev.id) ? null : `publicar custa ${precoEvTxt(ev.id) || 'a taxa do evento'}`].filter(Boolean).join(' · '))}</small></span>
               <span class="selo-lib selo-${c}">${r}</span></a></li>`; }).join('')}</ul>` : ''}
           <h3 class="conta-sub">Conta</h3>
           <div class="conta-menu">
@@ -2690,7 +2709,7 @@
     d.innerHTML = `<div class="folha-corpo liberar">
       <p class="lib-cad">${ic('estrela')}Disponível ao publicar</p>
       <h2>Publique o convite para ${esc(oque)}</h2>
-      <p>No plano grátis você planeja o evento à vontade e vê a prévia do convite. Ao publicar este evento${precoTxt() ? ` (${esc(precoTxt())}, uma vez por evento)` : ''}, ele ganha:</p>
+      <p>No plano grátis você planeja o evento à vontade e vê a prévia do convite. Ao publicar este evento${precoEvTxt(S.paginaEv) ? ` (${esc(precoEvTxt(S.paginaEv))}, uma vez por evento)` : ''}, ele ganha:</p>
       <ul class="lib-lista">
         <li>${ic('check')}Convidados sem limite <small>(grátis: até ${limites().convidados})</small></li>
         <li>${ic('check')}Convite aberto para os convidados, com confirmação de presença e lista de presentes</li>
@@ -2716,7 +2735,7 @@
       <button type="button" class="btn" data-acao="ir-publicar">Ver como publicar</button></div>`;
   }
   const bloqueioHtml = (titulo, texto) => `<div class="bloqueio">${ic('estrela')}<h3>${titulo}</h3><p>${texto}</p>
-    <p class="meta">Disponível depois de publicar o convite deste evento${precoTxt() ? ` (${esc(precoTxt())})` : ''}. Planejar continua grátis.</p>
+    <p class="meta">Disponível depois de publicar o convite deste evento${precoEvTxt(S.paginaEv) ? ` (${esc(precoEvTxt(S.paginaEv))})` : ''}. Planejar continua grátis.</p>
     <button type="button" class="btn primario" data-acao="ir-publicar">Ver como publicar</button></div>`;
 
   /* ---- Sugerir um local novo ou uma correção (vai para o console de admin) ---- */
@@ -2919,7 +2938,7 @@
     if (!pl.pedido) { pl.pedido = true; S.plano[id] = pl; consultarPlano(id); }
     const cfg = S.cfg || {};
     const pix = cfg.pix;
-    const zap = zapSuporte(`Olá! Fiz o Pix de ${precoTxt() || 'publicação'} do evento "${ev.nome}" no Giotto Eventi. Segue o comprovante.`);
+    const zap = zapSuporte(`Olá! Fiz o Pix de ${precoEvTxt(id) || 'publicação'} do evento "${ev.nome}" no Giotto Eventi. Segue o comprovante.`);
     if (pl.aviso) {
       if (!timerPlano) timerPlano = setInterval(() => { if (S.paginaEv && S.plano[S.paginaEv] && S.plano[S.paginaEv].aviso && !document.hidden) consultarPlano(S.paginaEv); }, 60000);
       const quando = pl.aviso_em ? new Date(pl.aviso_em) : null;
@@ -2935,19 +2954,19 @@
     }
     return `<section class="pub-card" aria-labelledby="pub-tit"><h2 id="pub-tit">Publicar o convite</h2>${passosPub(0)}
       <p class="pub-txt">Hoje só você vê o convite. Para os convidados abrirem e responderem, pague por Pix:</p>
-      <p class="pub-valor">${esc(precoTxt() || '…')} <small>por este evento</small></p>
+      <p class="pub-valor">${esc(precoEvTxt(id) || '…')} <small>por este evento</small></p>
       ${pix ? (() => {
-        const cc = pixCopiaECola(pix, cfg.preco_evento_centavos, codigoPix(ev.id));
+        const cc = pixCopiaECola(pix, precoEvCent(id), codigoPix(ev.id));
         if (cc) setTimeout(desenharQrPix, 0);
         return `${cc ? `<div class="pub-pixcc">
-            <div class="pix-qr" id="pix-qr" data-cc="${esc(cc)}" role="img" aria-label="QR Code do Pix de ${esc(precoTxt() || 'publicação')}"></div>
+            <div class="pix-qr" id="pix-qr" data-cc="${esc(cc)}" role="img" aria-label="QR Code do Pix de ${esc(precoEvTxt(id) || 'publicação')}"></div>
             <div class="pix-cc-txt"><button type="button" class="btn primario" data-acao="plano-copiar-cc">${ic('check')}Copiar Pix copia e cola</button>
-              <p>O valor de ${esc(precoTxt() || 'publicação')} já vem preenchido. Código deste evento: <strong>${esc(codigoPix(ev.id))}</strong></p></div></div>
+              <p>O valor de ${esc(precoEvTxt(id) || 'publicação')} já vem preenchido. Código deste evento: <strong>${esc(codigoPix(ev.id))}</strong></p></div></div>
           <ol class="pub-como"><li>No app do banco, escolha <strong>Pix copia e cola</strong> e cole, ou <strong>Ler QR Code</strong> se estiver no computador.</li><li>Confira o valor e o nome de quem recebe, e pague.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>` : ''}
           <details class="pub-chave" ${cc ? '' : 'open'}><summary>${cc ? 'Prefere usar a chave Pix?' : 'Chave Pix'}</summary>
             <div class="pub-pix"><div><small>Chave Pix</small><strong>${esc(pix.chave)}</strong>${pix.nome || pix.banco ? `<span>${esc([pix.nome, pix.banco].filter(Boolean).join(' · '))}</span>` : ''}</div>
             <button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave Pix</button></div>
-            ${cc ? '' : `<ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoTxt() || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`}</details>`;
+            ${cc ? '' : `<ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoEvTxt(id) || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`}</details>`;
       })()
         : S.cfg ? '<p class="nota-aviso">A chave Pix ainda não foi configurada. Fale com o suporte para publicar.</p>' : ''}
       <div class="pub-acoes"><button type="button" class="btn primario grande" data-acao="plano-paguei" ${pix ? '' : 'disabled'}>Já paguei</button>
@@ -3024,7 +3043,7 @@
       if (!r.ok && r.status !== 409) throw new Error(r.status);
       const eraRascunho = rascunho(id);
       if (j.conta) { S.contaEv[id] = { ...S.contaEv[id], ...j.conta }; lsSet(LS.contaEv, S.contaEv); }
-      S.plano[id] = { pedido: true, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null),
+      S.plano[id] = { pedido: true, preco: Number.isInteger(j.preco_centavos) ? j.preco_centavos : antes.preco, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null),
         publicou: antes.publicou || (eraRascunho && !!(j.conta && j.conta.ativo)) };
       if (acao === 'avisar' || acao === true) toast(j.conta && j.conta.ativo ? 'Este evento já está publicado.' : 'Aviso enviado. Publicamos o convite assim que o Pix for conferido.');
       if (acao === 'cancelar') toast('Aviso cancelado. O evento continua em rascunho.');
@@ -4241,9 +4260,11 @@
     const o = e.obj ? acharObj(l, e.obj) : null;
     const zap = l && zapLink(l.whatsapp, l.nome, e.obj || undefined);
     const mp = l && menorPreco(l);
-    const ref = !l ? 'não está mais no catálogo'
+    const refLoja = !l ? 'não está mais no catálogo'
       : e.obj ? (!o ? 'não está mais na lista da loja' : typeof o.valor === 'number' ? `${brl(o.valor)} ${porUn(o.unidade)}` : (o.valor || 'valor sob consulta'))
       : (mp != null ? `a partir de ${brl(mp)}` : 'valor sob consulta');
+    // Opção com valor deste evento: ele aparece no lugar do preço da loja (que fica de dica no campo).
+    const ref = !fechado(e.status) && numV(e.valor) && l ? `${brl(e.valor)} para este evento` : refLoja;
     const fo = o && fotoObj(o);
     const v = l ? visita(l.id) : null;
     const k = escK(e); const aberto = S.escAberto.has(k);
@@ -4270,7 +4291,7 @@
       ${e.obs && !aberto ? `<p class="esc-obs">${esc(e.obs)}</p>` : ''}
       ${aberto ? `<div class="esc-campos">
         ${fech ? '' : `<label class="campo"><span>Situação</span><select data-evc="escolhas.${i}.status">${ESC_STATUS.map(([sk, r]) => `<option value="${sk}" ${sk === e.status ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
-        <label class="campo"><span>Valor combinado</span><input data-evc="escolhas.${i}.valor" data-tipo="num" inputmode="decimal" value="${e.valor != null ? esc(valorTxt(e.valor)) : ''}" placeholder="R$"></label>
+        <label class="campo"><span>${fech ? 'Valor combinado' : 'Valor para este evento'}</span><input data-evc="escolhas.${i}.valor" data-tipo="num" inputmode="decimal" value="${e.valor != null ? esc(valorTxt(e.valor)) : ''}" placeholder="${l ? esc(`loja: ${refLoja}`) : 'R$'}"></label>
         <label class="campo"><span>Já pago</span><input data-evc="escolhas.${i}.pago" data-tipo="num" inputmode="decimal" value="${e.pago != null ? esc(valorTxt(e.pago)) : ''}" placeholder="R$"></label>
         <label class="campo"><span>Saldo vence em</span><input type="date" data-evc="escolhas.${i}.vencimento" value="${esc(e.vencimento || '')}"></label>
         ${e.cat === 'espacos' || e.cat === 'buffet' ? `<label class="campo"><span>${e.cat === 'buffet' ? 'Buffet para (pessoas)' : 'Comporta (pessoas)'}</span><input data-evc="escolhas.${i}.pessoas" data-tipo="num" inputmode="numeric" value="${e.pessoas != null ? esc(e.pessoas) : ''}" placeholder="${l && capCatalogo(l) ? `catálogo: ${capCatalogo(l)}` : 'ex.: 80'}"></label>` : ''}
