@@ -77,6 +77,10 @@ No detalhe de um local, as abas Informações e Minha visita aparecem logo abaix
 
 A lista de favoritos vazia explica que basta tocar no coração do cartão. Uma categoria sem nenhum cadastro esconde as abas e oferece Cadastrar ou Sugerir. No celular, a barra de comparar cabe em uma linha ("3 escolhidos · Limpar · Comparar"), a categoria aberta rola para a vista e, em telas de 320px, o botão de filtros fica ao lado de Ordenar.
 
+## Cadastrar ou editar um local
+
+O formulário deixa abertas só as seções essenciais: Básico, Contato e Valores (e a lista de itens, nas categorias que têm). As outras, como taxas, pagamento, horários, fotos e origem dos dados, ficam dobradas e mostram quantos campos já estão preenchidos. Só a administração exclui do catálogo. Quem não é admin vê o botão "Pedir para tirar", que abre uma sugestão já preenchida para a administração conferir.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

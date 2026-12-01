@@ -1681,15 +1681,38 @@
         </fieldset>
       </div>
       <div class="ed-rodape">
-        ${l ? `<button type="button" class="btn ghost perigo" data-acao="remover-local">${ic('lixo')}<span class="lbl">Excluir</span></button>` : ''}
+        ${!l ? '' : !S.usuario || ehAdmin() ? `<button type="button" class="btn ghost perigo" data-acao="remover-local">${ic('lixo')}<span class="lbl">Excluir</span></button>`
+          : `<button type="button" class="btn ghost" data-acao="pedir-exclusao" data-local="${l.id}">Pedir para tirar</button>`}
         <span class="espaco"></span>
         <button type="button" class="btn" data-acao="cancelar-editor">Cancelar</button>
         <button type="submit" class="btn primario" id="btn-salvar-local">Salvar</button>
       </div>
     </form>`;
+    dobrarEditor(d, ['Básico', 'Contato', 'Valores', 'Pacotes e outros valores', C.porObjeto ? C.porObjeto.rot : '']);
     if (!d.open) d.showModal();
     d.scrollTop = 0;
     if (!l) setTimeout(() => d.querySelector('[name="nome"]').focus(), 50);
+  }
+  // Formulário longo: deixa abertas só as seções essenciais; as outras viram blocos que abrem com um toque
+  // e mostram quantos campos já têm resposta. Os campos continuam no formulário mesmo fechados.
+  function dobrarEditor(d, abertos) {
+    const corpo = d.querySelector('.folha-corpo');
+    const fss = [...corpo.querySelectorAll(':scope > fieldset.ed-bloco')];
+    const contato = fss.find((f) => f.querySelector('legend').textContent === 'Contato');
+    if (contato && fss[0] !== contato) fss[0].after(contato); // contato logo depois do básico
+    const conta = (fs) => [...fs.querySelectorAll('input, textarea, select')].filter((e) =>
+      (e.type === 'checkbox' ? e.checked : e.tagName === 'SELECT' ? e.value && e.selectedIndex > 0 : e.value.trim())).length;
+    const rot = (n) => (n ? `${n} ${n === 1 ? 'preenchido' : 'preenchidos'}` : 'Opcional');
+    fss.forEach((fs) => {
+      const tit = fs.querySelector('legend').textContent;
+      if (abertos.includes(tit)) return;
+      const det = document.createElement('details');
+      det.className = 'ed-dobra';
+      det.innerHTML = `<summary><span class="ed-dobra-t">${esc(tit)}</span><small>${rot(conta(fs))}</small>${ic('seta')}</summary>`;
+      fs.before(det); det.append(fs);
+      const atual = () => { det.querySelector('summary small').textContent = rot(conta(fs)); };
+      fs.addEventListener('input', atual); fs.addEventListener('change', atual);
+    });
   }
 
   function lerEditor() {
@@ -2165,6 +2188,13 @@
         if (ids.length < 2) { toast('Adicione pelo menos duas opções para comparar.'); } else { S.cmp = new Set(ids); abrirComparar(); }
       }
       if (a === 'sugerir') abrirSugestao(b.dataset.local || '');
+      if (a === 'pedir-exclusao') {
+        // Só a administração exclui do catálogo: quem não é admin pede, com o motivo.
+        if (ED && ED.sujo && !confirm('Descartar as alterações que você fez?')) return;
+        if (ED) ED.sujo = false;
+        $('#editor').close();
+        abrirSugestao(b.dataset.local, 'Pedir para tirar do catálogo. Motivo: ');
+      }
       if (a === 'ver-falta') { const f = $('#pg-falta'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       if (a === 'gasto-aprovar') {
         const ev = evAtual(); const g = ev.gastos[Number(b.dataset.i)];
@@ -2498,7 +2528,7 @@
     <button type="button" class="btn primario" data-acao="ir-publicar">Ver como publicar</button></div>`;
 
   /* ---- Sugerir um local novo ou uma correção (vai para o console de admin) ---- */
-  function abrirSugestao(localId) {
+  function abrirSugestao(localId, textoInicial = '') {
     if (!API) return;
     if (!S.chave) { toast('Entre na sua conta para sugerir. Criar conta é grátis.'); abrirConfig('criar'); return; }
     const l = localId && S.porId[localId];
@@ -2519,7 +2549,8 @@
       <div class="acoes"><button type="submit" class="btn primario">Enviar sugestão</button><button type="button" class="btn ghost" data-fechar>Cancelar</button></div>
     </form>`;
     d.showModal();
-    const t = d.querySelector(l ? 'textarea' : '[name=nome]'); if (t && matchMedia('(pointer: fine)').matches) t.focus();
+    if (textoInicial && l) d.querySelector('textarea').value = textoInicial;
+    const t = d.querySelector(l ? 'textarea' : '[name=nome]'); if (t && (textoInicial || matchMedia('(pointer: fine)').matches)) t.focus();
   }
   async function enviarSugestao(f) {
     const g = (n) => (f.elements[n] ? String(f.elements[n].value || '').trim() : '');

@@ -2100,3 +2100,16 @@ body[data-modo="inicio"] .rodape { text-align: center; }
   .ordenar { flex-basis: 0 !important; min-width: 0; }
 }
 @media (max-width: 360px) { .ordenar > span:first-child { display: none; } }
+
+/* Cadastro de local: seções opcionais dobradas */
+.ed-dobra { border-top: 1px solid var(--linha); }
+.ed-dobra > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; padding: 4px 0; }
+.ed-dobra > summary::-webkit-details-marker { display: none; }
+.ed-dobra-t { font-family: var(--titulo); font-size: 1.08rem; font-weight: 650; flex: 1; min-width: 0; }
+.ed-dobra > summary small { color: var(--suave); font-size: .82rem; white-space: nowrap; }
+.ed-dobra > summary svg { width: 18px; height: 18px; flex: none; transition: transform .15s; color: var(--suave); }
+.ed-dobra[open] > summary svg { transform: rotate(90deg); }
+.ed-dobra > summary:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; border-radius: 8px; }
+.ed-dobra > .ed-bloco { border-top: 0; padding-top: 0; }
+.ed-dobra > .ed-bloco > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ed-dobra + .ed-bloco, .ed-bloco + .ed-dobra { border-top: 1px solid var(--linha); }
