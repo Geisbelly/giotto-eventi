@@ -57,12 +57,20 @@ Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, 
 
 Os testes de ponta a ponta ficam em `testes/`. Um comando sobe a API (`wrangler dev`) numa pasta temporária, com banco e segredos de teste próprios, sem tocar no seu `.dev.vars` nem no seu banco local. Depois serve o site apontando para essa API e roda os casos no Chromium:
 
+Na pasta principal do projeto (não dentro de `worker`), na primeira vez:
+
 ```
-cd worker && npm install && cd ../testes && npm install
-npx playwright install chromium   # só na primeira vez
-npm test                          # tudo (cerca de 2 min)
-npm test -- vazamento             # só os casos com esse nome
+cd worker && npm install
+cd ../testes && npm install && npx playwright install chromium
 ```
+
+Depois, para rodar tudo (cerca de 2 minutos), de dentro da pasta `testes`:
+
+```
+npm test
+```
+
+Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 
 | Caso | O que garante |
 |---|---|
@@ -99,7 +107,7 @@ Cada foto em `fotos/…/nome.jpg` tem duas versões menores, geradas por `script
 
 O site escolhe a versão certa (`fotoAttr` em `assets/app.js`) e, se faltar alguma, mostra a original. Com isso, a primeira tela do catálogo no celular caiu de cerca de 780 KB para cerca de 300 KB.
 
-**Entrou foto nova na pasta `fotos/`?** Rode `python3 scripts/miniaturas.py` (precisa do Pillow: `pip install Pillow`) e faça commit das versões geradas. Fotos coladas como link externo continuam como estão.
+**Entrou foto nova na pasta `fotos/`?** Na pasta principal do projeto, rode `python3 scripts/miniaturas.py` (precisa do Pillow: `pip install Pillow`) e faça commit das versões geradas. Fotos coladas como link externo continuam como estão.
 
 ## Acessibilidade
 
