@@ -1299,7 +1299,7 @@
         <p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>`;
     } else {
       corpo = `<h2>${m === 'criar' ? 'Crie sua conta grátis' : 'Entrar'}</h2>
-        <p>${m === 'criar' ? `Para favoritar, avaliar e montar seus eventos. Você só paga se publicar um convite${precoTxt() ? ` (${esc(precoTxt())} por evento)` : ''}.`
+        <p>${m === 'criar' ? `Para favoritar, avaliar e montar seus eventos. Você só paga pelos eventos que publicar${precoTxt() ? ` (${esc(precoTxt())} cada)` : ''}.`
           : 'Entre para ver suas avaliações e seus eventos em qualquer aparelho.'}</p>
         <form id="form-conta" class="form-conta" data-modo="${m}" novalidate>
           ${m === 'criar' ? '<label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required maxlength="120"></label>' : ''}
@@ -1365,7 +1365,7 @@
       <ol class="primeiro-passos" aria-label="Depois, o caminho é este">
         <li><span>1</span><p><strong>Escolha os fornecedores</strong> no catálogo e acompanhe valores e parcelas.</p></li>
         <li><span>2</span><p><strong>Monte o convite</strong> e a lista de convidados. A prévia é grátis.</p></li>
-        <li><span class="ouro">3</span><p><strong>Publique${precoTxt() ? ` por ${esc(precoTxt())}` : ''}</strong> quando quiser mandar os links.</p></li>
+        <li><span class="ouro">3</span><p><strong>Publique cada evento${precoTxt() ? ` por ${esc(precoTxt())}` : ''}</strong> quando quiser mandar os links dele.</p></li>
       </ol></div>`;
   }
   function ligarPrimeiro() {
@@ -2460,7 +2460,7 @@
     }
     return `<section class="pub-card" aria-labelledby="pub-tit"><h2 id="pub-tit">Publicar o convite</h2>${passosPub(0)}
       <p class="pub-txt">Hoje só você vê o convite. Para os convidados abrirem e responderem, pague por Pix:</p>
-      <p class="pub-valor">${esc(precoTxt() || '…')} <small>pagamento único</small></p>
+      <p class="pub-valor">${esc(precoTxt() || '…')} <small>por este evento</small></p>
       ${pix ? `<div class="pub-pix"><div><small>Chave Pix</small><strong>${esc(pix.chave)}</strong>${pix.nome || pix.banco ? `<span>${esc([pix.nome, pix.banco].filter(Boolean).join(' · '))}</span>` : ''}</div>
           <button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave Pix</button></div>
         <ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoTxt() || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`

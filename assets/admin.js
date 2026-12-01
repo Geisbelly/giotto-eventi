@@ -74,10 +74,10 @@
       <div><h2 class="adm-ola">${ola}</h2>
         <p class="fraco adm-lead">${ls.length ? `${ls.length} ${ls.length === 1 ? 'Pix esperando' : 'Pix esperando'} você. Cada um é um convite parado.` : 'Nenhum Pix esperando conferência agora.'}</p></div>
       <div class="adm-kpis">
-        ${k(brl(r.pagamentos.receita_centavos), 'Recebido', `${r.eventos.ativos + r.eventos.legado} eventos publicados`)}
+        ${k(brl(r.pagamentos.receita_centavos), 'Recebido', `${r.pagamentos.aprovados} ${r.pagamentos.aprovados === 1 ? 'evento pago' : 'eventos pagos'} · ${brl(r.preco_evento_centavos)} cada`)}
         ${k(r.pagamentos.pendentes, 'Pix a conferir', ls.length ? `mais antigo ${ha(ls[0].atualizado_em)}` : 'tudo em dia', r.pagamentos.pendentes ? 'alerta' : '')}
         ${k(r.eventos.rascunhos, 'Eventos em rascunho', 'possíveis vendas')}
-        ${k(r.usuarios.total, 'Contas', `${brl(r.preco_evento_centavos)} por evento`)}
+        ${k(r.usuarios.total, 'Contas', 'cadastro grátis')}
       </div>
       <section aria-labelledby="pix-tit"><div class="adm-sec-cab"><h2 id="pix-tit">Pix a conferir</h2>
         <p class="fraco">Abra o extrato${r.pix && r.pix.banco ? ` do ${esc(r.pix.banco)}` : ''} e procure o valor e o nome. Achou? Publique.</p></div>
