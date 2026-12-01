@@ -41,6 +41,10 @@ Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por 
 - **Console de admin:** abre em **Hoje**, com os números e os Pix a conferir em cartões (valor, há quanto tempo, quem avisou, data da festa), com "Pix chegou: publicar" e "Não chegou".
 - Opcionais no Worker: `SUPORTE_WHATSAPP` (mostra os botões de WhatsApp) e `PRAZO_CONFERENCIA` (ex.: "1 dia útil"). Sem eles, esses trechos não aparecem.
 
+## Fornecedores do evento
+
+Abre com o resumo: "3 de 5 categorias resolvidas", combinado e pago com os fornecedores, e quantos escolhidos ainda estão sem valor. Em cada categoria os **escolhidos** vêm primeiro, com a situação num seletor (Escolhido, Reservado, Contratado, Voltar para opções, Descartar) e o dinheiro ("R$ 2.400 · R$ 1.560 pago · saldo até 21/12") ou o aviso "Falta o valor combinado". As **outras opções** ficam em linhas curtas com **Escolher**, recolhidas quando a categoria já tem um escolhido. Categoria vazia vira uma linha só, com **Ver opções**.
+
 ## Escolher fornecedores para um evento
 
 Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catálogo daquela categoria, com todos os filtros (em espaços, já filtrado pela quantidade de pessoas do evento), e uma faixa fixa embaixo: "Escolhendo buffet para Festa X · 2 opções no evento", com **Comparar** e **Voltar ao evento**. Nesse modo os cartões (e os itens na visão por brinquedo/item, e a ficha) têm **Adicionar ao evento** / **No evento** com um toque. "Voltar ao evento" abre Fornecedores na categoria. No evento, cada opção tem o botão **Escolher** / **Escolhido** (no lugar da estrela), e categorias com duas opções ou mais têm **Comparar**. O "+" ao lado do nome da categoria continua abrindo a lista rápida. O modo fica guardado só na aba (`sessionStorage` `lep.escolhendo`). Categorias sem nenhum cadastro somem do topo do catálogo.

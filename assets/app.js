@@ -2015,6 +2015,7 @@
       }
       return;
     }
+    if ((b = t.closest('[data-op-cat] > summary'))) { const k = 'op:' + b.parentElement.dataset.opCat; S.escAberto.has(k) ? S.escAberto.delete(k) : S.escAberto.add(k); return; }
     if ((b = t.closest('[data-esc-melhor]'))) {
       const ev = evAtual(); const e = ev.escolhas[Number(b.dataset.escMelhor)];
       if (e) { e.status = fechado(e.status) ? 'opcao' : 'escolhido'; salvarEvento(ev); }
@@ -3842,23 +3843,29 @@
     const fo = o && fotoObj(o);
     const v = l ? visita(l.id) : null;
     const k = escK(e); const aberto = S.escAberto.has(k);
-    const din = [e.valor != null ? `<strong>${brl(e.valor)}</strong>` : null, e.pago ? `${brl(e.pago)} pago` : null, e.pessoas ? `${e.pessoas} pessoas` : null].filter(Boolean).join(' · ');
-    return `<div class="esc st-${e.status} ${aberto ? 'aberta' : ''}" data-esc-k="${esc(k)}">
+    const fech = fechado(e.status);
+    const din = [e.valor != null ? `<strong>${brl(e.valor)}</strong>` : null, e.pago ? `${brl(e.pago)} pago` : null,
+      e.vencimento && numV(e.valor) > numV(e.pago) ? `saldo até ${dataBR(e.vencimento).slice(0, 5)}` : null, e.pessoas ? `${e.pessoas} pessoas` : null].filter(Boolean).join(' · ');
+    // Escolhido: troca a situação ali mesmo (ou volta para opções / descarta).
+    const SIT = [['escolhido', 'Escolhido'], ['reservado', 'Reservado'], ['contratado', 'Contratado'], ['opcao', 'Voltar para opções'], ['descartado', 'Descartar']];
+    return `<div class="esc st-${e.status} ${fech ? 'esc-escolhida' : 'esc-opcao'} ${aberto ? 'aberta' : ''}" data-esc-k="${esc(k)}">
       <div class="esc-topo">
         ${o ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}" aria-label="Ver ${esc(e.obj)}">${fo ? `<img class="mini-capa" src="${esc(fo.url)}" alt="" loading="lazy">` : miniCapa(l)}</button>`
           : l ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir="${l.id}" aria-label="Ver ${esc(l.nome)}">${miniCapa(l)}</button>` : ''}
         <div class="esc-nome">${e.obj ? (o ? `<button type="button" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}">${esc(e.obj)}</button>` : `<span>${esc(e.obj)}</span>`)
           : l ? `<button type="button" data-abrir="${l.id}">${esc(l.nome)}</button>` : `<span>${esc(e.nome || 'Sem nome')}</span>`}
           <small>${e.obj && l ? `<button type="button" class="link-btn esc-loja" data-abrir="${l.id}">${esc(l.nome)}</button> · ` : ''}${esc([e.obj ? (o && o.tipo !== e.obj ? o.tipo : null) : l ? tiposDe(l)[0] : null, ref, v && v.nota ? `sua nota ${v.nota}/5` : null].filter(Boolean).join(' · '))}</small>
-          ${o && o.obs ? `<small class="esc-desc">${esc(o.obs)}</small>` : ''}</div>
-        <span class="esc-dir"><span class="selo-esc">${esc(escRot(e.status))}</span>${din ? `<small class="esc-din">${din}</small>` : ''}</span>
-        <span class="esc-bts"><button type="button" class="esc-escolher ${fechado(e.status) ? 'on' : ''}" data-esc-melhor="${i}" aria-pressed="${fechado(e.status)}" title="${fechado(e.status) ? 'Tirar dos escolhidos' : 'Marcar como escolhido'}">${fechado(e.status) ? `${ic('estrela')}Escolhido` : 'Escolher'}</button>
+          ${o && o.obs && aberto ? `<small class="esc-desc">${esc(o.obs)}</small>` : ''}</div>
+        <span class="esc-bts">${fech ? '' : `<button type="button" class="esc-escolher" data-esc-melhor="${i}" aria-pressed="false" title="Marcar como escolhido">Escolher</button>`}
           ${zap ? `<a class="mini zap" href="${zap}" target="_blank" rel="noopener" title="WhatsApp de ${esc(l.nome)}" aria-label="WhatsApp">${ic('zap')}</a>` : ''}
           <button type="button" class="mini" data-esc-abrir="${esc(k)}" aria-expanded="${aberto}" title="${aberto ? 'Fechar' : 'Editar situação e valores'}">${ic(aberto ? 'x' : 'editar')}<span class="sr">${aberto ? 'Fechar' : 'Editar'}</span></button></span>
       </div>
+      ${fech ? `<div class="esc-linha2">
+        <label class="esc-st"><span class="sr">Situação de ${esc(nomeEscolha(e) || 'opção')}</span><select data-evc="escolhas.${i}.status">${SIT.map(([sk, r]) => `<option value="${sk}" ${sk === e.status ? 'selected' : ''}>${sk === e.status ? '★ ' : ''}${r}</option>`).join('')}</select></label>
+        ${din ? `<span class="esc-din">${din}</span>` : `<button type="button" class="link-btn esc-falta" data-esc-abrir="${esc(k)}">Falta o valor combinado</button>`}</div>` : ''}
       ${e.obs && !aberto ? `<p class="esc-obs">${esc(e.obs)}</p>` : ''}
       ${aberto ? `<div class="esc-campos">
-        <label class="campo"><span>Situação</span><select data-evc="escolhas.${i}.status">${ESC_STATUS.map(([k, r]) => `<option value="${k}" ${k === e.status ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+        ${fech ? '' : `<label class="campo"><span>Situação</span><select data-evc="escolhas.${i}.status">${ESC_STATUS.map(([sk, r]) => `<option value="${sk}" ${sk === e.status ? 'selected' : ''}>${r}</option>`).join('')}</select></label>`}
         <label class="campo"><span>Valor combinado</span><input data-evc="escolhas.${i}.valor" data-tipo="num" inputmode="decimal" value="${e.valor != null ? esc(valorTxt(e.valor)) : ''}" placeholder="R$"></label>
         <label class="campo"><span>Já pago</span><input data-evc="escolhas.${i}.pago" data-tipo="num" inputmode="decimal" value="${e.pago != null ? esc(valorTxt(e.pago)) : ''}" placeholder="R$"></label>
         <label class="campo"><span>Saldo vence em</span><input type="date" data-evc="escolhas.${i}.vencimento" value="${esc(e.vencimento || '')}"></label>
@@ -3873,18 +3880,41 @@
     const C = CATS[k];
     const ordem = { contratado: 0, reservado: 1, escolhido: 2, opcao: 3, descartado: 4 };
     const idx = ev.escolhas.map((e, i) => [e, i]).filter(([e]) => e.cat === k).sort((a, b) => (ordem[a[0].status] ?? 3) - (ordem[b[0].status] ?? 3));
-    const nF = idx.filter(([e]) => fechado(e.status)).length;
-    const nO = idx.filter(([e]) => e.status === 'opcao').length;
-    return `<div class="pg-cat ${nF ? 'tem' : ''}" id="cat-${k}">
+    const esc1 = idx.filter(([e]) => fechado(e.status));
+    const ops = idx.filter(([e]) => e.status === 'opcao');
+    const desc = idx.filter(([e]) => e.status === 'descartado');
+    const mais = `<button type="button" class="btn icone-so" data-picker="${k}" title="Adicionar da lista rápida" aria-label="Adicionar ${esc(C.rot.toLowerCase())} da lista rápida">${ic('mais')}</button>`;
+    // Categoria vazia: uma linha só.
+    if (!idx.length) {
+      return `<div class="pg-cat vazia" id="cat-${k}"><div class="pg-cat-vazia">${ic(C.icone)}<span><strong>${esc(C.rot)}</strong><small>Nada ainda</small></span>
+        <button type="button" class="btn" data-acao="esc-entrar" data-cat="${k}">${ic('alvo')}Ver opções</button>${mais}</div></div>`;
+    }
+    const total = esc1.reduce((a, [e]) => a + numV(e.valor), 0);
+    const nomes = esc1.map(([e]) => nomeEscolha(e)).filter(Boolean);
+    const comparaveis = idx.filter(([e]) => e.status !== 'descartado' && S.porId[e.id]).length;
+    const abertoOps = !esc1.length || S.escAberto.has('op:' + k);
+    return `<div class="pg-cat ${esc1.length ? 'tem' : ''}" id="cat-${k}">
       <div class="pg-cat-topo"><h3>${ic(C.icone)}${esc(C.rot)}</h3>
-        <span class="n">${nF ? `${nF} escolhido${nF > 1 ? 's' : ''}` : 'nada escolhido'}${nO ? ` · ${nO} ${nO === 1 ? 'opção' : 'opções'}` : ''}</span>
-        <button type="button" class="btn icone-so" data-picker="${k}" title="Adicionar da lista rápida" aria-label="Adicionar ${esc(C.rot.toLowerCase())} da lista rápida">${ic('mais')}</button></div>
-      <div class="pg-cat-acoes"><button type="button" class="btn" data-acao="esc-entrar" data-cat="${k}">${ic('alvo')}Ver opções no catálogo</button>
-        ${idx.filter(([e]) => e.status !== 'descartado' && S.porId[e.id]).length >= 2 ? `<button type="button" class="btn ghost" data-acao="cat-comparar" data-cat="${k}">${ic('comparar')}Comparar</button>` : ''}</div>
-      ${idx.length ? idx.filter(([e]) => e.status !== 'descartado').map(([e, i]) => linhaEscolha(e, i)).join('')
-          + (idx.some(([e]) => e.status === 'descartado') ? `<details class="esc-descartados" ${idx.some(([e]) => e.status === 'descartado' && S.escAberto.has(escK(e))) ? 'open' : ''}><summary>${plural(idx.filter(([e]) => e.status === 'descartado').length, 'descartado', 'descartados')}</summary>${idx.filter(([e]) => e.status === 'descartado').map(([e, i]) => linhaEscolha(e, i)).join('')}</details>` : '')
-        : `<p class="texto vazio-cat">Nenhuma opção ainda. Veja as opções no catálogo, com fotos, preços e filtros, e adicione as que interessam.</p>`}
+        <span class="n">${esc1.length ? `${esc1.length === 1 ? esc(nomes[0] || '1 escolhido') : `${esc1.length} escolhidos`}${total ? ` · ${brl(total)}` : ''}` : `${plural(ops.length, 'opção', 'opções')}, nada escolhido ainda`}</span>
+        ${mais}</div>
+      ${esc1.map(([e, i]) => linhaEscolha(e, i)).join('')}
+      ${ops.length ? (esc1.length
+        ? `<details class="esc-mais" data-op-cat="${k}" ${abertoOps ? 'open' : ''}><summary>Outras opções <span>${ops.length}</span></summary>${ops.map(([e, i]) => linhaEscolha(e, i)).join('')}</details>`
+        : `<p class="esc-dica">Toque em <strong>Escolher</strong> na que fechar.</p>${ops.map(([e, i]) => linhaEscolha(e, i)).join('')}`) : ''}
+      ${desc.length ? `<details class="esc-descartados" ${desc.some(([e]) => S.escAberto.has(escK(e))) ? 'open' : ''}><summary>${plural(desc.length, 'descartado', 'descartados')}</summary>${desc.map(([e, i]) => linhaEscolha(e, i)).join('')}</details>` : ''}
+      <div class="pg-cat-acoes"><button type="button" class="btn" data-acao="esc-entrar" data-cat="${k}">${ic('alvo')}Ver mais opções no catálogo</button>
+        ${comparaveis >= 2 ? `<button type="button" class="btn ghost" data-acao="cat-comparar" data-cat="${k}">${ic('comparar')}Comparar</button>` : ''}</div>
     </div>`;
+  }
+  // Fornecedores: quantas categorias resolvidas e quanto já foi combinado e pago com eles.
+  function fornResumoHtml(ev) {
+    const est = estCats(ev); const ok = est.filter((x) => x.st === 'ok').length;
+    const fech = ev.escolhas.filter((e) => fechado(e.status));
+    const comb = fech.reduce((a, e) => a + numV(e.valor), 0), pago = fech.reduce((a, e) => a + numV(e.pago), 0);
+    const semValor = fech.filter((e) => !numV(e.valor)).length;
+    return `<div class="forn-resumo"><p><strong>${ok} de ${est.length} categorias resolvidas</strong>
+        <span>${brl(comb)} combinado · ${brl(pago)} pago${semValor ? ` · <b class="sec-aviso">${plural(semValor, 'escolhido sem valor', 'escolhidos sem valor')}</b>` : ''}</span></p>
+      <i class="sec-barra" aria-hidden="true"><b style="width:${Math.round((ok / est.length) * 100)}%"></b></i></div>`;
   }
   function resumoHtml(ev, c) {
     const orc = numV(ev.orcamento);
@@ -4375,8 +4405,8 @@
             ${fatos.length ? `<dl class="pg-fatos">${fatos.map(([r, v]) => `<div><dt>${r}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
             ${ev.descricao ? `<p class="pg-desc">${esc(ev.descricao)}</p>` : ''}</section>` : ''}
       </div>`)}
-      ${painel('fornecedores', volta + `<div class="aba-cab"><div><h2>Fornecedores</h2>
-        <p class="meta">Veja as opções no catálogo, adicione as que está considerando e toque em <strong>Escolher</strong> na que fechar. Pode haver mais de uma escolhida por categoria (buffet e bolo, por exemplo).</p></div></div>
+      ${painel('fornecedores', volta + `<div class="aba-cab"><div><h2>Fornecedores</h2>${fornResumoHtml(ev)}
+        <p class="meta">Adicione opções pelo catálogo e toque em <strong>Escolher</strong> na que fechar. Pode haver mais de uma escolhida por categoria (buffet e bolo, por exemplo).</p></div></div>
         <div class="cat-atalhos">${estCats(ev).map((x) => `<button type="button" class="c-${x.st}" data-ir-cat="${x.k}">${ic(x.st === 'ok' ? 'check' : CATS[x.k].icone)}${esc(CATS[x.k].curto)}<small>${x.n || ''}</small></button>`).join('')}</div>
         ${ORDEM_CATS.map((k) => blocoCat(ev, k)).join('')}`)}
       ${painel('convidados', volta + abaConvidados(ev))}
