@@ -2161,3 +2161,8 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .tar-agenda { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin: 10px 0 0; }
 .tar-agenda > small { font-size: .8rem; color: var(--suave); flex: 1 1 200px; }
 .tar-agenda .bt-agenda { flex: none; }
+/* Instalar no iPhone (instrução dobrável dentro do menu da conta) */
+.conta-menu > .conta-instalar { display: block; padding: 0; }
+.conta-instalar summary { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 0 14px; cursor: pointer; list-style: none; }
+.conta-instalar summary::-webkit-details-marker { display: none; }
+.conta-instalar p { margin: 0; padding: 0 14px 14px 42px; font-size: .88rem; color: var(--suave); }

@@ -1374,6 +1374,7 @@
             <div class="conta-tema"><span>Tema</span><div class="seg-f" role="group" aria-label="Tema">
               <button type="button" data-tema-opcao="auto">Automático</button><button type="button" data-tema-opcao="light">Claro</button><button type="button" data-tema-opcao="dark">Escuro</button></div></div>
             ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Preciso de ajuda com o Giotto Eventi.'))}" target="_blank" rel="noopener">${ic('zap')}Ajuda pelo WhatsApp</a>` : ''}
+            ${instalarHtml()}
           </div>
           <h3 class="conta-sub">Seus dados</h3>
           <div class="conta-menu">
@@ -1419,6 +1420,25 @@
     if (fx) { fx.addEventListener('submit', (e) => { e.preventDefault(); excluirConta(fx); }); fx.elements.senha.focus(); }
     if (u && !S.cfg) carregarCfg().then(() => { if (d.open && !$('#form-senha') && !$('#form-excluir') && S.cfg && S.cfg.whatsapp) abrirConfig(); });
     atualizarSync();
+  }
+  // Instalar como app: Android/Chrome oferecem o pedido (beforeinstallprompt); no iPhone, só pelo menu Compartilhar.
+  let pedidoInstalar = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInstalar = e; });
+  window.addEventListener('appinstalled', () => { pedidoInstalar = null; toast('App instalado. Ele aparece na tela inicial.'); });
+  const jaInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function instalarHtml() {
+    if (jaInstalado()) return '';
+    if (pedidoInstalar) return `<button type="button" data-acao="instalar-app">${ic('baixar')}Instalar no celular</button>`;
+    if (ehIphone()) return `<details class="conta-instalar"><summary>${ic('baixar')}Instalar no iPhone</summary><p>No Safari, toque em <strong>Compartilhar</strong> (o quadrado com a seta) e depois em <strong>Adicionar à Tela de Início</strong>.</p></details>`;
+    return '';
+  }
+  async function instalarApp() {
+    if (!pedidoInstalar) return;
+    pedidoInstalar.prompt();
+    try { await pedidoInstalar.userChoice; } catch { /* fechou */ }
+    pedidoInstalar = null;
+    if ($('#config').open && S.usuario) abrirConfig();
   }
   // LGPD: cópia de tudo o que a conta guarda, num arquivo JSON.
   async function baixarDados() {
@@ -2302,6 +2322,7 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'instalar-app') instalarApp();
       if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
       if (a === 'conta-modo') abrirConfig(b.dataset.modo);
       if (a === 'plano-paguei') { b.disabled = true; consultarPlano(S.paginaEv, 'avisar'); }

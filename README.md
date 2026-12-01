@@ -53,6 +53,12 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Prévia no WhatsApp e app no celular
+
+O site e o convite têm metatags Open Graph. Ao colar o link no WhatsApp, aparecem uma imagem, um título e uma descrição: no convite, "Você recebeu um convite"; no site, a chamada da página inicial. As imagens ficam em `assets/img/og-*.jpg`, com 1200 × 630. Como o site é estático, a prévia é a mesma para todos os convites e não mostra dados da festa.
+
+`manifest.webmanifest` e os ícones em `assets/img/` deixam o site ser instalado na tela inicial, abrindo como app, sem barra do navegador. Em Sua conta aparece "Instalar no celular" quando o navegador oferece a instalação (Android e Chrome). No iPhone, aparece a instrução pelo menu Compartilhar. Não há service worker, então nada fica preso em cache antigo.
+
 ## Lembrar na agenda
 
 Em Orçamento (Para pagar) e em Tarefas, o botão **Lembrar na agenda** baixa um arquivo `.ics` que entra na agenda do celular ou do computador. O arquivo traz a festa (com horário e local, aviso na véspera), os vencimentos em aberto e as tarefas com prazo. Esses dois últimos avisam na véspera, às 9h. Os identificadores são fixos: baixar de novo depois de mudar algo atualiza os itens na maioria das agendas, em vez de duplicar. Não precisa de servidor de e-mail.
