@@ -1931,3 +1931,21 @@ body.escolhendo .barra-comparar { display: none !important; }
 .form-sug { display: grid; gap: 12px; }
 .form-sug h2, .form-sug > p { margin: 0; }
 .rodape .link-btn { padding: 0; font-size: inherit; }
+
+/* ============ Página inicial: elementos centralizados ============ */
+.ini-bloco > h2, .ini-bloco > .ini-lead { text-align: center; }
+.ini-bloco > .ini-lead { max-width: 640px; margin-left: auto; margin-right: auto; }
+.ini-passos { max-width: 1100px; margin-left: auto; margin-right: auto; }
+.ini-precos { margin-left: auto; margin-right: auto; }
+.ini-faixa-in { flex-direction: column; text-align: center; gap: 18px; }
+.ini-faixa-in > div { flex: none; max-width: 620px; }
+.ini-cats { flex: none; justify-content: center; }
+#duvidas { margin-left: auto; margin-right: auto; }
+.ini-hero-in { justify-content: center; }
+body[data-modo="inicio"] .rodape { text-align: center; }
+@media (max-width: 760px) {
+  .ini-txt { text-align: center; }
+  .ini-sub { margin-left: auto; margin-right: auto; }
+  .ini-ctas, .ini-checks { justify-content: center; }
+  .ini-mock { margin: 0 auto; }
+}
