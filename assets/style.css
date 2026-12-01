@@ -2077,3 +2077,12 @@ body[data-modo="inicio"] .rodape { text-align: center; }
 .ev-prox span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); font-weight: 600; }
 .ev-prox strong { font-size: .92rem; font-weight: 600; }
 .ev-prox.ok strong { color: var(--verde); }
+
+/* Detalhe do local: o mapa entra em Informações, depois dos valores, com o mesmo título das outras seções */
+#painel-detalhe .det-local { margin: 22px 0 0; }
+#painel-detalhe .det-local h3 { font-family: inherit; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--suave); margin: 0 0 8px; font-weight: 600; }
+#painel-detalhe .det-sugerir { margin: 22px 0 0; }
+/* Meus eventos no computador: cartões mais largos, menos texto quebrado */
+@media (min-width: 761px) {
+  .lista:has(> .ev-card) { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 24px; }
+}

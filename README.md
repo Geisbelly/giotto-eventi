@@ -69,6 +69,10 @@ Enquanto o evento não é publicado (Pix conferido), ele fica no plano grátis: 
 
 Cada cartão em Meus eventos mostra a situação (rascunho no plano grátis, Pix em conferência ou publicado) e o próximo passo do planejamento. No celular, o catálogo mostra categorias e filtros em uma linha cada, com rolagem de lado, para o primeiro resultado aparecer logo na primeira tela.
 
+## Detalhe do local e convite
+
+No detalhe de um local, as abas Informações e Minha visita aparecem logo abaixo dos dados principais. Os valores vêm antes do mapa, e o endereço e a forma de pagamento aparecem resumidos, sem frase cortada no meio. No convite, os botões de menos e mais para adultos e crianças ficam lado a lado com o número.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

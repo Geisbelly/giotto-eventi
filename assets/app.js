@@ -964,6 +964,12 @@
       </div>`;
   }
 
+  // Primeira frase (sem os parênteses), cortada numa palavra inteira quando passa do tamanho.
+  function curto(t, max = 40) {
+    let x = String(t || '').split(/[.;]\s/)[0].replace(/\s*\([^)]*\)/g, '').trim();
+    if (x.length > max) x = x.slice(0, max).replace(/[\s,]+\S*$/, '') + '…';
+    return x || null;
+  }
   function abrirDetalhe(id, aba = 'sobre') {
     if (!S.porId[id]) return;
     S.detalheId = id; S.detalheAba = aba;
@@ -984,8 +990,8 @@
       urlSegura(l.detalhes && l.detalhes.portfolio) && `<a class="btn" href="${esc(l.detalhes.portfolio)}" target="_blank" rel="noopener">${ic('servicos')}Portfólio</a>`,
     ].filter(Boolean).join('');
     const meta = (ehEspaco(l)
-      ? [l.tipo, l.endereco || l.bairro, l.capacidade ? `até ${l.capacidade} pessoas` : null]
-      : [catDe(l).rot, l.atende_em ? `Atende: ${l.atende_em}` : null, l.endereco]).filter(Boolean).map(esc).join(' · ');
+      ? [l.tipo, l.bairro || curto(l.endereco), l.capacidade ? `até ${l.capacidade} pessoas` : null]
+      : [catDe(l).rot, l.atende_em ? `Atende: ${l.atende_em}` : null, curto(l.endereco)]).filter(Boolean).map(esc).join(' · ');
     const evs = eventosCom(l.id);
     const pi = precoInfo(l);
     const esp = ehEspaco(l);
@@ -998,7 +1004,7 @@
       esp ? (u.modo ? [USO[u.modo].rot, u.texto || (u.modo === 'fixo' ? 'Definido pelo local' : 'Por horas'), USO[u.modo].nota] : ['Tempo de uso', 'Não informado', ''])
         : porObj(l.cat) && objetosDe(l).length ? [catDe(l).porObjeto.rot, `${objetosDe(l).length}`, objetosDe(l).length === 1 ? catDe(l).porObjeto.um : catDe(l).porObjeto.varios]
         : ['Oferece', tiposDe(l)[0] || catDe(l).curto, tiposDe(l).length > 1 ? `+${tiposDe(l).length - 1}` : ''],
-      ['Pagamento', l.pagamento ? l.pagamento.split(/[.;]/)[0].slice(0, 60) : 'Não informado', ''],
+      ['Pagamento', l.pagamento ? curto(l.pagamento, 46) : 'Não informado', ''],
     ];
     const v0 = visita(l.id);
     $('#detalhe').innerHTML = `
@@ -1020,8 +1026,6 @@
         <p class="meta">${meta}</p>
         <dl class="det-fatos">${fatos.map(([r, v, x]) => `<div><dt>${r}</dt><dd>${esc(v)}${x ? ` <small>${esc(x)}</small>` : ''}</dd></div>`).join('')}</dl>
         ${contatos ? `<div class="contatos">${contatos}</div>` : ''}
-        ${localHtml(l)}
-        <p class="det-sugerir"><button type="button" class="link-btn" data-acao="sugerir" data-local="${l.id}">${ic('alerta')}Algo errado ou desatualizado? Sugerir correção</button></p>
         ${evs.length ? `<div class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${evs.map(({ ev, esc: e }) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a> <small>(${escRot(e.status)})</small>`).join(', ')}</span></div>` : ''}
         <div class="segmento" role="tablist">
           <button type="button" role="tab" data-daba="sobre" aria-selected="${S.detalheAba === 'sobre'}">Informações</button>
@@ -1088,6 +1092,7 @@
       <section class="secao"><h3>${P ? 'Pacotes e condições' : 'Valores e condições'}</h3>${precos}${taxas}${pagamento}${orc}
         <div class="nota-aviso">${ic('alerta')}<span>O valor muda com o dia da semana, a temporada, a duração e o que está incluso. Os daqui são referência de ${dataBR(l.conferido_em)}.</span></div>
       </section>
+      ${localHtml(l)}
       ${reserva.length ? `<section class="secao"><h3>Reserva e cancelamento</h3><div class="cartao"><dl class="det">${reserva.map(([r, v]) => `<div><dt>${r}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div></section>` : ''}
       ${esp ? `<section class="secao"><h3>Horários de uso</h3><div class="cartao">${horarios}</div></section>` : ''}
       ${camposDet.length ? `<section class="secao"><h3>Detalhes</h3><div class="cartao"><dl class="det">${camposDet.map(([k, r]) => `<div><dt>${esc(r)}</dt><dd>${esc(det[k])}</dd></div>`).join('')}</dl></div></section>` : ''}
@@ -1099,7 +1104,8 @@
       </section>
       ${(l.eventos || []).length ? `<section class="secao"><h3>Bom para</h3><ul class="tags">${l.eventos.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></section>` : ''}
       ${l.observacoes ? `<section class="secao"><h3>Observações</h3><div class="cartao"><p class="texto">${esc(l.observacoes)}</p></div></section>` : ''}
-      <p style="margin:22px 0 0"><button type="button" class="btn" data-editar="${l.id}">${ic('editar')}Editar informações</button></p>
+      <p class="det-sugerir"><button type="button" class="link-btn" data-acao="sugerir" data-local="${l.id}">${ic('alerta')}Algo errado ou desatualizado? Sugerir correção</button></p>
+      <p style="margin:14px 0 0"><button type="button" class="btn" data-editar="${l.id}">${ic('editar')}Editar informações</button></p>
       <section class="secao fontes"><h3>De onde vieram os dados</h3>
         Conferido em ${dataBR(l.conferido_em)}${l.status ? `<span class="status-dado">${esc(l.status)}</span>` : ''}
         <ul>${(l.fontes || []).map((u) => (/^https?:\/\//.test(u)
