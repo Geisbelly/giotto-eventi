@@ -4,7 +4,7 @@
 // edição antiga (CHAVE_EDICAO), que vale como admin e enxerga tudo como antes das contas.
 //
 // Contas
-//   GET  /config               -> preço por evento e se o pagamento está ligado (público)
+//   GET  /config               -> preço por evento e chave PIX (público)
 //   POST /conta/cadastro       -> { nome, email, senha } cria a conta e já entra
 //   POST /conta/entrar         -> { email, senha } devolve { token, usuario }
 //   POST /conta/sair           -> encerra a sessão do token enviado
@@ -20,22 +20,21 @@
 //                                 confirmações do convidado sem login, só para evento publicado
 //   GET  /convite/:evento      -> só o que o convidado vê; rascunho só abre para o dono (402 para os outros)
 //
-// Pagamento por evento (Mercado Pago)
-//   POST /pagamentos/checkout  -> { evento } cria a cobrança e devolve { url } do checkout
-//   POST /pagamentos/conferir  -> { evento } consulta no Mercado Pago os pagamentos pendentes do evento
-//   POST /pagamentos/webhook   -> aviso do Mercado Pago; a API sempre confirma o pagamento direto no Mercado Pago
+// Pagamento por evento (PIX manual: o organizador paga e avisa, o admin confere e libera)
+//   POST /pagamentos/aviso     -> { evento, nota? } "já paguei" (fica pendente no console)
+//   POST /pagamentos/situacao  -> { evento } se o evento está publicado e se já há aviso pendente
 //
 // Console de admin (papel admin ou chave antiga)
 //   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos
 //   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
-//   PUT  /admin/eventos/:id    -> { ativo?, dono_email? }
+//   PUT  /admin/eventos/:id    -> { ativo?, dono_email? } (liberar com aviso pendente aprova o aviso)
+//   PUT  /admin/pagamentos/:id -> { status: recusado | cancelado | reembolsado }
 
 const MAX_BYTES = 20_000;
 const MAX_BYTES_DADOS = 300_000;
 const MAX_HTML = 200_000; // campos *_html (modelo de convite feito pelo organizador)
 const SESSAO_DIAS = 30;
 const PRECO_PADRAO = 2990; // centavos
-const MP = 'https://api.mercadopago.com';
 // Catálogo: público para ler, gravar pede login. Eventos e confirmações têm regras próprias abaixo.
 const COLECOES = ['locais', 'fornecedores', 'eventos', 'confirmacoes'];
 const RE_ID = /^[a-z0-9-]{1,80}$/;
@@ -148,7 +147,10 @@ async function autenticar(req, env) {
 const adminEmails = (env) => (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const usuarioPublico = (u) => ({ id: u.id, email: u.email, nome: u.nome, papel: u.papel, ...(u.tipo === 'legado' ? { legado: true } : {}) });
 const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
-const configPublica = (env) => ({ preco_evento_centavos: preco(env), pagamento: !!env.MP_ACCESS_TOKEN });
+const configPublica = (env) => ({
+  preco_evento_centavos: preco(env),
+  pix: env.PIX_CHAVE ? { chave: env.PIX_CHAVE, nome: env.PIX_NOME || '', banco: env.PIX_BANCO || '' } : null,
+});
 
 /* ============ dono e situação dos eventos ============ */
 const contaEvento = (env, id) => env.DB.prepare('SELECT * FROM eventos_conta WHERE evento_id = ?1').bind(id).first();
@@ -221,42 +223,6 @@ async function gravarRegistro(env, col, id, dados) {
   return { limpo, em };
 }
 
-/* ============ pagamentos (Mercado Pago) ============ */
-const STATUS_MP = {
-  approved: 'aprovado', authorized: 'pendente', pending: 'pendente', in_process: 'pendente', in_mediation: 'pendente',
-  rejected: 'recusado', cancelled: 'cancelado', refunded: 'reembolsado', charged_back: 'reembolsado',
-};
-const mp = (env, caminho, init = {}) => fetch(`${MP}${caminho}`, {
-  ...init, headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-});
-
-// Aplica um pagamento lido do Mercado Pago (nunca do corpo do aviso): atualiza o registro e publica ou recolhe o evento.
-async function aplicarPagamento(env, p) {
-  const pg = p && p.external_reference ? await env.DB.prepare('SELECT * FROM pagamentos WHERE id = ?1').bind(String(p.external_reference)).first() : null;
-  if (!pg) return null;
-  let st = STATUS_MP[p.status] || 'pendente';
-  const valorOk = p.currency_id === 'BRL' && Math.round(Number(p.transaction_amount) * 100) >= pg.valor_centavos;
-  if (st === 'aprovado' && !valorOk) st = 'recusado';
-  const em = agora();
-  const ops = [env.DB.prepare('UPDATE pagamentos SET status = ?1, provedor_ref = ?2, atualizado_em = ?3 WHERE id = ?4').bind(st, String(p.id), em, pg.id)];
-  if (st === 'aprovado') {
-    ops.push(env.DB.prepare(`UPDATE eventos_conta SET ativo = 1, origem = 'pagamento', ativado_em = coalesce(ativado_em, ?1) WHERE evento_id = ?2`).bind(em, pg.evento_id));
-  } else if (st === 'reembolsado') {
-    // Devolvido: o convite sai do ar se esse era o único pagamento aprovado e não foi o admin que liberou.
-    ops.push(env.DB.prepare(
-      `UPDATE eventos_conta SET ativo = 0 WHERE evento_id = ?1 AND origem = 'pagamento'
-       AND NOT EXISTS (SELECT 1 FROM pagamentos WHERE evento_id = ?1 AND id != ?2 AND status = 'aprovado')`,
-    ).bind(pg.evento_id, pg.id));
-  }
-  await env.DB.batch(ops);
-  return st;
-}
-async function conferirNoMp(env, mpId) {
-  const r = await mp(env, `/v1/payments/${encodeURIComponent(mpId)}`);
-  if (!r.ok) return null;
-  return aplicarPagamento(env, await r.json());
-}
-
 /* ============ rotas ============ */
 async function rotasConta(req, env, partes, h, quem) {
   if (req.method === 'POST' && partes[1] === 'cadastro') {
@@ -319,15 +285,8 @@ async function rotasConta(req, env, partes, h, quem) {
   return json({ erro: 'não encontrado' }, 404, h);
 }
 
-async function rotasPagamento(req, env, partes, h, quem, url) {
-  if (req.method === 'POST' && partes[1] === 'webhook') {
-    // O aviso só diz qual pagamento mudou; o status vem sempre do próprio Mercado Pago.
-    let tipo = url.searchParams.get('type') || url.searchParams.get('topic') || '';
-    let id = url.searchParams.get('data.id') || url.searchParams.get('id') || '';
-    try { const b = JSON.parse(await req.text() || '{}'); tipo = tipo || b.type || b.topic || ''; id = id || (b.data && b.data.id) || ''; } catch { /* sem corpo */ }
-    if (tipo === 'payment' && id && env.MP_ACCESS_TOKEN && /^\d{1,30}$/.test(String(id))) await conferirNoMp(env, String(id));
-    return json({ ok: true }, 200, h);
-  }
+// PIX manual: o organizador paga pela chave PIX e avisa; o admin confere no banco e libera no console.
+async function rotasPagamento(req, env, partes, h, quem) {
   if (!quem || quem.tipo !== 'usuario') return json({ erro: 'entre na sua conta' }, 401, h);
   const { d, erro, status } = await lerJson(req);
   if (erro) return json({ erro }, status, h);
@@ -335,46 +294,24 @@ async function rotasPagamento(req, env, partes, h, quem, url) {
   if (!RE_ID.test(evId)) return json({ erro: 'id inválido' }, 400, h);
   const conta = await contaEvento(env, evId);
   if (!conta || !gereEvento(quem, conta)) return json({ erro: 'evento de outra conta' }, 403, h);
-
-  if (req.method === 'POST' && partes[1] === 'checkout') {
+  if (req.method === 'POST' && partes[1] === 'aviso') {
     if (conta.ativo) return json({ erro: 'evento já publicado', conta: situacao(conta) }, 409, h);
-    if (!env.MP_ACCESS_TOKEN) return json({ erro: 'pagamento não configurado' }, 503, h);
-    const ev = await registro(env, 'eventos', evId);
-    if (!ev || ev.removido) return json({ erro: 'evento não encontrado' }, 404, h);
-    const pid = crypto.randomUUID();
-    const valor = preco(env);
-    const site = (env.SITE_URL || '').replace(/\/+$/, '');
-    const volta = `${site}/#evento/${evId}`;
-    const r = await mp(env, '/checkout/preferences', {
-      method: 'POST', headers: { 'X-Idempotency-Key': pid },
-      body: JSON.stringify({
-        items: [{ id: 'evento', title: `Giotto Eventi: ${String(ev.nome || 'evento').slice(0, 200)}`, quantity: 1, unit_price: valor / 100, currency_id: 'BRL' }],
-        payer: { email: quem.email },
-        external_reference: pid,
-        notification_url: `${url.origin}/pagamentos/webhook`,
-        ...(site ? { back_urls: { success: volta, pending: volta, failure: volta }, auto_return: 'approved' } : {}),
-        statement_descriptor: 'GIOTTOEVENTI',
-      }),
-    });
-    if (!r.ok) return json({ erro: 'o Mercado Pago recusou a cobrança agora' }, 502, h);
-    const pref = await r.json();
-    await env.DB.prepare(
-      `INSERT INTO pagamentos (id, usuario_id, evento_id, valor_centavos, status, provedor, provedor_ref, criado_em, atualizado_em)
-       VALUES (?1, ?2, ?3, ?4, 'pendente', 'mercadopago', ?5, ?6, ?6)`,
-    ).bind(pid, quem.id, evId, valor, String(pref.id || ''), agora()).run();
-    return json({ url: pref.init_point, pagamento: pid }, 201, h);
-  }
-  if (req.method === 'POST' && partes[1] === 'conferir') {
-    // Para quando o aviso do Mercado Pago atrasa: procura os pagamentos pendentes do evento lá.
-    if (env.MP_ACCESS_TOKEN && !conta.ativo) {
-      const { results } = await env.DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' ORDER BY criado_em DESC LIMIT 5").bind(evId).all();
-      for (const { id } of results) {
-        const r = await mp(env, `/v1/payments/search?external_reference=${encodeURIComponent(id)}&sort=date_created&criteria=desc`);
-        if (!r.ok) continue;
-        for (const p of (await r.json()).results || []) await aplicarPagamento(env, p);
-      }
+    // Um aviso pendente por evento: avisar de novo só atualiza a data e o comprovante.
+    const nota = String(d.nota || '').trim().slice(0, 300);
+    const pend = await env.DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(evId).first();
+    if (pend) {
+      await env.DB.prepare('UPDATE pagamentos SET provedor_ref = ?1, atualizado_em = ?2 WHERE id = ?3').bind(nota, agora(), pend.id).run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO pagamentos (id, usuario_id, evento_id, valor_centavos, status, provedor, provedor_ref, criado_em, atualizado_em)
+         VALUES (?1, ?2, ?3, ?4, 'pendente', 'pix', ?5, ?6, ?6)`,
+      ).bind(crypto.randomUUID(), quem.id, evId, preco(env), nota, agora()).run();
     }
-    return json({ conta: situacao(await contaEvento(env, evId)) }, 200, h);
+    return json({ ok: true, conta: situacao(conta), aviso: true }, 200, h);
+  }
+  if (req.method === 'POST' && partes[1] === 'situacao') {
+    const pend = await env.DB.prepare("SELECT atualizado_em FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(evId).first();
+    return json({ conta: situacao(conta), aviso: !!pend, aviso_em: pend ? pend.atualizado_em : null }, 200, h);
   }
   return json({ erro: 'não encontrado' }, 404, h);
 }
@@ -430,6 +367,14 @@ async function rotasAdmin(req, env, partes, h, quem) {
     if (ops.length) await DB.batch(ops);
     return json({ ok: true }, 200, h);
   }
+  if (req.method === 'PUT' && partes[1] === 'pagamentos' && partes.length === 3) {
+    // Recusar um aviso de PIX que não chegou (o evento segue em rascunho).
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    if (!['recusado', 'cancelado', 'reembolsado'].includes(d.status)) return json({ erro: 'status inválido' }, 400, h);
+    await DB.prepare('UPDATE pagamentos SET status = ?1, atualizado_em = ?2 WHERE id = ?3').bind(d.status, agora(), decodeURIComponent(partes[2])).run();
+    return json({ ok: true }, 200, h);
+  }
   if (req.method === 'GET' && partes[1] === 'eventos') {
     const { results } = await DB.prepare(
       `SELECT r.id, json_extract(r.dados, '$.nome') nome, json_extract(r.dados, '$.data') data, json_extract(r.dados, '$.tipo') tipo,
@@ -467,9 +412,14 @@ async function rotasAdmin(req, env, partes, h, quem) {
       await DB.prepare('UPDATE eventos_conta SET usuario_id = ?1 WHERE evento_id = ?2').bind(u ? u.id : null, id).run();
     }
     if (typeof d.ativo === 'boolean' && d.ativo !== (conta.ativo === 1)) {
-      await DB.prepare(d.ativo
-        ? "UPDATE eventos_conta SET ativo = 1, origem = 'admin', ativado_em = coalesce(ativado_em, ?1) WHERE evento_id = ?2"
-        : 'UPDATE eventos_conta SET ativo = 0, origem = NULL WHERE evento_id = ?2').bind(agora(), id).run();
+      // Liberar com aviso de PIX pendente conta como pagamento recebido.
+      const pend = d.ativo ? await DB.prepare("SELECT id FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(id).first() : null;
+      await DB.batch([
+        d.ativo
+          ? DB.prepare('UPDATE eventos_conta SET ativo = 1, origem = ?3, ativado_em = coalesce(ativado_em, ?1) WHERE evento_id = ?2').bind(agora(), id, pend ? 'pagamento' : 'admin')
+          : DB.prepare('UPDATE eventos_conta SET ativo = 0, origem = NULL WHERE evento_id = ?1').bind(id),
+        ...(pend ? [DB.prepare("UPDATE pagamentos SET status = 'aprovado', atualizado_em = ?1 WHERE id = ?2").bind(agora(), pend.id)] : []),
+      ]);
     }
     return json({ ok: true, conta: situacao(await contaEvento(env, id)) }, 200, h);
   }
@@ -648,11 +598,11 @@ export default {
     const url = new URL(req.url);
     const partes = url.pathname.split('/').filter(Boolean);
     try {
-      const quem = partes[0] === 'pagamentos' && partes[1] === 'webhook' ? null : await autenticar(req, env);
+      const quem = await autenticar(req, env);
       if (req.method === 'GET' && partes[0] === 'config') return json(configPublica(env), 200, h);
       if (req.method === 'GET' && partes[0] === 'verificar') return json(null, quem ? 204 : 401, h);
       if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
-      if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem, url);
+      if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem);
       if (partes[0] === 'admin') return await rotasAdmin(req, env, partes, h, quem);
       if (partes[0] === 'visitas') return await rotasVisitas(req, env, partes, h, quem);
       if (req.method === 'GET' && partes[0] === 'convite' && partes.length === 2) return await rotaConvite(env, decodeURIComponent(partes[1]), url, h, quem);
