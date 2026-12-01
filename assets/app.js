@@ -18,6 +18,9 @@
 
   const I = {
     olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    envelope: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    dinheiro: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
+    seta: '<path d="m9 6 6 6-6 6"/>',
     chacara: '<path d="M12 22v-5"/><path d="M12 3l6 7h-3l4 6H5l4-6H6z"/>',
     salao: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
     piscina: '<circle cx="17" cy="6" r="2.5"/><path d="M2 14c2 0 2-1.5 4-1.5S8 14 10 14s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/><path d="M2 19c2 0 2-1.5 4-1.5S8 19 10 19s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/>',
@@ -1852,6 +1855,12 @@
     if ((b = t.closest('[data-pag]'))) { irPagina(b.dataset.pag); return; }
     if ((b = t.closest('[data-visao]'))) { S.visao[S.secao] = b.dataset.visao; ui.visao = S.visao; lsSet(LS.ui, ui); renderLista(); return; }
     if ((b = t.closest('[data-ev-aba]'))) { irAbaEv(b.dataset.evAba); return; }
+    if ((b = t.closest('[data-conv-sub]'))) {
+      S.convSub = b.dataset.convSub;
+      document.querySelectorAll('[data-conv-sub]').forEach((x) => { x.setAttribute('aria-selected', x === b); x.setAttribute('aria-pressed', x === b); });
+      document.querySelectorAll('[data-conv-parte]').forEach((x) => { x.hidden = x.dataset.convParte !== S.convSub; });
+      return;
+    }
     if ((b = t.closest('[data-ver-convite]')) && !e.ctrlKey && !e.metaKey && !e.shiftKey && (eventosTrancados() || S.evPend.has(S.paginaEv))) {
       e.preventDefault(); verConvite(b); return;
     }
@@ -2035,6 +2044,13 @@
       if (a === 'conv-lembrar') abrirLembretes();
       if (a === 'rsvp-csv') exportarRespostas();
       if (a === 'rsvp-imprimir') imprimirPresenca();
+      if (a === 'ver-falta') { const f = $('#pg-falta'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (a === 'esc-paguei' || a === 'gasto-paguei') {
+        const ev = evAtual(); const i = Number(b.dataset.i);
+        if (a === 'esc-paguei' && ev.escolhas[i]) ev.escolhas[i].pago = numV(ev.escolhas[i].valor);
+        if (a === 'gasto-paguei' && ev.gastos[i]) ev.gastos[i].pago = true;
+        salvarEvento(ev); toast('Marcado como pago.');
+      }
       if (a === 'conv-usar') {
         const ev = evAtual(); const L = lotacao(ev);
         ev.adultos = L.adultos; ev.criancas = L.criancas; salvarEvento(ev);
@@ -2929,6 +2945,9 @@
     const auto = cv.local_auto;
     return `<div class="aba-cab"><div><h2>Convite</h2>
         <p class="meta">O convite é uma página com os dados da festa, o mapa e a confirmação de presença. Cada convidado da lista recebe um link com o nome dele.</p></div></div>
+      <div class="seg-f conv-sub" role="tablist" aria-label="Partes do convite">${[['compartilhar', 'Compartilhar'], ['personalizar', 'Personalizar']].map(([k, r]) =>
+        `<button type="button" role="tab" data-conv-sub="${k}" aria-selected="${(S.convSub || 'compartilhar') === k}" aria-pressed="${(S.convSub || 'compartilhar') === k}">${r}</button>`).join('')}</div>
+      <div data-conv-parte="compartilhar" ${(S.convSub || 'compartilhar') === 'compartilhar' ? '' : 'hidden'}>
       <div class="conv-share">
         <div><strong>${esc(cv.titulo || ev.nome)}</strong><small>${prazoStatus(ev)}</small></div>
         <div class="acoes-linha">
@@ -2936,6 +2955,11 @@
           <a class="btn zap" href="${esc(zapConvite(ev, null))}" target="_blank" rel="noopener">${ic('zap')}Enviar no WhatsApp</a>
           <button type="button" class="btn" data-acao="conv-copiar">Copiar link geral</button></div>
       </div>
+        <button type="button" class="conv-lista-bt" data-ev-aba="convidados">${ic('pessoas')}<span><strong>Mandar para a lista de convidados</strong><small>Cada um recebe um link com o próprio nome</small></span>${ic('seta')}</button>
+        <p class="ajuda">O link geral serve para grupos: quem abrir digita o próprio nome ao responder.</p>
+      </div>
+      <div data-conv-parte="personalizar" ${(S.convSub || 'compartilhar') === 'personalizar' ? '' : 'hidden'}>
+      <p class="ajuda">As mudanças aparecem na hora para todos os convidados.</p>
       <details class="conv-cfg" open><summary>Aparência e textos</summary>
         <label class="campo"><span>Aparência do convite</span><select data-evc="convite.modelo">
           <option value="" ${cv.modelo !== 'html' ? 'selected' : ''}>Modelo pronto (escolho as cores)</option>
@@ -3025,7 +3049,8 @@
         <button type="button" class="btn ghost add-linha" data-ev-add="presentes">${ic('mais')}Adicionar presente</button>
         <details class="sub-cfg" ${cv.presentes_modelo_html ? 'open' : ''}><summary>HTML próprio da página de presentes (opcional)</summary>
           <textarea class="codigo" data-evc="convite.presentes_modelo_html" rows="8" spellcheck="false" autocapitalize="off" placeholder="Vazio = usa o modelo das páginas ou a aparência do convite">${esc(cv.presentes_modelo_html || '')}</textarea></details>
-      </details>`;
+      </details>
+      </div>`;
   }
 
   function importarConvidados() {
@@ -3741,7 +3766,7 @@
       <button type="button" class="btn ghost add-linha" data-ev-add="cronograma">${ic('mais')}Adicionar horário</button>`;
   }
   /* ---- Painel do evento: cabeçalho, cartões, abas ---- */
-  const ABAS_EV = [['geral', 'Visão geral'], ['fornecedores', 'Fornecedores'], ['convidados', 'Convidados'], ['convite', 'Convite'],
+  const ABAS_EV = [['geral', 'Resumo'], ['fornecedores', 'Fornecedores'], ['convidados', 'Convidados'], ['convite', 'Convite'],
     ['festa', 'Comida e lembrancinhas'], ['orcamento', 'Orçamento'], ['dia', 'Tarefas e o dia']];
   function estCats(ev) {
     return ORDEM_CATS.map((k) => {
@@ -3843,6 +3868,9 @@
     const k = $('#pg-kpis'); if (k) k.innerHTML = kpisHtml(ev, c);
     const f = $('#pg-falta'); if (f) f.innerHTML = faltaHtml(ev, c);
     const lado = $('#pg-resumo'); if (lado) lado.innerHTML = convCardHtml(ev) + resumoHtml(ev, c);
+    const sec = $('#pg-secoes'); if (sec) sec.innerHTML = secoesHtml(ev, c);
+    const px = $('#pg-prox'); if (px) px.innerHTML = proximoHtml(ev, c);
+    const mn = $('#pg-menu'); if (mn) mn.innerHTML = menuEvHtml(ev, c);
     document.querySelectorAll('[data-aba-n]').forEach((el) => { el.textContent = contadorAba(ev, el.dataset.abaN); });
   }
   function contadorAba(ev, aba) {
@@ -3855,12 +3883,89 @@
     if (!ABAS_EV.some((x) => x[0] === aba)) aba = 'geral';
     S.abaEv = aba;
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
-    document.querySelectorAll('.ev-abas [data-ev-aba]').forEach((b) => b.setAttribute('aria-selected', b.dataset.evAba === aba));
-    const atual = document.querySelector(`.ev-abas [data-ev-aba="${aba}"]`);
-    if (atual) atual.scrollIntoView({ block: 'nearest', inline: 'center' });
+    document.querySelectorAll('#pg-menu [data-ev-aba]').forEach((b) => { if (b.dataset.evAba === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (aba === 'convite' && ROTA.aberta) iniciarMapaRota();
-    const nav = $('.ev-abas');
-    if (rolar && nav) { const y = nav.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(nav).top) || 0); if (window.scrollY > y) window.scrollTo({ top: y }); }
+    // Celular: cada seção abre no começo da tela. Computador: só volta se a página já desceu além do conteúdo.
+    const corpo = $('.ev-corpo');
+    if (rolar && corpo) {
+      const y = Math.max(0, corpo.getBoundingClientRect().top + window.scrollY - 12);
+      if (window.scrollY > y || window.innerWidth < 900) window.scrollTo({ top: aba === 'geral' ? 0 : y });
+    }
+  }
+  /* ---- Resumo do evento: próximo passo e seções com a situação de cada uma ---- */
+  const juntarE = (l) => l.join(', ').replace(/, ([^,]*)$/, ' e $1');
+  function secoesInfo(ev, c) {
+    const est = estCats(ev); const ok = est.filter((x) => x.st === 'ok').length;
+    const faltam = est.filter((x) => x.st !== 'ok').map((x) => CATS[x.k].curto.toLowerCase());
+    const L = lotacao(ev); const prev = numV(ev.adultos) + numV(ev.criancas);
+    const orc = numV(ev.orcamento);
+    const tar = ev.tarefas.filter((t) => (t.texto || '').trim()); const feitas = tar.filter((t) => t.feito).length;
+    const atras = tar.filter((t) => !t.feito && t.prazo && diasAte(t.prazo) < 0).length;
+    const nItens = (ev.itens_festa || []).filter((x) => x.nome && x.status !== 'pronto').length;
+    const prox = c.vencimentos[0];
+    return [
+      { k: 'fornecedores', ic: 'espaco', nome: 'Fornecedores', curto: `${ok} de ${est.length}`,
+        sub: ok === est.length ? 'Tudo escolhido' : `${ok} de ${est.length} escolhidos · falta ${esc(juntarE(faltam))}`, prog: [ok, est.length] },
+      { k: 'convidados', ic: 'pessoas', nome: 'Convidados', curto: L.total || ev.convidados.length ? `${L.total}${prev ? ` de ${prev}` : ''}` : '',
+        sub: ev.convidados.length || L.rs.length ? [`${L.total} ${L.total === 1 ? 'confirmado' : 'confirmados'}`, L.maisTalvez > L.total ? `${L.maisTalvez - L.total} talvez` : null, L.semResposta ? `${L.semResposta} sem resposta` : null].filter(Boolean).join(' · ') : 'Lista vazia',
+        prog: ev.convidados.length || L.rs.length ? [L.total, prev || L.total] : null, aviso: L.limites.some((x) => x.passou) ? 'passou da capacidade' : '' },
+      { k: 'convite', ic: 'envelope', nome: 'Convite', selo: API && S.usuario ? ESTADO_EV(ev.id) : null,
+        sub: ev.convite.prazo ? `Respostas até ${dataBR(ev.convite.prazo)}` : 'Sem prazo para confirmar' },
+      { k: 'orcamento', ic: 'dinheiro', nome: 'Orçamento', curto: orc ? `${Math.round((c.combinado / orc) * 100)}%` : c.combinado ? brl(c.combinado) : '',
+        sub: `${brl(c.combinado)}${orc ? ` de ${brl(orc)}` : ' combinado'}${prox ? ` · pagar ${brl(prox.falta)} em ${dataBR(prox.vencimento).slice(0, 5)}` : ''}`,
+        prog: orc || c.combinado ? [c.combinado, Math.max(orc, c.combinado)] : null, tom: orc && c.combinado > orc ? 'ruim' : 'ouro', aviso: orc && c.combinado > orc ? 'passou do previsto' : '' },
+      { k: 'festa', ic: 'buffet', nome: 'Comida e lembrancinhas', curto: '',
+        sub: nItens ? plural(nItens, 'item por preparar', 'itens por preparar') : prev ? `Quantidades para ${prev} pessoas` : 'Quantidades de comida e lembrancinhas' },
+      { k: 'dia', ic: 'relogio', nome: 'Tarefas e o dia', curto: tar.length ? `${feitas} de ${tar.length}` : '',
+        sub: tar.length ? `${feitas} de ${tar.length} tarefas feitas` : 'Lista ainda não criada', aviso: atras ? plural(atras, 'atrasada', 'atrasadas') : '' },
+    ];
+  }
+  function secoesHtml(ev, c) {
+    return `<ul class="ev-secoes">${secoesInfo(ev, c).map((x) => {
+      const pr = x.prog && x.prog[1] ? Math.min(100, Math.round((x.prog[0] / x.prog[1]) * 100)) : null;
+      return `<li><button type="button" class="sec-row" data-ev-aba="${x.k}">
+        <span class="sec-ic" aria-hidden="true">${ic(x.ic)}</span>
+        <span class="sec-txt"><strong>${x.nome}</strong><small>${x.sub}${x.aviso ? ` · <b class="sec-aviso">${x.aviso}</b>` : ''}</small>
+          ${pr != null ? `<i class="sec-barra ${x.tom || ''}" aria-hidden="true"><b style="width:${pr}%"></b></i>` : ''}</span>
+        ${x.selo ? `<span class="selo-lib selo-${x.selo[1]}">${x.selo[0]}</span>` : ''}
+        <span class="sec-seta" aria-hidden="true">${ic('seta')}</span></button></li>`;
+    }).join('')}</ul>`;
+  }
+  function menuEvHtml(ev, c) {
+    const aba = S.abaEv || 'geral';
+    const cur = (k) => (k === aba ? 'aria-current="page"' : '');
+    return `<button type="button" data-ev-aba="geral" ${cur('geral')}><span>Resumo</span></button>
+      ${secoesInfo(ev, c).map((x) => `<button type="button" data-ev-aba="${x.k}" ${cur(x.k)}><span>${x.nome}</span>${x.aviso
+        ? `<small class="sec-aviso">${x.aviso}</small>` : x.selo ? `<small class="selo-lib selo-${x.selo[1]}">${x.selo[0]}</small>` : x.curto ? `<small>${x.curto}</small>` : ''}</button>`).join('')}`;
+  }
+  function proximoHtml(ev, c) {
+    const it = faltaAgora(ev, c);
+    if (!it.length) return `<section class="prox ok" aria-labelledby="prox-rot"><p class="prox-rot" id="prox-rot">Próximo passo</p>
+      <p class="prox-tit">Tudo encaminhado</p><p class="prox-sub">Nada urgente agora. Vale olhar os convidados e as tarefas de vez em quando.</p></section>`;
+    const x = it.find((i) => i.tom === 'ruim') || it[0];
+    return `<section class="prox" aria-labelledby="prox-rot"><p class="prox-rot" id="prox-rot">Próximo passo</p>
+      <p class="prox-tit">${x.txt}</p><p class="prox-sub">${x.sub}</p>
+      <button type="button" class="btn grande prox-bt" ${x.botao[1]}>${x.botao[0]}</button>
+      ${it.length > 1 ? `<button type="button" class="link-btn prox-mais" data-acao="ver-falta">Ver tudo o que falta (${it.length})</button>` : ''}</section>`;
+  }
+  // Orçamento: o que falta pagar, na ordem do vencimento, com "Paguei".
+  function paraPagarHtml(ev) {
+    const itens = [];
+    ev.escolhas.forEach((e, i) => {
+      if (fechado(e.status) && numV(e.valor) > numV(e.pago)) itens.push({ venc: e.vencimento || '', nome: (S.porId[e.id] || e).nome || 'Fornecedor', falta: numV(e.valor) - numV(e.pago), acao: `data-acao="esc-paguei" data-i="${i}"` });
+    });
+    ev.gastos.forEach((g, i) => {
+      if (g.status === 'aprovado' && !g.pago && totalGasto(g) > 0) itens.push({ venc: '', nome: g.descricao || 'Item', falta: totalGasto(g), acao: `data-acao="gasto-paguei" data-i="${i}"` });
+    });
+    if (!itens.length) return '';
+    itens.sort((a, b) => (a.venc || '9999').localeCompare(b.venc || '9999'));
+    return `<section class="ev-bloco para-pagar" aria-labelledby="pp-tit"><h2 id="pp-tit">Para pagar</h2><ul class="pagar-lista">${itens.map((x) => {
+      const d = x.venc ? dataLocal(x.venc) : null;
+      const atr = x.venc && diasAte(x.venc) < 0;
+      return `<li class="${atr ? 'atrasado' : ''}"><span class="pg-data">${d ? `<strong>${d.getDate()}</strong><small>${MESES[d.getMonth()].slice(0, 3)}</small>` : '<small>sem<br>data</small>'}</span>
+        <span class="pg-nome"><strong>${esc(x.nome)}</strong><small>${brl(x.falta)}${atr ? ' · atrasado' : ''}</small></span>
+        <button type="button" class="btn" ${x.acao}>Paguei</button></li>`;
+    }).join('')}</ul></section>`;
   }
   function renderPagina() {
     const el = $('#pagina');
@@ -3900,54 +4005,61 @@
       ['Endereço', lLocal && (lLocal.endereco || lLocal.bairro) ? esc(lLocal.endereco || lLocal.bairro) : ''],
     ].filter(([, v]) => v);
     const painel = (k, html) => `<div class="ev-painel" data-painel="${k}" role="tabpanel" aria-label="${esc(ABAS_EV.find((x) => x[0] === k)[1])}" ${k === aba ? '' : 'hidden'}>${html}</div>`;
+    const dd = ev.data ? dataLocal(ev.data) : null;
+    const chips = [
+      dd ? `<li>${ic('quero')}${DIAS_SEM[dd.getDay()].slice(0, 3).replace(/^./, (x) => x.toUpperCase())}, ${dd.getDate()} de ${MESES[dd.getMonth()]}${ev.hora_inicio ? ` · ${esc(ev.hora_inicio)}` : ''}</li>`
+        : '<li class="fraco"><button type="button" class="link-btn" data-acao="editar-evento">Definir a data</button></li>',
+      localTxt ? `<li>${ic('pin')}${lLocal ? `<button type="button" class="link-btn" data-abrir="${lLocal.id}">${esc(localTxt)}</button>` : esc(localTxt)}</li>` : `<li class="fraco">${ic('pin')}Local a definir</li>`,
+      d == null ? '' : `<li class="ouro">${d > 0 ? `faltam ${d} ${d === 1 ? 'dia' : 'dias'}` : d === 0 ? 'é hoje!' : `foi há ${-d} ${d === -1 ? 'dia' : 'dias'}`}</li>`,
+      ev.tema ? `<li>Tema ${esc(ev.tema)}</li>` : '',
+    ].filter(Boolean).join('');
+    const volta = '<button type="button" class="ev-volta" data-ev-aba="geral">' + ic('voltar') + 'Resumo</button>';
     el.innerHTML = `
-      <header class="ev-cab">
-        <a class="ev-voltar" href="#eventos">${ic('voltar')}Meus eventos</a>
-        <div class="ev-cab-grade">
-          <div class="ev-cab-txt">
-            <p class="sobretitulo">${esc(ev.tipo || 'Evento')} <span class="ev-st ev-st-${esc(ev.status || 'planejando')}">${esc(evStRot(ev.status))}</span>${rascunho(ev.id) ? ' <span class="ev-st">Rascunho</span>' : ''}</p>
-            <h1>${esc(ev.nome)}</h1>
-            <p class="ev-meta">${meta}</p>
+      <header class="ev-cab ev-cab-novo">
+        <div class="ev-topo">
+          <a class="ev-voltar" href="#eventos">${ic('voltar')}Meus eventos</a>
+          <div class="ev-topo-acoes">
+            <a class="btn ev-ver" href="${esc(linkConvite(ev))}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver convite</a>
+            <button type="button" class="btn icone-so" data-acao="editar-evento" title="Editar evento" aria-label="Editar evento">${ic('editar')}</button>
+            <button type="button" class="btn icone-so" data-acao="imprimir" title="Imprimir" aria-label="Imprimir">${ic('imprimir')}</button>
           </div>
-          <div class="ev-cab-dir">${conta}
-            <div class="ev-acoes">
-              <a class="btn ouro" href="${esc(linkConvite(ev))}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver convite</a>
-              <button type="button" class="btn" data-acao="editar-evento">${ic('editar')}Editar</button>
-              <button type="button" class="btn icone-so" data-acao="imprimir" title="Imprimir" aria-label="Imprimir">${ic('imprimir')}</button>
-            </div></div>
         </div>
+        <p class="sobretitulo">${esc(ev.tipo || 'Evento')} <span class="ev-st ev-st-${esc(ev.status || 'planejando')}">${esc(evStRot(ev.status))}</span></p>
+        <h1>${esc(ev.nome)}</h1>
+        <ul class="ev-chips">${chips}</ul>
       </header>
       <div id="pg-sync">${faixaSyncHtml(ev.id)}</div>
-      <div id="pg-plano">${planoHtml(ev.id)}</div>
-      <div class="kpis" id="pg-kpis">${kpisHtml(ev, c)}</div>
-      <nav class="ev-abas" role="tablist" aria-label="Partes do evento">${ABAS_EV.map(([k, r]) => `<button type="button" role="tab" data-ev-aba="${k}" aria-selected="${k === aba}">${r}<span class="aba-n" data-aba-n="${k}">${contadorAba(ev, k)}</span></button>`).join('')}</nav>
-      ${painel('geral', `<div class="ev-grade">
-        <div class="ev-principal">
+      <div class="ev-corpo">
+      <nav class="ev-menu" id="pg-menu" aria-label="Partes do evento">${menuEvHtml(ev, c)}</nav>
+      <div class="ev-conteudo">
+      ${painel('geral', `<div class="ev-resumo">
+          <div id="pg-plano">${planoHtml(ev.id)}</div>
+          <div id="pg-prox">${proximoHtml(ev, c)}</div>
+          <section aria-labelledby="sec-tit"><h2 class="ev-sec-tit" id="sec-tit">Seu evento</h2><div id="pg-secoes">${secoesHtml(ev, c)}</div></section>
           <section class="ev-bloco" id="pg-falta">${faltaHtml(ev, c)}</section>
-          <section class="ev-bloco"><div class="bloco-cab"><h2>Fornecedores</h2><button type="button" class="link-btn" data-ev-aba="fornecedores">Ver todos</button></div>${fornGrade(ev)}</section>
           ${fatos.length || ev.descricao ? `<section class="ev-bloco"><div class="bloco-cab"><h2>Sobre o evento</h2><button type="button" class="link-btn" data-acao="editar-evento">Editar</button></div>
             ${fatos.length ? `<dl class="pg-fatos">${fatos.map(([r, v]) => `<div><dt>${r}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
             ${ev.descricao ? `<p class="pg-desc">${esc(ev.descricao)}</p>` : ''}</section>` : ''}
-        </div>
-        <aside class="ev-lado" id="pg-resumo" aria-label="Resumo">${convCardHtml(ev)}${resumoHtml(ev, c)}</aside>
       </div>`)}
-      ${painel('fornecedores', `<div class="aba-cab"><div><h2>Fornecedores</h2>
+      ${painel('fornecedores', volta + `<div class="aba-cab"><div><h2>Fornecedores</h2>
         <p class="meta">Adicione as opções que está considerando e marque com a estrela as escolhidas. Pode haver mais de uma por categoria (buffet e bolo, por exemplo).</p></div></div>
         <div class="cat-atalhos">${estCats(ev).map((x) => `<button type="button" class="c-${x.st}" data-ir-cat="${x.k}">${ic(x.st === 'ok' ? 'check' : CATS[x.k].icone)}${esc(CATS[x.k].curto)}<small>${x.n || ''}</small></button>`).join('')}</div>
         ${ORDEM_CATS.map((k) => blocoCat(ev, k)).join('')}`)}
-      ${painel('convidados', abaConvidados(ev))}
-      ${painel('convite', abaConvite(ev))}
-      ${painel('festa', `<div id="base-festa">${baseFestaHtml(ev)}</div><section class="ev-bloco" id="sec-quant"><h2>Comida e bebida</h2><div id="quant-corpo">${quantHtml(ev)}</div></section>
+      ${painel('convidados', volta + abaConvidados(ev))}
+      ${painel('convite', volta + abaConvite(ev))}
+      ${painel('festa', volta + `<div id="base-festa">${baseFestaHtml(ev)}</div><section class="ev-bloco" id="sec-quant"><h2>Comida e bebida</h2><div id="quant-corpo">${quantHtml(ev)}</div></section>
         <section class="ev-bloco" id="sec-itens"><h2>Lembrancinhas e itens da festa</h2><div id="itens-corpo">${itensHtml(ev)}</div></section>`)}
-      ${painel('orcamento', `<div class="aba-cab orc-cab"><div><h2>Orçamento detalhado</h2></div>
+      ${painel('orcamento', volta + `<div class="aba-cab orc-cab"><div><h2>Orçamento detalhado</h2></div>
         <div class="seg-f" role="group" aria-label="Mostrar">${[['todos', 'Todos'], ['rascunho', 'Rascunho'], ['aprovado', 'Aprovados']].map(([k, r]) =>
           `<button type="button" data-orc-f="${k}" aria-pressed="${(S.orcF || 'todos') === k}">${r}</button>`).join('')}</div></div>
+        ${paraPagarHtml(ev)}
         <div class="cnum-grade orc-nums" id="orc-nums">${orcNums(ev, c)}</div>
         <div id="orc-lista" class="orc-f-${S.orcF || 'todos'}">${listaOrc(ev)}</div>`)}
-      ${painel('dia', `<div class="ev-grade metade">
+      ${painel('dia', volta + `<div class="ev-grade metade">
         <section class="ev-bloco"><h2>Tarefas</h2>${listaTarefas(ev)}</section>
         <section class="ev-bloco"><h2>Cronograma do dia</h2>${listaCrono(ev)}</section></div>`)}
-      <p class="meta pg-priv">${privTxt()}</p>`;
+      <p class="meta pg-priv">${privTxt()}</p>
+      </div></div>`;
     const sw = document.querySelector('.secoes-wrap');
     document.documentElement.style.setProperty('--topo-fixo', `${sw && getComputedStyle(sw).position === 'sticky' ? sw.offsetHeight : 0}px`);
     if (ROTA.aberta && aba === 'convite') iniciarMapaRota();
