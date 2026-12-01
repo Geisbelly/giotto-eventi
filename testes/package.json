@@ -1,0 +1,13 @@
+{
+  "name": "giotto-eventi-testes",
+  "private": true,
+  "type": "module",
+  "description": "Testes de ponta a ponta: sobe a API (wrangler dev) com banco temporário e o site, e roda os casos no Chromium.",
+  "scripts": {
+    "test": "node rodar.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.10.2",
+    "playwright": "1.63.0"
+  }
+}

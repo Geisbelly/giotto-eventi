@@ -53,6 +53,28 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Testes
+
+Os testes de ponta a ponta ficam em `testes/`. Um comando sobe a API (`wrangler dev`) numa pasta temporária, com banco e segredos de teste próprios, sem tocar no seu `.dev.vars` nem no seu banco local. Depois serve o site apontando para essa API e roda os casos no Chromium:
+
+```
+cd worker && npm install && cd ../testes && npm install
+npx playwright install chromium   # só na primeira vez
+npm test                          # tudo (cerca de 2 min)
+npm test -- vazamento             # só os casos com esse nome
+```
+
+| Caso | O que garante |
+|---|---|
+| `01-fluxo` | visitante, criar conta pelo site, convidado confirma presença, nenhuma tela com erro ou bloqueio de segurança |
+| `02-vazamento` | evento de uma conta nunca aparece nem vai para outra (duas abas, cópia antiga no aparelho, troca de dono) |
+| `03-convite-injecao` | HTML próprio do convite não consegue rodar código (7 técnicas conhecidas) |
+| `04-senhas` | limite de senhas erradas |
+| `05-acessibilidade` | axe-core sem violações WCAG 2.1 AA em 9 telas, temas claro e escuro, celular e computador |
+| `06-conta-e-plano` | limites do plano grátis, baixar meus dados, excluir conta |
+
+No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
+
 ## Segurança
 
 - **HTML próprio do convite:** o organizador pode dar a aparência que quiser, mas o HTML é limpo antes de aparecer (sem scripts, `on…`, `javascript:`, iframes e formulários). O conteúdo limpo é **movido** para a página e o CSS entra como texto (`textContent`). Nada volta a ser lido como HTML, porque isso abriria brecha para código escondido, por exemplo num `<style>` dentro de `<svg>`.

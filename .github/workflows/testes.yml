@@ -1,0 +1,38 @@
+# Roda os testes de ponta a ponta (testes/) a cada envio para o main e em cada pull request.
+# Sobe a API com banco temporário e segredos de teste: não usa nem precisa de nenhum segredo real.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependências da API
+        run: npm ci
+        working-directory: worker
+      - name: Dependências dos testes
+        run: npm ci
+        working-directory: testes
+      - name: Navegador
+        run: npx playwright install --with-deps chromium
+        working-directory: testes
+      - name: Testes
+        run: npm test
+        working-directory: testes
