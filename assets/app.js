@@ -432,7 +432,7 @@
     eventos: lsGet(LS.eventos, {}), evPend: new Set(lsGet(LS.evPend, [])), evBase: lsGet(LS.evBase, {}),
     visitas: lsGet(LS.visitas, {}),
     pendentes: new Set(lsGet(LS.pendentes, [])),
-    chave: lsGet(LS.chave, ''), // token da sessão da conta (ou a chave de edição antiga)
+    chave: lsGet(LS.chave, ''), itemAberto: new Set(), listaCompras: '', // token da sessão da conta (ou a chave de edição antiga)
     usuario: lsGet(LS.usuario, null), contaEv: lsGet(LS.contaEv, {}), cfg: null, plano: {},
     aba: 'todos',
     f: { busca: '', tipo: '', evento: '', cap: '', preco: '', ordem: 'relevancia', rapidos: new Set() },
@@ -2030,12 +2030,18 @@
       const nova = LINHA_VAZIA[lista]();
       if (lista === 'convidados') { S.convF = 'todos'; S.convBusca = ''; S.convAberto.add('c:' + nova.id); }
       if (lista === 'gastos') S.orcF = 'todos';
+      if (lista === 'itens_festa') S.itemAberto.add(nova.id);
       const arr = listaDoEvento(ev, lista);
       arr.push(nova);
       salvarEvento(ev);
       const ult = document.querySelector(`[data-evc^="${lista}.${arr.length - 1}."]:not([type="checkbox"]):not([type="date"]):not([type="time"]):not(select)`)
         || document.querySelector(`[data-evc^="${lista}.${arr.length - 1}."]`);
       if (ult) ult.focus();
+      return;
+    }
+    if ((b = t.closest('[data-item-abrir]'))) {
+      const k = b.dataset.itemAbrir; S.itemAberto.has(k) ? S.itemAberto.delete(k) : S.itemAberto.add(k);
+      const it = $('#itens-corpo'); if (it) it.innerHTML = itensHtml(evAtual());
       return;
     }
     if ((b = t.closest('[data-conv-enviou], [data-lembrete]'))) {
@@ -2098,6 +2104,7 @@
       if (a === 'rec-abrir') abrirRecepcao();
       if (a === 'msg-abrir') abrirMensagens();
       if (a === 'itens-sug') sugerirItensFesta(b.dataset.itsug);
+      if (a === 'quant-copiar' && S.listaCompras) copiar(S.listaCompras, 'Lista de comida e bebida copiada.');
       if (a === 'modelo-exemplo') {
         const ev = evAtual();
         if (String(ev.convite.modelo_html || '').trim() && !confirm('Trocar o HTML atual pelo modelo de exemplo?')) return;
@@ -3348,8 +3355,8 @@
     const n = { previsto: prev, confirmados: L.total, talvez: L.maisTalvez };
     const rot = { previsto: 'previsto no evento', confirmados: 'confirmados', talvez: 'confirmados + talvez' }[B.fonte];
     const porque = B.auto ? (B.fonte === 'previsto' ? (L.total ? ` Ainda faltam respostas, então uso o previsto. Quando todos responderem ou o prazo passar, passa a usar os confirmados.` : '') : B.fechou ? ' As respostas fecharam, então uso os confirmados.' : '') : '';
-    return `<div class="base-festa"><label class="campo"><span>Calcular para</span><select data-evc="base_quant">${BASES_FESTA.map(([k, r]) => `<option value="${k}" ${k === (ev.base_quant || '') ? 'selected' : ''}>${r}${k ? ` (${n[k] || 0} pessoas)` : ''}</option>`).join('')}</select></label>
-      <p class="meta">As contas abaixo usam <strong>${n[B.fonte] || 0} pessoas</strong> (${rot}).${porque}</p></div>`;
+    return `<div class="base-festa"><p class="bf-num"><strong>${n[B.fonte] || 0} pessoas</strong><span>${esc(rot)}</span></p><label class="campo"><span>Calcular para</span><select data-evc="base_quant">${BASES_FESTA.map(([k, r]) => `<option value="${k}" ${k === (ev.base_quant || '') ? 'selected' : ''}>${r}${k ? ` (${n[k] || 0} pessoas)` : ''}</option>`).join('')}</select></label>
+      ${porque.trim() ? `<p class="meta">${porque.trim()}</p>` : ''}</div>`;
   }
   function quantHtml(ev) {
     const B = baseFesta(ev); const L = B.L;
@@ -3367,11 +3374,17 @@
       let v = (ad * q.ad + crq * q.cr) * (q.horas ? fator : 1);
       v = Math.ceil(v / q.arred - 1e-9) * q.arred;
       v = Math.round(v * 100) / 100;
-      return `<tr><th>${esc(q.rot)}</th><td>${esc(q.fmt(v))}</td></tr>`;
-    }).join('');
+      return { rot: q.rot, txt: q.fmt(v) };
+    });
+    // "750 unid. (7,5 centos)" -> número grande "750 unid." e detalhe "7,5 centos"
+    const partes = (t) => { const m = /^(.*?) \((.*)\)$/.exec(t); if (m) return [m[1], m[2]]; const i = t.indexOf(' · '); return i > 0 ? [t.slice(0, i), t.slice(i + 3)] : [t, '']; };
+    const cartoes = linhas.map((x) => { const [g, d] = partes(x.txt); return `<li><span>${esc(x.rot)}</span><strong>${esc(g)}</strong>${d ? `<small>${esc(d)}</small>` : ''}</li>`; }).join('');
+    S.listaCompras = `Comida e bebida para ${ev.nome}:\n` + linhas.map((x) => `• ${x.rot}: ${x.txt}`).join('\n');
     const base = `${B.fonte === 'talvez' ? 'Confirmados + talvez' : usaConf ? 'Confirmados' : 'Previsto no evento'}: ${plural(ad, 'adulto', 'adultos')} e ${plural(cr, 'criança', 'crianças')}${bebes ? ` (${bebes} de até 2 anos)` : ''}${h ? ` · festa de ${String(Math.round(h * 10) / 10).replace('.', ',')} h` : ''}.`;
     return `<p class="meta">${esc(base)}${B.fonte === 'confirmados' && L.maisTalvez > L.total ? ' Os “talvez” não entram na conta.' : ''}</p>
-      <table class="quant"><tbody>${linhas}</tbody></table>
+      <ul class="quant-cards">${cartoes}</ul>
+      <div class="acoes-linha quant-acoes"><button type="button" class="btn" data-acao="quant-copiar">Copiar lista</button>
+        <a class="btn zap" href="https://wa.me/?text=${encodeURIComponent(S.listaCompras)}" target="_blank" rel="noopener">${ic('zap')}Mandar no WhatsApp</a></div>
       <p class="ajuda">Estimativa com médias de festa (cerca de 12 salgados por adulto em 4 horas, 100 g de bolo por pessoa, 600 ml de refrigerante por adulto), já arredondada para cima. Se o buffet já inclui comida e bebida, use só para conferir o que ele vai servir.</p>`;
   }
 
@@ -3602,12 +3615,19 @@
     const linhas = ev.itens_festa.map((it, i) => {
       const c = contaItem(ev, it, P);
       const k = `itens_festa.${i}`;
-      return `<div class="item-festa st-${esc(it.status || 'definir')}">
-        <div class="if-topo">
-          <input data-evc="${k}.nome" maxlength="120" value="${esc(it.nome || '')}" placeholder="ex.: Caixinha de massinha" aria-label="Item">
-          ${sel(`${k}.tipo`, TIPOS_ITEM, it.tipo)}
-          ${sel(`${k}.status`, STATUS_ITEM, it.status)}
-          <button type="button" class="tirar-linha" data-ev-tirar="itens_festa:${i}" aria-label="Remover">×</button>
+      const chave = it.id || `i${i}`;
+      const aberto = S.itemAberto.has(chave) || !(it.nome || '').trim();
+      const paraTxt = (PARA_ITEM.find((x) => x[0] === it.para) || [, ''])[1].replace(/ \(.*\)$/, '');
+      return `<div class="item-festa st-${esc(it.status || 'definir')} ${aberto ? 'aberto' : ''}">
+        <div class="if-linha">
+          <span class="if-nome"><strong>${esc(it.nome || 'Item novo')}</strong><small>${esc([TIPOS_ITEM.find((t) => t[0] === it.tipo)?.[1], paraTxt, it.fornecedor].filter(Boolean).join(' · '))}</small></span>
+          <span class="if-qtd"><strong>${c.total} un.</strong>${c.semInfo ? `<small class="if-falta">falta ${it.sexo && (it.de != null || it.ate != null) ? 'idade e sexo' : it.sexo ? 'sexo das crianças' : 'idade das crianças'}</small>` : c.custo != null ? `<small>${brl(c.custo)}</small>` : ''}</span>
+          <label class="if-st"><span class="sr">Situação de ${esc(it.nome || 'item')}</span>${sel(`${k}.status`, STATUS_ITEM, it.status)}</label>
+          <button type="button" class="mini" data-item-abrir="${esc(chave)}" aria-expanded="${aberto}" title="${aberto ? 'Fechar' : 'Editar'}">${ic(aberto ? 'x' : 'editar')}<span class="sr">${aberto ? 'Fechar' : 'Editar'}</span></button>
+        </div>
+        ${aberto ? `<div class="if-topo">
+          <label class="campo"><span>Nome</span><input data-evc="${k}.nome" maxlength="120" value="${esc(it.nome || '')}" placeholder="ex.: Caixinha de massinha"></label>
+          <label class="campo"><span>Tipo</span>${sel(`${k}.tipo`, TIPOS_ITEM, it.tipo)}</label>
         </div>
         <div class="if-campos">
           <label class="campo"><span>Para quem</span>${sel(`${k}.para`, PARA_ITEM, it.para)}</label>
@@ -3617,33 +3637,35 @@
           ${num(`${k}.valor`, it.valor, 'R$', 'Valor unitário')}
           <label class="campo"><span>Quem faz</span><input data-evc="${k}.fornecedor" maxlength="120" value="${esc(it.fornecedor || '')}" placeholder="Fornecedor ou eu mesma"></label>
         </div>
-        <p class="if-conta"><strong>${c.total}</strong> ${c.total === 1 ? 'unidade' : 'unidades'} <span>${esc(c.det)}${c.custo != null ? ` · ${brl(c.custo)}` : ''}</span></p>
+        <p class="if-conta"><strong>${c.total}</strong> ${c.total === 1 ? 'unidade' : 'unidades'} <span>${esc(c.det)}${c.custo != null ? ` · ${brl(c.custo)}` : ''}</span>
+          <button type="button" class="link-btn perigo" data-ev-tirar="itens_festa:${i}">Tirar este item</button></p>
         ${c.semInfo ? `<p class="nota-aviso neutro">${ic('alerta')}<span>${plural(c.semInfo, 'criança está', 'crianças estão')} sem ${it.sexo && (it.de != null || it.ate != null) ? 'idade ou sexo informados' : it.sexo ? 'sexo informado' : 'idade informada'} e ${c.semInfo === 1 ? 'ficou' : 'ficaram'} fora da conta. Complete nas respostas (ex.: 3m, 7f).</span></p>` : ''}
+        ` : ''}
       </div>`;
     }).join('');
     const ativos = ev.itens_festa.filter((i) => i.nome);
     const contas = ativos.map((i) => ({ i, c: contaItem(ev, i, P) }));
     const total = contas.reduce((a, x) => a + (x.c.custo || 0), 0);
     const crSexo = P.kids.filter((k) => k.sexo).length;
-    return `<p class="meta">Monte aqui o que muda conforme os convidados: lembrancinhas diferentes por idade e sexo, as comuns a todos, uma por família, centros de mesa e itens fixos. As quantidades saem ${P.fonte === 'confirmados' ? 'das confirmações' : 'do número previsto no evento (quando chegarem confirmações, passam a usar elas)'}.</p>
-      <div class="if-mesas">
-        ${num('mesas', ev.mesas, m.estimado && m.n ? String(m.n) : 'ex.: 10', 'Mesas')}
-        ${num('pessoas_mesa', ev.pessoas_mesa, '6', 'Pessoas por mesa')}
-        <p class="meta">${m.estimado ? (m.n ? `Sem número de mesas: estimei ${plural(m.n, 'mesa', 'mesas')}.` : '') : ''} ${P.kids.length ? `${plural(P.kids.length, 'criança', 'crianças')}${usaSexo || crSexo ? `, ${crSexo} com sexo informado` : ''}.` : ''}</p>
-      </div>
-      <label class="chk"><input type="checkbox" data-evc="convite.pedir_sexo" data-tipo="bool" ${ev.convite.pedir_sexo || usaSexo ? 'checked' : ''} ${usaSexo ? 'disabled' : ''}>Perguntar no convite se cada criança é menino ou menina${usaSexo ? ' (ligado porque há item separado por sexo)' : ''}</label>
+    const prontos = ativos.filter((x) => x.status === 'pronto').length;
+    const sug = [['todos', 'Lembrancinha comum a todos', 'Uma para cada convidado'], ['sexo', 'De menino e de menina', 'Duas versões, pela resposta do convite'],
+      ['idade', 'Por faixa de idade', 'Bebês, crianças e maiores'], ['mesa', 'Centro de mesa', 'Um por mesa']];
+    return `${ativos.length ? `<p class="if-resumo"><strong>${prontos} de ${ativos.length} ${ativos.length === 1 ? 'item pronto' : 'itens prontos'}</strong>${total ? ` · ${brl(total)} no total` : ''}
+        <span class="meta">Quantidades ${P.fonte === 'confirmados' ? 'pelas confirmações' : 'pelo previsto no evento'}.</span></p>
       <div class="itens-festa">${linhas}</div>
-      <div class="acoes-linha">
-        <button type="button" class="btn ghost add-linha" data-ev-add="itens_festa">${ic('mais')}Adicionar item</button>
-        <span class="sug-rot">Sugestões prontas:</span>
-        <button type="button" class="btn ghost add-linha" data-acao="itens-sug" data-itsug="todos">Lembrancinha comum a todos</button>
-        <button type="button" class="btn ghost add-linha" data-acao="itens-sug" data-itsug="sexo">Lembrancinhas de menino e de menina</button>
-        <button type="button" class="btn ghost add-linha" data-acao="itens-sug" data-itsug="idade">Lembrancinhas por faixa de idade</button>
-        <button type="button" class="btn ghost add-linha" data-acao="itens-sug" data-itsug="mesa">Centro de mesa</button>
-      </div>
-      ${contas.length ? `<h3 class="conv-sub">Para encomendar</h3><table class="quant"><tbody>
-        ${contas.map(({ i, c }) => `<tr><th>${esc(i.nome)}<small>${esc(TIPOS_ITEM.find((t) => t[0] === i.tipo)?.[1] || '')}${i.fornecedor ? ` · ${esc(i.fornecedor)}` : ''} · ${esc(STATUS_ITEM.find((t) => t[0] === i.status)?.[1] || '')}</small></th><td>${c.total} un.${c.custo != null ? ` · ${brl(c.custo)}` : ''}</td></tr>`).join('')}
-        ${total ? `<tr><th>Total estimado</th><td><strong>${brl(total)}</strong></td></tr>` : ''}</tbody></table>` : ''}`;
+      <div class="acoes-linha"><button type="button" class="btn" data-ev-add="itens_festa">${ic('mais')}Adicionar item</button></div>
+      <details class="if-sug"><summary>Sugestões prontas</summary><div class="if-sug-lista">${sug.map(([k, r, d]) => `<button type="button" data-acao="itens-sug" data-itsug="${k}"><strong>${r}</strong><small>${d}</small></button>`).join('')}</div></details>`
+      : `<p class="meta">Lembrancinhas, centros de mesa e itens que mudam conforme os convidados: o sistema conta quantos precisa ${P.fonte === 'confirmados' ? 'pelas confirmações' : 'pelo previsto no evento (e pelas confirmações, quando chegarem)'}. Comece por uma sugestão:</p>
+      <div class="if-sug-lista">${sug.map(([k, r, d]) => `<button type="button" data-acao="itens-sug" data-itsug="${k}"><strong>${r}</strong><small>${d}</small></button>`).join('')}</div>
+      <div class="acoes-linha"><button type="button" class="btn" data-ev-add="itens_festa">${ic('mais')}Adicionar item do zero</button></div>`}
+      <details class="if-ajustes"><summary>Ajustes: mesas e menino ou menina</summary>
+        <div class="if-mesas">
+          ${num('mesas', ev.mesas, m.estimado && m.n ? String(m.n) : 'ex.: 10', 'Mesas')}
+          ${num('pessoas_mesa', ev.pessoas_mesa, '6', 'Pessoas por mesa')}
+          <p class="meta">${m.estimado ? (m.n ? `Sem número de mesas: estimei ${plural(m.n, 'mesa', 'mesas')}.` : '') : ''} ${P.kids.length ? `${plural(P.kids.length, 'criança', 'crianças')}${usaSexo || crSexo ? `, ${crSexo} com sexo informado` : ''}.` : ''}</p>
+        </div>
+        <label class="chk"><input type="checkbox" data-evc="convite.pedir_sexo" data-tipo="bool" ${ev.convite.pedir_sexo || usaSexo ? 'checked' : ''} ${usaSexo ? 'disabled' : ''}>Perguntar no convite se cada criança é menino ou menina${usaSexo ? ' (ligado porque há item separado por sexo)' : ''}</label>
+      </details>`;
   }
   function sugerirItensFesta(tipo) {
     const ev = evAtual();
@@ -4196,7 +4218,9 @@
         ${ORDEM_CATS.map((k) => blocoCat(ev, k)).join('')}`)}
       ${painel('convidados', volta + abaConvidados(ev))}
       ${painel('convite', volta + abaConvite(ev))}
-      ${painel('festa', volta + `<div id="base-festa">${baseFestaHtml(ev)}</div><section class="ev-bloco" id="sec-quant"><h2>Comida e bebida</h2><div id="quant-corpo">${quantHtml(ev)}</div></section>
+      ${painel('festa', volta + `<div class="aba-cab"><div><h2>Comida e lembrancinhas</h2></div></div>
+        <div id="base-festa">${baseFestaHtml(ev)}</div>
+        <section class="ev-bloco" id="sec-quant"><h2>Comida e bebida</h2><div id="quant-corpo">${quantHtml(ev)}</div></section>
         <section class="ev-bloco" id="sec-itens"><h2>Lembrancinhas e itens da festa</h2><div id="itens-corpo">${itensHtml(ev)}</div></section>`)}
       ${painel('orcamento', volta + `<div class="aba-cab orc-cab"><div><h2>Orçamento</h2></div></div>
         <div id="orc-resumo">${orcResumoHtml(ev, c)}</div>

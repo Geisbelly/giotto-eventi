@@ -45,6 +45,10 @@ Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por 
 
 Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catálogo daquela categoria, com todos os filtros (em espaços, já filtrado pela quantidade de pessoas do evento), e uma faixa fixa embaixo: "Escolhendo buffet para Festa X · 2 opções no evento", com **Comparar** e **Voltar ao evento**. Nesse modo os cartões (e os itens na visão por brinquedo/item, e a ficha) têm **Adicionar ao evento** / **No evento** com um toque. "Voltar ao evento" abre Fornecedores na categoria. No evento, cada opção tem o botão **Escolher** / **Escolhido** (no lugar da estrela), e categorias com duas opções ou mais têm **Comparar**. O "+" ao lado do nome da categoria continua abrindo a lista rápida. O modo fica guardado só na aba (`sessionStorage` `lep.escolhendo`). Categorias sem nenhum cadastro somem do topo do catálogo.
 
+## Comida e lembrancinhas
+
+Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.
