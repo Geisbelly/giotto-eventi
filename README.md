@@ -73,7 +73,7 @@ npx wrangler login
 npx wrangler d1 create locais-eventos-palmas
 ```
 
-Cole o `database_id` que aparecer em `worker/wrangler.toml`. Em `[vars]`, preencha `ADMIN_EMAILS` (seu e-mail), `PIX_CHAVE`, `PIX_NOME` e `PIX_BANCO` (para onde os organizadores pagam) e, se quiser, `PRECO_EVENTO_CENTAVOS` (padrão 2990 = R$ 29,90). Depois:
+Cole o `database_id` que aparecer em `worker/wrangler.toml`. Se quiser, mude `PRECO_EVENTO_CENTAVOS` em `[vars]` (padrão 2990 = R$ 29,90). O e-mail de admin e os dados do PIX são pessoais e o repositório é público, então vão como segredos da Cloudflare (`npx wrangler secret put ADMIN_EMAILS`, `PIX_CHAVE`, `PIX_NOME`, `PIX_BANCO`), nunca no `wrangler.toml`. Depois:
 
 ```bash
 npx wrangler d1 execute locais-eventos-palmas --remote --file schema.sql
