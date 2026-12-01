@@ -2202,3 +2202,11 @@ body[data-modo="inicio"] { padding-bottom: 0; }
   /* No celular a pessoa paga no próprio aparelho: o copia e cola vem primeiro, o QR serve para outro aparelho. */
   .pix-cc-txt { order: -1; }
 }
+
+/* Respostas novas ao convite */
+.ev-novas { display: flex; align-items: center; gap: 8px; width: 100%; margin: 12px 0 0; min-height: 44px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--ouro) 45%, transparent); border-radius: 12px; background: var(--ouro-fundo); color: var(--ouro-texto); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.ev-novas svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ev-novas span[aria-hidden] { margin-left: auto; font-size: 1.2rem; line-height: 1; }
+.ev-novas:hover { filter: brightness(.97); }
+.ct-linha.nova { box-shadow: inset 3px 0 0 var(--ouro); background: color-mix(in srgb, var(--ouro-fundo) 55%, var(--card)); }
+.chip-nova { display: inline-block; margin-left: 6px; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ouro-texto); background: var(--ouro-fundo); border-radius: 999px; padding: 1px 7px; vertical-align: middle; }

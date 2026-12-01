@@ -53,6 +53,14 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Respostas novas ao convite
+
+Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N respostas novas ao convite". Tocar nele abre Convidados com as respostas novas destacadas, com a etiqueta "nova". Depois de ver, o selo some.
+- Só contam respostas que chegaram pelo convite; as lançadas por quem organiza ficam de fora.
+- A marca do que já foi visto fica no aparelho (`lep.rsvp.vistas.v1`). Na primeira vez, as respostas que já existiam contam como vistas.
+- As respostas são buscadas ao abrir Meus eventos, ao voltar para o site e a cada 2 minutos.
+- No app instalado, o ícone mostra o total de respostas novas, quando o celular permite.
+
 ## Pagamento por Pix (QR Code e copia e cola)
 
 Na tela de publicar, o organizador vê um **QR Code** e o botão **Copiar Pix copia e cola**. Os dois seguem o padrão do Banco Central (BR Code estático) e já levam:
@@ -99,6 +107,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `05-acessibilidade` | axe-core sem violações WCAG 2.1 AA em 9 telas, temas claro e escuro, celular e computador |
 | `06-conta-e-plano` | limites do plano grátis, baixar meus dados, excluir conta |
 | `07-pix` | Pix copia e cola no padrão do Banco Central: valor, código do evento, CRC e QR Code |
+| `08-respostas-novas` | selo de respostas novas no cartão, destaque em Convidados, some depois de ver |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

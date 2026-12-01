@@ -4,7 +4,7 @@
   /* ============ Config e utilidades ============ */
   const CFG = Object.assign({ apiUrl: '', repo: '' }, window.LEP_CONFIG || {});
   const API = (CFG.apiUrl || '').replace(/\/+$/, '');
-  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1', dono: 'lep.dono.v1' };
+  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1', dono: 'lep.dono.v1', vistas: 'lep.rsvp.vistas.v1' };
   const MAX_CMP = 4;
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -429,7 +429,7 @@
   /* ============ Estado ============ */
   const S = {
     locais: [], porId: {}, dataDados: '', base: [], fbase: [], remotos: [],
-    secao: 'espacos', paginaEv: null, rsvp: {}, rsvpPedido: {}, abaEv: 'geral', escAberto: new Set(), convF: 'todos', convBusca: '', convAberto: new Set(),
+    secao: 'espacos', paginaEv: null, rsvp: {}, rsvpPedido: {}, vistas: lsGet(LS.vistas, {}), destaque: {}, abaEv: 'geral', escAberto: new Set(), convF: 'todos', convBusca: '', convAberto: new Set(),
     eventos: lsGet(LS.eventos, {}), evPend: new Set(lsGet(LS.evPend, [])), evBase: lsGet(LS.evBase, {}),
     visitas: lsGet(LS.visitas, {}),
     pendentes: new Set(lsGet(LS.pendentes, [])),
@@ -2344,6 +2344,7 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'ver-novas') { S.abaEvDe = b.dataset.id; S.abaEv = 'convidados'; S.convF = 'todos'; S.convBusca = ''; S.convAberto = new Set(); location.hash = `#evento/${b.dataset.id}`; }
       if (a === 'instalar-app') instalarApp();
       if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
       if (a === 'conta-modo') abrirConfig(b.dataset.modo);
@@ -2593,6 +2594,7 @@
       esquecerEventosDaNuvem(true);
       S.contaEv = {}; lsSet(LS.contaEv, {});
       S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
+      S.vistas = {}; lsSet(LS.vistas, {});
     }
     lsSet(LS.dono, atual);
   }
@@ -2985,6 +2987,7 @@
   async function atualizarDaNuvem() {
     if (!API || !S.chave || document.hidden) return;
     const antes = JSON.stringify(S.eventos);
+    Object.keys(S.rsvpPedido).forEach((id) => { if (S.eventos[id]) carregarRsvp(id); });
     await carregarEventos();
     if (JSON.stringify(S.eventos) !== antes && !digitando()) renderTudo();
   }
@@ -3059,6 +3062,7 @@
         ${numV(ev.orcamento) ? barraOrc(c.combinado, ev.orcamento) : ''}
         ${passado ? '' : (() => { const it = faltaAgora(ev, c); const x = it.find((i) => i.tom === 'ruim') || it[0];
           return x ? `<p class="ev-prox"><span>Próximo passo</span><strong>${x.txt}</strong></p>` : '<p class="ev-prox ok"><span>Próximo passo</span><strong>Tudo encaminhado</strong></p>'; })()}
+        ${(() => { const n = novasDe(ev.id).length; return n ? `<button type="button" class="ev-novas" data-acao="ver-novas" data-id="${esc(ev.id)}">${ic('pessoas')}<strong>${n}</strong> ${n === 1 ? 'resposta nova' : 'respostas novas'} ao convite<span aria-hidden="true">›</span></button>` : ''; })()}
         <div class="rodape-card"><a class="btn primario" href="#evento/${ev.id}">Abrir evento</a></div>
       </div>
     </article>`;
@@ -3070,6 +3074,8 @@
       return;
     }
     const evs = eventosAtivos();
+    // Eventos publicados: busca as respostas para mostrar as novas no cartão.
+    evs.forEach((ev) => { if (!rascunho(ev.id) && !S.rsvpPedido[ev.id]) { S.rsvpPedido[ev.id] = true; carregarRsvp(ev.id); } });
     $('#aplicados').innerHTML = `<span><strong>${evs.length}</strong> ${evs.length === 1 ? 'evento' : 'eventos'}</span><span class="esp"></span>
       <button type="button" class="btn primario" data-acao="novo-evento">${ic('mais')}Novo evento</button>`;
     $('#lista').innerHTML = evs.length ? evs.map(cardEvento).join('')
@@ -3129,14 +3135,37 @@
     catch { prompt('Copie o link:', txt); }
   }
   const rsvpsDe = (id) => S.rsvp[id] || [];
+  /* ---- Respostas novas desde a última vez que a pessoa abriu Convidados (marca guardada no aparelho) ---- */
+  const ultimaResposta = (id) => rsvpsDe(id).reduce((m, r) => ((r._em || '') > m ? r._em : m), '');
+  // Lançadas por quem organiza não contam: só as que chegaram pelo convite.
+  const novasDe = (id) => (S.vistas[id] === undefined ? [] : rsvpsDe(id).filter((r) => !r.manual && (r._em || '') > (S.vistas[id] || '')));
+  function destacarNovas(id) {
+    if (S.paginaEv !== id || S.abaEv !== 'convidados') return;
+    S.destaque[id] = new Set([...(S.destaque[id] || []), ...novasDe(id).map((r) => r.id)]);
+  }
+  function marcarVistas(id) {
+    if (S.paginaEv !== id || S.abaEv !== 'convidados' || document.hidden) return;
+    const u = ultimaResposta(id);
+    if (u && u !== S.vistas[id]) { S.vistas[id] = u; lsSet(LS.vistas, S.vistas); atualizarSeloApp(); }
+  }
+  // Número no ícone do app instalado (quando o celular permite) com o total de respostas novas.
+  function atualizarSeloApp() {
+    if (!('setAppBadge' in navigator)) return;
+    const n = eventosAtivos().reduce((t, ev) => t + novasDe(ev.id).length, 0);
+    (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  }
   async function carregarRsvp(id, { avisar = false } = {}) {
     if (!API || !id || !S.chave) return;
     try {
       const r = await fetch(`${API}/dados/confirmacoes?evento=${encodeURIComponent(id)}`, { cache: 'no-store', headers: { 'X-Chave': S.chave } });
       if (!r.ok) throw new Error(r.status);
-      S.rsvp[id] = (await r.json()).map((x) => ({ ...x.dados, id: x.id })).filter((x) => !x.removido && x.evento === id);
+      S.rsvp[id] = (await r.json()).map((x) => ({ ...x.dados, id: x.id, _em: x.atualizado_em })).filter((x) => !x.removido && x.evento === id);
       if (avisar) toast(`${plural(S.rsvp[id].length, 'resposta', 'respostas')}.`);
-      if (S.paginaEv === id) atualizarConvite();
+      // Primeira vez que este aparelho vê o evento: o que já existe conta como visto (sem alarme de "30 novas").
+      if (S.vistas[id] === undefined) { S.vistas[id] = ultimaResposta(id); lsSet(LS.vistas, S.vistas); }
+      if (S.paginaEv === id) { destacarNovas(id); atualizarConvite(); marcarVistas(id); }
+      else if (S.secao === 'eventos' && !S.paginaEv) renderEventos();
+      atualizarSeloApp();
     } catch { if (avisar) toast('Não consegui buscar as respostas agora.'); }
   }
   async function salvarResposta(reg) {
@@ -3345,7 +3374,7 @@
   function resumoConv(ev, x) {
     const aberto = S.convAberto.has(x.k);
     return `<span class="ct-nome"><strong>${esc(x.nome) || '<span class="fraco">Sem nome</span>'}</strong>${x.cv && x.cv.telefone ? `<small>${esc(x.cv.telefone)}</small>` : x.r && x.r.contato ? `<small>${esc(x.r.contato)}</small>` : ''}${envioConv(x)}</span>
-      <span class="ct-st">${x.r ? `<span class="chip-st st-${esc(x.r.resposta)}">${esc(respRot(x.r.resposta))}</span>` : '<span class="chip-st pend">Sem resposta</span>'}</span>
+      <span class="ct-st">${x.r ? `<span class="chip-st st-${esc(x.r.resposta)}">${esc(respRot(x.r.resposta))}</span>${S.destaque[ev.id] && S.destaque[ev.id].has(x.r.id) ? '<span class="chip-nova">nova</span>' : ''}` : '<span class="chip-st pend">Sem resposta</span>'}</span>
       <span class="ct-pes">${pessoasConv(x)}</span>
       <span class="ct-det">${detalhesConv(ev, x)}</span>
       <span class="ct-acoes">${x.cv ? `<a class="mini zap" href="${esc(zapConvite(ev, x.cv))}" target="_blank" rel="noopener" data-conv-enviou="${esc(x.cv.id)}" title="Abrir o WhatsApp com o convite de ${esc(x.nome)}">${ic('zap')}<span class="lbl">Enviar</span></a>` : ''}
@@ -3383,7 +3412,7 @@
     const ls = convFiltradas(ev);
     return `<div class="ctab">
       <div class="ctab-cab" aria-hidden="true"><span>Convidado</span><span>Situação</span><span>Pessoas</span><span>Detalhes</span><span></span></div>
-      ${ls.length ? ls.map((x) => `<div class="ct-linha st-${x.st} ${S.convAberto.has(x.k) ? 'aberta' : ''}" data-conv-k="${esc(x.k)}">
+      ${ls.length ? ls.map((x) => `<div class="ct-linha st-${x.st} ${S.convAberto.has(x.k) ? 'aberta' : ''} ${x.r && S.destaque[ev.id] && S.destaque[ev.id].has(x.r.id) ? 'nova' : ''}" data-conv-k="${esc(x.k)}">
         <div class="ct-res" data-conv-sum="${esc(x.k)}">${resumoConv(ev, x)}</div>
         ${S.convAberto.has(x.k) ? editorConv(ev, x) : ''}</div>`).join('')
         : `<p class="texto vazio-cat">Ninguém ${S.convBusca ? 'com esse nome ' : ''}neste filtro.</p>`}
@@ -4479,6 +4508,7 @@
   function irAbaEv(aba, { rolar = true } = {}) {
     if (!ABAS_EV.some((x) => x[0] === aba)) aba = 'geral';
     S.abaEv = aba;
+    if (aba === 'convidados' && S.paginaEv) { destacarNovas(S.paginaEv); atualizarConvite(); marcarVistas(S.paginaEv); }
     document.querySelectorAll('[data-painel]').forEach((p) => { p.hidden = p.dataset.painel !== aba; });
     document.querySelectorAll('#pg-menu [data-ev-aba]').forEach((b) => { if (b.dataset.evAba === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (aba === 'convite' && ROTA.aberta) iniciarMapaRota();
@@ -4661,6 +4691,7 @@
     if (!S.rsvpPedido[ev.id]) { S.rsvpPedido[ev.id] = true; carregarRsvp(ev.id); }
     if (S.abaEvDe !== ev.id) { S.abaEvDe = ev.id; S.abaEv = 'geral'; S.convF = 'todos'; S.convBusca = ''; S.convAberto = new Set(); }
     const aba = S.abaEv || 'geral';
+    if (aba === 'convidados') { destacarNovas(ev.id); setTimeout(() => marcarVistas(ev.id), 0); }
     const d = diasAte(ev.data);
     const conta = d == null ? '' : d > 0 ? `<div class="ev-conta"><strong>${d}</strong><span>${d === 1 ? 'dia para a festa' : 'dias para a festa'}</span></div>`
       : d === 0 ? '<div class="ev-conta"><strong>Hoje</strong><span>é o dia da festa</span></div>'
@@ -4982,6 +5013,7 @@
     } else { S.paginaEv = null; mudarSecao(SECOES.some(([k]) => k === h) ? h : 'espacos'); }
     renderTudo();
     if (antes !== `${S.secao}|${S.paginaEv}|${S.inicio}`) {
+      S.destaque = {};
       if ($('#picker').open) $('#picker').close();
       if ($('#detalhe').open) $('#detalhe').close();
       window.scrollTo(0, 0);
