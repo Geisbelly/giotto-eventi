@@ -30,6 +30,16 @@ No convite, a contagem regressiva (`{{faltam}}`) mostra dias, horas e minutos at
 
 Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por isso a API só entrega e grava um evento e a lista de respostas dele para a conta dona do evento (ou para o admin). Ao sair da conta, o site some com a cópia que o navegador tenha guardado. O convite usa `GET /convite/:evento`, que devolve só o que o convidado vê: título, data, horário, tema, quem organiza, os campos do convite, os presentes (com quais já foram reservados, sem dizer por quem) e, quando o link traz `c=`, o nome e os lugares daquele convidado. O convidado grava a própria resposta sem login, mas só para um evento publicado, sem excluir e sem mudar de evento. Em rascunho, a API devolve 402 para quem não é o dono, e o convite avisa que ainda não foi publicado. Cada presente fica com uma pessoa só: se outra resposta do mesmo evento já tem aquele presente, a API recusa (409) e o convite avisa para escolher outro. Não existe modo de salvar só no aparelho; o navegador guarda apenas uma cópia para reenviar se a conexão cair.
 
+## Experiência do cliente
+
+- **Página inicial** (`#inicio`, e o endereço sem nada para quem não entrou): explica o serviço, o passo a passo e o preço (lido de `/config`), com "Criar conta grátis" e "Ver o catálogo sem cadastro". Quem tem conta abre direto no catálogo.
+- **Criar conta / Entrar:** uma tela, com "Mostrar" na senha. Depois de criar a conta, o **primeiro evento guiado** pergunta tipo, nome, data e quantas pessoas, e abre o evento pronto para planejar.
+- **Publicar o convite** (na página do evento em rascunho): etapas Pagar o Pix → Conferência → Publicado, valor, chave Pix com "Copiar", "Já paguei", "Ver a prévia" e a lista "O convite está pronto para sair?". Em conferência a página se atualiza sozinha a cada minuto, tem "Mandar o comprovante" (WhatsApp) e "Avisei por engano". Ao publicar aparece "Mandar os convites".
+- **Sua conta:** eventos com a situação de cada um (Rascunho, Pix em conferência, Publicado), trocar senha, ajuda pelo WhatsApp e sair.
+- **Convite ainda não publicado:** o convidado vê um envelope lacrado e uma explicação, em vez de uma mensagem de erro.
+- **Console de admin:** abre em **Hoje**, com os números e os Pix a conferir em cartões (valor, há quanto tempo, quem avisou, data da festa), com "Pix chegou: publicar" e "Não chegou".
+- Opcionais no Worker: `SUPORTE_WHATSAPP` (mostra os botões de WhatsApp) e `PRAZO_CONFERENCIA` (ex.: "1 dia útil"). Sem eles, esses trechos não aparecem.
+
 ## Onde ficam os dados
 
 | O quê | Onde | Custo |

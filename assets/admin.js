@@ -9,7 +9,7 @@
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
   const diaBR = (d) => { if (!d) return ''; const [a, m, x] = String(d).slice(0, 10).split('-'); return `${x}/${m}/${a}`; };
-  const S = { aba: 'resumo', resumo: null, eventos: [], usuarios: [], pagamentos: [], busca: '' };
+  const S = { aba: 'hoje', resumo: null, eventos: [], usuarios: [], pagamentos: [], busca: '' };
 
   let tt;
   function toast(m) { const t = $('#adm-toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { t.style.display = 'none'; }, 3200); }
@@ -39,7 +39,13 @@
     }
   }
 
-  const ABAS = [['resumo', 'Resumo'], ['pendentes', 'PIX a conferir'], ['eventos', 'Eventos'], ['usuarios', 'Usuários'], ['pagamentos', 'Pagamentos']];
+  const ABAS = [['hoje', 'Hoje'], ['eventos', 'Eventos'], ['usuarios', 'Contas'], ['pagamentos', 'Pagamentos']];
+  // "há 5 h": quanto tempo um aviso de PIX está esperando.
+  const ha = (iso) => {
+    const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'dia' : 'dias'}`;
+  };
+  const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
   const pendentes = () => S.pagamentos.filter((p) => p.status === 'pendente');
   const filtro = (txt) => { const q = S.busca.trim().toLowerCase(); return !q || txt.toLowerCase().includes(q); };
   const pillEv = (e) => (e.removido ? '<span class="pill nao">excluído</span>'
@@ -49,34 +55,48 @@
 
   function render() {
     const n = pendentes().length;
-    const abas = `<nav class="adm-abas" role="tablist">${ABAS.map(([k, r]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${S.aba === k}">${r}${k === 'pendentes' && n ? ` (${n})` : ''}</button>`).join('')}</nav>`;
+    const abas = `<nav class="adm-abas" role="tablist">${ABAS.map(([k, r]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${S.aba === k}">${r}${k === 'hoje' && n ? ` <span class="adm-n">${n}</span>` : ''}</button>`).join('')}</nav>`;
     const busca = ['eventos', 'usuarios', 'pagamentos'].includes(S.aba) ? `<input class="adm-busca" id="adm-busca" type="search" placeholder="Buscar por nome ou e-mail" value="${esc(S.busca)}">` : '';
-    $('#adm').innerHTML = abas + busca + ({ resumo, pendentes: tabPendentes, eventos: tabEventos, usuarios: tabUsuarios, pagamentos: tabPagamentos }[S.aba])();
+    $('#adm').innerHTML = abas + busca + ({ hoje, eventos: tabEventos, usuarios: tabUsuarios, pagamentos: tabPagamentos }[S.aba])();
     const b = $('#adm-busca');
     if (b) { b.addEventListener('input', () => { S.busca = b.value; const p = b.selectionStart; render(); const nb = $('#adm-busca'); nb.focus(); nb.setSelectionRange(p, p); }); }
   }
-  function resumo() {
+  // Hoje: o que precisa de você primeiro (PIX a conferir), depois os números e os últimos eventos.
+  function hoje() {
     const r = S.resumo;
-    const k = (v, t) => `<div class="adm-kpi"><strong>${v}</strong><span>${t}</span></div>`;
-    return `<div class="adm-kpis">
-      ${k(brl(r.pagamentos.receita_centavos), 'recebido em eventos publicados')}
-      ${k(r.pagamentos.pendentes, 'PIX aguardando conferência')}
-      ${k(r.eventos.ativos + r.eventos.legado, 'eventos publicados')}
-      ${k(r.eventos.rascunhos, 'eventos em rascunho')}
-      ${k(r.usuarios.total, 'contas')}
-      ${k(brl(r.preco_evento_centavos), 'preço por evento')}
-    </div>
-    <p class="fraco" style="margin-top:14px">${r.pix ? `PIX para pagamento: <strong>${esc(r.pix.chave)}</strong>${r.pix.nome ? ` (${esc(r.pix.nome)})` : ''}.` : 'A chave PIX ainda não foi configurada (PIX_CHAVE no Worker): os organizadores não veem para onde pagar.'}
-    O preço muda em PRECO_EVENTO_CENTAVOS.</p>`;
-  }
-  function tabPendentes() {
-    const ls = pendentes();
-    if (!ls.length) return '<p class="adm-msg">Nenhum aviso de PIX esperando conferência.</p>';
-    return `<p class="fraco">Confira no extrato se o PIX chegou. <strong>Publicar</strong> libera o convite e marca o pagamento como recebido.</p>
-      <div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Avisado em</th><th>Evento</th><th>Conta</th><th>Valor</th><th>Observação</th><th></th></tr></thead><tbody>
-      ${ls.map((p) => `<tr><td>${esc(dataBR(p.atualizado_em))}</td><td>${esc(p.evento_nome || p.evento_id)}</td><td>${esc(p.email || '')}</td><td>${brl(p.valor_centavos)}</td><td>${esc(p.provedor_ref || '')}</td>
-        <td class="adm-acoes"><button class="btn ouro" data-publicar="${esc(p.evento_id)}">Publicar</button><button class="btn" data-recusar="${esc(p.id)}">Não chegou</button></td></tr>`).join('')}
-      </tbody></table></div>`;
+    const ls = pendentes().slice().sort((a, b) => String(a.atualizado_em).localeCompare(String(b.atualizado_em)));
+    const evPor = Object.fromEntries(S.eventos.map((e) => [e.id, e]));
+    const h = new Date().getHours();
+    const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+    const k = (v, t, sub, cls = '') => `<div class="adm-kpi ${cls}"><span>${t}</span><strong>${v}</strong>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const ultimos = S.eventos.filter((e) => !e.removido).slice(0, 5);
+    return `<div class="adm-hoje">
+      <div><h2 class="adm-ola">${ola}</h2>
+        <p class="fraco adm-lead">${ls.length ? `${ls.length} ${ls.length === 1 ? 'Pix esperando' : 'Pix esperando'} você. Cada um é um convite parado.` : 'Nenhum Pix esperando conferência agora.'}</p></div>
+      <div class="adm-kpis">
+        ${k(brl(r.pagamentos.receita_centavos), 'Recebido', `${r.eventos.ativos + r.eventos.legado} eventos publicados`)}
+        ${k(r.pagamentos.pendentes, 'Pix a conferir', ls.length ? `mais antigo ${ha(ls[0].atualizado_em)}` : 'tudo em dia', r.pagamentos.pendentes ? 'alerta' : '')}
+        ${k(r.eventos.rascunhos, 'Eventos em rascunho', 'possíveis vendas')}
+        ${k(r.usuarios.total, 'Contas', `${brl(r.preco_evento_centavos)} por evento`)}
+      </div>
+      <section aria-labelledby="pix-tit"><div class="adm-sec-cab"><h2 id="pix-tit">Pix a conferir</h2>
+        <p class="fraco">Abra o extrato${r.pix && r.pix.banco ? ` do ${esc(r.pix.banco)}` : ''} e procure o valor e o nome. Achou? Publique.</p></div>
+        ${ls.length ? `<ul class="adm-cartoes">${ls.map((p) => { const e = evPor[p.evento_id] || {}; return `<li class="adm-cartao">
+          <div class="adm-valor"><strong>${brl(p.valor_centavos)}</strong><small class="${(Date.now() - new Date(p.atualizado_em)) > 3 * 3600000 ? 'velho' : ''}">${ha(p.atualizado_em)}</small></div>
+          <div class="adm-info"><strong>${esc(p.evento_nome || p.evento_id)}</strong>
+            <span>${esc(p.email || '')} · avisou “Já paguei” às ${esc(hora(p.atualizado_em))}${p.provedor_ref ? ` · “${esc(p.provedor_ref)}”` : ''}</span>
+            <span>${e.data ? `Festa em ${esc(diaBR(e.data))}` : 'Festa sem data'}${e.respostas ? ` · ${e.respostas} respostas` : ''}</span></div>
+          <div class="adm-acoes"><button class="btn verde" data-publicar="${esc(p.evento_id)}">Pix chegou: publicar</button><button class="btn" data-recusar="${esc(p.id)}">Não chegou</button></div></li>`; }).join('')}</ul>`
+          : '<p class="adm-vazio">Tudo conferido. Quando alguém tocar em “Já paguei”, o aviso aparece aqui.</p>'}
+      </section>
+      <section aria-labelledby="ult-tit"><div class="adm-sec-cab"><h2 id="ult-tit">Últimos eventos</h2><button type="button" class="link-btn" data-aba="eventos">Ver todos</button></div>
+        <div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Dono</th><th>Festa</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
+        ${ultimos.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong></td><td>${e.dono ? esc(e.dono.nome) : '<span class="fraco">sem dono</span>'}</td>
+          <td>${esc(diaBR(e.data))}</td><td>${pillEv(e)}</td><td><a href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir convite</a></td></tr>`).join('') || '<tr><td colspan="5">Nenhum evento.</td></tr>'}
+        </tbody></table></div></section>
+      <p class="fraco">${r.pix ? `Pix para pagamento: <strong>${esc(r.pix.chave)}</strong>${r.pix.nome ? ` (${esc(r.pix.nome)})` : ''}.` : 'A chave Pix ainda não foi configurada (PIX_CHAVE no Worker): os organizadores não veem para onde pagar.'}
+        O preço muda em PRECO_EVENTO_CENTAVOS.</p>
+    </div>`;
   }
   function tabEventos() {
     const ls = S.eventos.filter((e) => filtro(`${e.nome} ${e.dono ? `${e.dono.email} ${e.dono.nome}` : ''}`));
@@ -119,7 +139,7 @@
     const b = ev.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.aba) { S.aba = d.aba; S.busca = ''; render(); return; }
+    if (d.aba) { S.aba = d.aba; S.busca = ''; render(); window.scrollTo(0, 0); return; }
     if (d.publicar) acao(() => put(`/admin/eventos/${encodeURIComponent(d.publicar)}`, { ativo: true }), 'Evento publicado.');
     if (d.recolher && confirm('Despublicar este evento? O convite deixa de abrir para os convidados.')) acao(() => put(`/admin/eventos/${encodeURIComponent(d.recolher)}`, { ativo: false }), 'Evento voltou para rascunho.');
     if (d.recusar && confirm('Marcar este aviso de PIX como não recebido? O evento continua em rascunho.')) acao(() => put(`/admin/pagamentos/${encodeURIComponent(d.recusar)}`, { status: 'recusado' }), 'Aviso marcado como não recebido.');

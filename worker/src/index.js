@@ -4,7 +4,7 @@
 // edição antiga (CHAVE_EDICAO), que vale como admin e enxerga tudo como antes das contas.
 //
 // Contas
-//   GET  /config               -> preço por evento e chave PIX (público)
+//   GET  /config               -> preço por evento, chave PIX e, se configurados, WhatsApp de suporte e prazo de conferência (público)
 //   POST /conta/cadastro       -> { nome, email, senha } cria a conta e já entra
 //   POST /conta/entrar         -> { email, senha } devolve { token, usuario }
 //   POST /conta/sair           -> encerra a sessão do token enviado
@@ -23,6 +23,7 @@
 // Pagamento por evento (PIX manual: o organizador paga e avisa, o admin confere e libera)
 //   POST /pagamentos/aviso     -> { evento, nota? } "já paguei" (fica pendente no console)
 //   POST /pagamentos/situacao  -> { evento } se o evento está publicado e se já há aviso pendente
+//   POST /pagamentos/cancelar  -> { evento } "avisei por engano": cancela o aviso pendente
 //
 // Console de admin (papel admin ou chave antiga)
 //   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos
@@ -150,6 +151,8 @@ const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS
 const configPublica = (env) => ({
   preco_evento_centavos: preco(env),
   pix: env.PIX_CHAVE ? { chave: env.PIX_CHAVE, nome: env.PIX_NOME || '', banco: env.PIX_BANCO || '' } : null,
+  whatsapp: String(env.SUPORTE_WHATSAPP || '').replace(/\D/g, '').slice(0, 15) || null,
+  prazo: String(env.PRAZO_CONFERENCIA || '').trim().slice(0, 60) || null,
 });
 
 /* ============ dono e situação dos eventos ============ */
@@ -308,6 +311,11 @@ async function rotasPagamento(req, env, partes, h, quem) {
       ).bind(crypto.randomUUID(), quem.id, evId, preco(env), nota, agora()).run();
     }
     return json({ ok: true, conta: situacao(conta), aviso: true }, 200, h);
+  }
+  if (req.method === 'POST' && partes[1] === 'cancelar') {
+    await env.DB.prepare("UPDATE pagamentos SET status = 'cancelado', atualizado_em = ?1 WHERE evento_id = ?2 AND status = 'pendente'")
+      .bind(agora(), evId).run();
+    return json({ ok: true, conta: situacao(conta), aviso: false }, 200, h);
   }
   if (req.method === 'POST' && partes[1] === 'situacao') {
     const pend = await env.DB.prepare("SELECT atualizado_em FROM pagamentos WHERE evento_id = ?1 AND status = 'pendente' LIMIT 1").bind(evId).first();

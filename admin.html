@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=69">
+  <link rel="stylesheet" href="assets/style.css?v=71">
   <style>
     body { background: var(--bg); color: var(--tinta); font-family: var(--fonte); margin: 0; }
     .adm-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
@@ -25,7 +25,7 @@
     .adm-tabela { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--linha); border-radius: var(--raio); overflow: hidden; font-size: .9rem; }
     .adm-tabela th, .adm-tabela td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--linha); vertical-align: top; }
     .adm-tabela th { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); background: var(--bg-2); }
-    .adm-rolar { overflow-x: auto; }
+    .adm-rolar { overflow-x: auto; position: relative; }
     .adm-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
     .adm-acoes .btn { padding: 6px 10px; font-size: .82rem; }
     .pill { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: .78rem; font-weight: 600; background: var(--cinza-fundo); }
@@ -35,6 +35,34 @@
     .fraco { color: var(--suave); font-size: .82rem; }
     .adm-busca { width: 100%; max-width: 360px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; margin-bottom: 12px; }
     .adm-msg { padding: 40px 0; text-align: center; }
+    .adm-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--ouro); color: #fff; font-size: .74rem; margin-left: 4px; }
+    .adm-hoje { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-bottom: 40px; }
+    .adm-hoje .adm-kpis { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+    .adm-hoje > *, .adm-hoje section { min-width: 0; }
+    .adm-ola { font-family: var(--titulo); font-size: 2rem; margin: 0 0 4px; }
+    .adm-lead { font-size: 1rem; margin: 0; }
+    .adm-kpi { display: grid; gap: 4px; }
+    .adm-kpi span { order: 0; }
+    .adm-kpi strong { font-size: 1.7rem; }
+    .adm-kpi small { color: var(--suave); font-size: .8rem; }
+    .adm-kpi.alerta { background: var(--ambar-fundo); border-color: color-mix(in srgb, var(--ambar) 30%, transparent); }
+    .adm-kpi.alerta span, .adm-kpi.alerta strong, .adm-kpi.alerta small { color: var(--ambar); }
+    .adm-sec-cab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-bottom: 12px; }
+    .adm-sec-cab h2 { margin: 0; font-size: 1.2rem; }
+    .adm-sec-cab p { margin: 0; flex: 1 1 260px; }
+    .adm-cartoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .adm-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 16px 18px; border-radius: var(--raio); background: var(--card); border: 1px solid var(--linha); box-shadow: var(--sombra); }
+    .adm-valor { min-width: 96px; text-align: center; }
+    .adm-valor strong { display: block; font-family: var(--titulo); font-size: 1.35rem; }
+    .adm-valor small { font-size: .78rem; font-weight: 600; color: var(--suave); }
+    .adm-valor small.velho { color: var(--ambar); }
+    .adm-info { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; }
+    .adm-info span { color: var(--suave); font-size: .88rem; overflow-wrap: anywhere; }
+    .adm-cartao .adm-acoes .btn { min-height: 44px; padding: 0 16px; font-size: .9rem; }
+    .btn.verde { background: #2f6b4f; border-color: #2f6b4f; color: #fff; }
+    .adm-vazio { padding: 22px; border-radius: var(--raio); border: 1px dashed var(--linha); text-align: center; color: var(--suave); margin: 0; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    @media (max-width: 560px) { .adm-cartao .adm-acoes { width: 100%; } .adm-cartao .adm-acoes .btn { flex: 1 1 auto; } }
     #adm-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .9rem; display: none; }
   </style>
 </head>
@@ -48,6 +76,6 @@
   </div>
   <div id="adm-toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="assets/admin.js?v=1"></script>
+  <script src="assets/admin.js?v=2"></script>
 </body>
 </html>

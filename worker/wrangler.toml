@@ -12,6 +12,9 @@ PRECO_EVENTO_CENTAVOS = "2990"
 #   npx wrangler secret put PIX_NOME
 #   npx wrangler secret put PIX_BANCO
 #   npx wrangler secret put CHAVE_EDICAO   a chave antiga, que vale como admin
+# Opcionais:
+#   npx wrangler secret put SUPORTE_WHATSAPP    número com DDD; mostra "Mandar o comprovante" e "Ajuda pelo WhatsApp"
+#   npx wrangler secret put PRAZO_CONFERENCIA   ex.: 1 dia útil; aparece em "Conferimos o Pix em até ..."
 # Não declare esses nomes aqui em [vars]: o deploy recusa um nome que é var e segredo ao mesmo tempo.
 
 [[d1_databases]]

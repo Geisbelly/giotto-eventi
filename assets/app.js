@@ -583,8 +583,9 @@
   function renderNav() {
     const nEv = eventosAtivos().length;
     const cat = CATS[S.secao] ? S.secao : S.ultCat;
-    const emCat = !S.paginaEv && !!CATS[S.secao];
-    const emEv = !emCat;
+    const emCat = !S.inicio && !S.paginaEv && !!CATS[S.secao];
+    const emEv = !S.inicio && !emCat;
+    const mc = $('#marca'); if (mc) mc.setAttribute('href', S.chave ? `#${cat}` : '#inicio');
     const badge = (n, cls = '') => (n ? `<span class="nav-n ${cls}">${n}</span>` : '');
     $('#nav-principal').innerHTML = `
       <a href="#${cat}" ${emCat ? 'aria-current="page"' : ''}>Catálogo</a>
@@ -1229,49 +1230,160 @@
     $('#comparar').showModal();
   }
 
+  /* ============ Página inicial (visitante) ============ */
+  function renderInicio() {
+    const n = (k) => S.locais.filter((l) => (l.cat || 'espacos') === k).length;
+    const cats = $('#ini-cats');
+    if (cats) cats.innerHTML = ORDEM_CATS.filter((k) => n(k)).map((k) => `<a class="ini-cat" href="#${k}">${ic(CATS[k].icone)}<span>${esc(CATS[k].rot)}</span><small>${n(k)}</small></a>`).join('');
+    pintarPreco();
+  }
+  function pintarPreco() {
+    if (precoTxt()) document.querySelectorAll('[data-preco]').forEach((el) => { el.textContent = precoTxt(); });
+    const pz = S.cfg && S.cfg.prazo;
+    document.querySelectorAll('[data-prazo]').forEach((el) => { el.textContent = pz ? ` em até ${pz}` : ''; });
+  }
+
   /* ============ Conta ============ */
   async function carregarCfg() {
     if (!API || S.cfg) return S.cfg;
-    try { const r = await fetch(`${API}/config`); if (r.ok) S.cfg = await r.json(); } catch { /* sem conexão */ }
+    try { const r = await fetch(`${API}/config`); if (r.ok) { S.cfg = await r.json(); pintarPreco(); } } catch { /* sem conexão */ }
     return S.cfg;
   }
   const precoTxt = () => (S.cfg ? brl(S.cfg.preco_evento_centavos / 100) : '');
+  // WhatsApp de suporte (SUPORTE_WHATSAPP no Worker). Sem número configurado, os botões de WhatsApp não aparecem.
+  const zapSuporte = (texto) => {
+    let t = digitos(S.cfg && S.cfg.whatsapp);
+    if (!t) return '';
+    if (t.length <= 11) t = '55' + t;
+    return `https://wa.me/${t}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
+  };
+  const ESTADO_EV = (id) => (!rascunho(id) ? ['Publicado', 'ok'] : S.plano[id] && S.plano[id].aviso ? ['Pix em conferência', 'espera'] : ['Rascunho', 'neutro']);
+  const campoSenha = (nome, rotulo, auto, dica) => `<div class="campo campo-senha"><label for="in-${nome}">${rotulo}</label>
+    <div class="senha-caixa"><input id="in-${nome}" name="${nome}" type="password" autocomplete="${auto}" required minlength="8" ${dica ? 'aria-describedby="dica-senha"' : ''}>
+      <button type="button" class="link-btn" data-acao="mostrar-senha" aria-pressed="false">Mostrar</button></div>
+    ${dica ? '<small class="dica-senha" id="dica-senha">Pelo menos 8 caracteres.</small>' : ''}</div>`;
   function abrirConfig(modo) {
     const d = $('#config');
     const u = S.usuario;
-    const formConta = (m) => `
-      <div class="seg-f" role="group" aria-label="Entrar ou criar conta" style="margin-bottom:12px">
-        <button type="button" aria-pressed="${m === 'entrar'}" data-acao="conta-modo" data-modo="entrar">Entrar</button>
-        <button type="button" aria-pressed="${m === 'criar'}" data-acao="conta-modo" data-modo="criar">Criar conta</button>
-      </div>
-      <form id="form-conta" data-modo="${m}" novalidate>
-        ${m === 'criar' ? '<label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required maxlength="120"></label>' : ''}
-        <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
-        <label class="campo"><span>Senha${m === 'criar' ? ' (mínimo 8 caracteres)' : ''}</span><input name="senha" type="password" autocomplete="${m === 'criar' ? 'new-password' : 'current-password'}" required minlength="8"></label>
-        <p class="erro-form" id="conta-erro" role="alert" style="color:#b3261e;min-height:1.2em;margin:4px 0"></p>
-        <div class="acoes"><button class="btn primario" type="submit">${m === 'criar' ? 'Criar conta' : 'Entrar'}</button></div>
-      </form>
-      <details style="margin-top:12px"><summary>Tenho a chave de edição antiga</summary>
-        <label class="campo"><span>Chave de edição</span><input id="in-chave" type="password" autocomplete="off" placeholder="Digite a chave"></label>
-        <div class="acoes"><button class="btn" data-acao="salvar-chave">Entrar com a chave</button></div>
-      </details>`;
-    d.innerHTML = `<div class="folha-corpo">
-      <h2>${u ? 'Sua conta' : S.chave ? 'Chave de edição' : 'Entre na sua conta'}</h2>
-      ${!API ? '<p>A nuvem não está configurada neste site.</p>'
-        : u ? `<p><strong>${esc(u.nome)}</strong><br><span class="fraco">${esc(u.email || '')}</span>${u.papel === 'admin' ? ' · administrador' : ''}</p>
-           <div class="acoes">${u.papel === 'admin' ? '<a class="btn ouro" href="admin.html">Console de admin</a>' : ''}<button class="btn" data-acao="esquecer-chave">Sair</button></div>`
-        : S.chave ? `<p>Você entrou com a chave de edição antiga, que enxerga todos os eventos.</p>
-           <div class="acoes"><a class="btn ouro" href="admin.html">Console de admin</a><button class="btn" data-acao="esquecer-chave">Sair</button></div>`
-        : `<p>Com uma conta você salva suas avaliações e planeja seus eventos em qualquer aparelho. Criar e planejar é grátis${precoTxt() ? `; publicar o convite de um evento custa ${esc(precoTxt())}` : ''}.</p>${formConta(modo === 'criar' ? 'criar' : 'entrar')}`}
-      ${S.chave ? '<p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>' : ''}
-      <div class="acoes" style="margin-top:16px"><button class="btn ghost" data-fechar>Fechar</button></div></div>`;
+    if (modo === 'primeiro') { d.innerHTML = primeiroEventoHtml(); if (!d.open) d.showModal(); ligarPrimeiro(); return; }
+    const m = modo === 'criar' ? 'criar' : modo === 'senha' ? 'senha' : 'entrar';
+    const fechar = '<button type="button" class="btn ghost" data-fechar>Fechar</button>';
+    let corpo;
+    if (!API) corpo = '<h2>Sua conta</h2><p>A nuvem não está configurada neste site.</p>';
+    else if (u) {
+      const evs = eventosAtivos();
+      corpo = `<h2>Sua conta</h2>
+        <div class="conta-quem"><span class="conta-av" aria-hidden="true">${esc(iniciais(u.nome || u.email))}</span>
+          <div><strong>${esc(u.nome)}</strong><small>${esc(u.email || '')}${u.papel === 'admin' ? ' · administrador' : ''}</small></div></div>
+        ${m === 'senha' ? `<form id="form-senha" class="form-conta" novalidate>
+            ${campoSenha('senha_atual', 'Senha atual', 'current-password')}
+            ${campoSenha('senha_nova', 'Senha nova', 'new-password', true)}
+            <p class="erro-form" id="conta-erro" role="alert"></p>
+            <div class="acoes"><button class="btn primario" type="submit">Trocar senha</button><button type="button" class="btn ghost" data-acao="conta-modo" data-modo="conta">Cancelar</button></div></form>`
+        : `${evs.length ? `<h3 class="conta-sub">Seus eventos</h3><ul class="conta-evs">${evs.map((ev) => { const [r, c] = ESTADO_EV(ev.id); return `<li><a href="#evento/${esc(ev.id)}" data-fechar>
+              <span><strong>${esc(ev.nome || 'Sem nome')}</strong><small>${esc([ev.data ? dataBR(ev.data) : 'sem data', !rascunho(ev.id) ? null : `publicar custa ${precoTxt() || 'a taxa do evento'}`].filter(Boolean).join(' · '))}</small></span>
+              <span class="selo-lib selo-${c}">${r}</span></a></li>`; }).join('')}</ul>` : ''}
+          <h3 class="conta-sub">Conta</h3>
+          <div class="conta-menu">
+            ${u.papel === 'admin' ? `<a href="admin.html">${ic('estrela')}Console de admin</a>` : ''}
+            <button type="button" data-acao="conta-modo" data-modo="senha">${ic('editar')}Trocar senha</button>
+            ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Preciso de ajuda com o Giotto Eventi.'))}" target="_blank" rel="noopener">${ic('zap')}Ajuda pelo WhatsApp</a>` : ''}
+          </div>
+          <div class="acoes"><button type="button" class="btn" data-acao="esquecer-chave">Sair da conta</button>${fechar}</div>`}`;
+    } else if (S.chave) {
+      corpo = `<h2>Chave de edição</h2><p>Você entrou com a chave de edição antiga, que enxerga todos os eventos.</p>
+        <div class="acoes"><a class="btn ouro" href="admin.html">Console de admin</a><button class="btn" data-acao="esquecer-chave">Sair</button></div>
+        <p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>`;
+    } else {
+      corpo = `<h2>${m === 'criar' ? 'Crie sua conta grátis' : 'Entrar'}</h2>
+        <p>${m === 'criar' ? `Para favoritar, avaliar e montar seus eventos. Você só paga se publicar um convite${precoTxt() ? ` (${esc(precoTxt())} por evento)` : ''}.`
+          : 'Entre para ver suas avaliações e seus eventos em qualquer aparelho.'}</p>
+        <form id="form-conta" class="form-conta" data-modo="${m}" novalidate>
+          ${m === 'criar' ? '<label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required maxlength="120"></label>' : ''}
+          <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+          ${campoSenha('senha', 'Senha', m === 'criar' ? 'new-password' : 'current-password', m === 'criar')}
+          <p class="erro-form" id="conta-erro" role="alert"></p>
+          <button class="btn primario grande" type="submit">${m === 'criar' ? 'Criar conta' : 'Entrar'}</button>
+        </form>
+        <p class="conta-troca">${m === 'criar' ? 'Já tem conta?' : 'Ainda não tem conta?'} <button type="button" class="link-btn" data-acao="conta-modo" data-modo="${m === 'criar' ? 'entrar' : 'criar'}">${m === 'criar' ? 'Entrar' : 'Criar conta grátis'}</button></p>
+        ${m === 'criar' ? `<p class="conta-priv">${ic('olho')}<span>Seus eventos, convidados e orçamento ficam na sua conta. Outras contas não veem nada disso.</span></p>`
+          : `<p class="conta-priv">${ic('alerta')}<span>Esqueceu a senha? ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Esqueci a senha da minha conta no Giotto Eventi.'))}" target="_blank" rel="noopener">Fale com o suporte</a>` : 'Fale com o suporte do site'} para receber uma senha nova.</span></p>`}
+        <details class="conta-chave"><summary>Tenho a chave de edição antiga</summary>
+          <label class="campo"><span>Chave de edição</span><input id="in-chave" type="password" autocomplete="off" placeholder="Digite a chave"></label>
+          <div class="acoes"><button class="btn" data-acao="salvar-chave">Entrar com a chave</button></div>
+        </details>`;
+    }
+    d.innerHTML = `<div class="folha-corpo">${corpo}</div>`;
     if (!d.open) d.showModal();
     const f = $('#form-conta');
     if (f) {
       f.addEventListener('submit', (e) => { e.preventDefault(); entrarConta(f); });
-      if (!S.cfg) carregarCfg().then(() => { if (d.open && !S.chave && S.cfg) abrirConfig(f.dataset.modo); });
+      if (!S.cfg) carregarCfg().then(() => { if (d.open && !S.chave && S.cfg && $('#form-conta') === f && !f.elements.email.value) abrirConfig(f.dataset.modo); });
     }
+    const fs = $('#form-senha');
+    if (fs) fs.addEventListener('submit', (e) => { e.preventDefault(); trocarSenha(fs); });
+    if (u && !S.cfg) carregarCfg().then(() => { if (d.open && !$('#form-senha') && S.cfg && S.cfg.whatsapp) abrirConfig(); });
     atualizarSync();
+  }
+  async function trocarSenha(f) {
+    const erro = (t) => { $('#conta-erro').textContent = t; };
+    const atual = f.elements.senha_atual.value, nova = f.elements.senha_nova.value;
+    if (nova.length < 8) return erro('A senha nova precisa ter pelo menos 8 caracteres.');
+    const b = f.querySelector('[type=submit]'); b.disabled = true; erro('');
+    try {
+      const r = await fetch(`${API}/conta`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ senha_atual: atual, senha_nova: nova }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { b.disabled = false; return erro(j.erro === 'senha atual incorreta' ? 'A senha atual está incorreta.' : 'Não deu certo agora. Tente de novo.'); }
+      toast('Senha trocada.'); abrirConfig();
+    } catch { b.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
+  }
+
+  /* ---- Primeiro evento: logo depois de criar a conta ---- */
+  const TIPOS_RAPIDOS = ['Aniversário infantil', 'Aniversário', 'Casamento', 'Chá revelação', 'Confraternização', 'Formatura'];
+  function primeiroEventoHtml() {
+    return `<div class="folha-corpo">
+      <p class="conta-ok">${ic('check')}Conta criada</p>
+      <h2>Olá, ${esc(primeiroNome())}! Qual é a festa?</h2>
+      <p>Três respostas e o evento fica pronto para planejar. Dá para mudar tudo depois.</p>
+      <form id="form-primeiro" class="form-conta" novalidate>
+        <fieldset class="tipos"><legend>Tipo de festa</legend>
+          ${TIPOS_RAPIDOS.map((t, i) => `<label class="tipo-chip"><input type="radio" name="tipo" value="${esc(t)}" ${i ? '' : 'checked'}><span>${esc(t)}</span></label>`).join('')}
+          <label class="tipo-chip"><input type="radio" name="tipo" value=""><span>Outra</span></label>
+        </fieldset>
+        <label class="campo"><span>Nome do evento</span><input name="nome" required maxlength="120" placeholder="ex.: Festa da Luísa · 7 anos"></label>
+        <div class="grade-2">
+          <label class="campo"><span>Data</span><input name="data" type="date"></label>
+          <label class="campo"><span>Quantas pessoas</span><input name="pessoas" inputmode="numeric" placeholder="ex.: 60"></label>
+        </div>
+        <p class="erro-form" id="conta-erro" role="alert"></p>
+        <button class="btn primario grande" type="submit">Criar evento</button>
+        <button type="button" class="link-btn conta-pular" data-acao="primeiro-pular">Só quero ver o catálogo por enquanto</button>
+      </form>
+      <ol class="primeiro-passos" aria-label="Depois, o caminho é este">
+        <li><span>1</span><p><strong>Escolha os fornecedores</strong> no catálogo e acompanhe valores e parcelas.</p></li>
+        <li><span>2</span><p><strong>Monte o convite</strong> e a lista de convidados. A prévia é grátis.</p></li>
+        <li><span class="ouro">3</span><p><strong>Publique${precoTxt() ? ` por ${esc(precoTxt())}` : ''}</strong> quando quiser mandar os links.</p></li>
+      </ol></div>`;
+  }
+  function ligarPrimeiro() {
+    const f = $('#form-primeiro');
+    if (!f) return;
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nome = f.elements.nome.value.trim();
+      if (!nome) { $('#conta-erro').textContent = 'Dê um nome ao evento.'; f.elements.nome.focus(); return; }
+      const ev = novoEvento();
+      ev.id = `ev-${slug(nome).slice(0, 40)}-${Date.now().toString(36)}`;
+      ev.nome = nome;
+      ev.tipo = (f.querySelector('[name=tipo]:checked') || {}).value || '';
+      ev.data = f.elements.data.value || '';
+      const n = numDe(f.elements.pessoas.value);
+      if (n) ev.adultos = Math.round(n);
+      $('#config').close();
+      if (salvarEvento(ev, { render: false }) === false) return;
+      toast('Evento criado. Agora é só planejar.');
+      location.hash = `#evento/${ev.id}`;
+    });
   }
   async function depoisDeEntrar(msg) {
     toast(msg);
@@ -1295,11 +1407,13 @@
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
-      S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix };
+      S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null };
       lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);
       // Eventos guardados neste aparelho por outra pessoa não vão para a conta nova.
       esquecerEventosDaNuvem(true);
       await depoisDeEntrar(modo === 'criar' ? `Conta criada. Bem-vinda(o), ${primeiroNome()}!` : `Olá, ${primeiroNome()}!`);
+      if (modo === 'criar' && !eventosAtivos().length) abrirConfig('primeiro');
+      else if (S.inicio) location.hash = '#eventos';
     } catch { btn.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
   }
   async function sairConta() {
@@ -1663,11 +1777,12 @@
 
   /* ============ Eventos ============ */
   function renderTudo() {
-    document.body.dataset.modo = S.paginaEv ? 'pagina' : S.secao === 'eventos' ? 'eventos' : 'catalogo';
+    document.body.dataset.modo = S.inicio ? 'inicio' : S.paginaEv ? 'pagina' : S.secao === 'eventos' ? 'eventos' : 'catalogo';
     if (CATS[S.secao]) S.ultCat = S.secao;
     renderSecoes();
     renderNav();
-    if (S.paginaEv) renderPagina();
+    if (S.inicio) renderInicio();
+    else if (S.paginaEv) renderPagina();
     else {
       renderNumeros();
       if (S.secao === 'eventos') renderEventos();
@@ -1954,9 +2069,13 @@
       if (a === 'esquecer-chave') sairConta();
       if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
       if (a === 'conta-modo') abrirConfig(b.dataset.modo);
-      if (a === 'plano-paguei') consultarPlano(S.paginaEv, true);
+      if (a === 'plano-paguei') { b.disabled = true; consultarPlano(S.paginaEv, 'avisar'); }
+      if (a === 'plano-cancelar' && confirm('Cancelar o aviso de pagamento? O evento continua em rascunho.')) consultarPlano(S.paginaEv, 'cancelar');
+      if (a === 'plano-ok') { if (S.plano[S.paginaEv]) S.plano[S.paginaEv].publicou = false; atualizarFaixaSync(); }
+      if (a === 'mostrar-senha') { const i = b.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'Esconder' : 'Mostrar'; b.setAttribute('aria-pressed', v); }
+      if (a === 'primeiro-pular') { $('#config').close(); location.hash = '#espacos'; }
       if (a === 'plano-atualizar') { consultarPlano(S.paginaEv); carregarEventos().then(renderTudo); }
-      if (a === 'plano-copiar' && S.cfg && S.cfg.pix) navigator.clipboard.writeText(S.cfg.pix.chave).then(() => toast('Chave PIX copiada.'), () => toast(S.cfg.pix.chave));
+      if (a === 'plano-copiar' && S.cfg && S.cfg.pix) navigator.clipboard.writeText(S.cfg.pix.chave).then(() => { toast('Chave Pix copiada.'); b.innerHTML = `${ic('check')}Chave copiada`; }, () => toast(S.cfg.pix.chave));
       return;
     }
     if (t.closest('[data-fechar]')) { t.closest('dialog').close(); return; }
@@ -2260,32 +2379,79 @@
   }
   // Evento em rascunho: o convite só abre para o dono até o pagamento (PIX) ser conferido pela administração.
   const rascunho = (id) => !!(S.contaEv[id] && !S.contaEv[id].ativo);
-  function planoHtml(id) {
-    if (!API || !S.usuario || !rascunho(id)) return '';
-    const pl = S.plano[id] || {};
-    if (!pl.pedido) { pl.pedido = true; S.plano[id] = pl; consultarPlano(id); }
-    const pix = S.cfg && S.cfg.pix;
-    if (pl.aviso) return `<div class="aviso-chave" role="status">${ic('relogio')}
-      <p><strong>Pagamento em conferência.</strong> Recebemos seu aviso${pl.aviso_em ? ` em ${esc(new Date(pl.aviso_em).toLocaleDateString('pt-BR'))}` : ''}. Assim que o PIX for conferido, o convite é publicado e os convidados já podem responder.</p>
-      <button type="button" class="btn" data-acao="plano-atualizar">Atualizar</button></div>`;
-    return `<div class="aviso-chave" role="status">${ic('nuvem')}
-      <p><strong>Rascunho: só você vê o convite.</strong> Para publicar e receber confirmações, pague ${esc(precoTxt() || 'a taxa do evento')} por PIX${pix ? ` para a chave <strong>${esc(pix.chave)}</strong>${pix.nome ? ` (${esc(pix.nome)}${pix.banco ? `, ${esc(pix.banco)}` : ''})` : ''}` : ''} e toque em <strong>Já paguei</strong>. Planejar continua grátis.</p>
-      ${pix ? `<button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave PIX</button>` : ''}
-      <button type="button" class="btn primario" data-acao="plano-paguei">Já paguei</button></div>`;
+  // Publicar o convite: 1. pagar o Pix, 2. conferência (o admin confere no extrato), 3. publicado.
+  let timerPlano = null;
+  const passosPub = (i) => `<ol class="pub-passos" aria-label="Etapas para publicar">${['Pagar o Pix', 'Conferência', 'Publicado'].map((r, k) =>
+    `<li class="${k < i ? 'feito' : k === i ? 'atual' : ''}" ${k === i ? 'aria-current="step"' : ''}><i></i><span>${k + 1}. ${r}</span></li>`).join('')}</ol>`;
+  function prontoHtml(ev) {
+    const cv = ev.convite || {};
+    const local = (cv.local_nome || (cv.local_auto && cv.local_auto.nome) || '').trim();
+    const nConv = (ev.convidados || []).length;
+    const item = (ok, txt, acao) => `<li class="${ok ? 'ok' : ''}"><span class="pr-ic" aria-hidden="true">${ok ? ic('check') : ''}</span><span>${txt}${!ok && acao ? ` ${acao}` : ''}</span></li>`;
+    return `<div class="pub-pronto"><h3>O convite está pronto para sair?</h3><ul>
+      ${item(ev.data && ev.hora_inicio && local, ev.data && ev.hora_inicio && local ? 'Data, horário e local preenchidos' : 'Data, horário e local', '<button type="button" class="link-btn" data-acao="editar-evento">completar</button>')}
+      ${item(nConv, nConv ? `${nConv} ${nConv === 1 ? 'convidado' : 'convidados'} na lista` : 'Lista de convidados', '<button type="button" class="link-btn" data-ev-aba="convite">montar</button>')}
+      ${item(cv.prazo, cv.prazo ? `Prazo para confirmar: ${esc(dataBR(cv.prazo))}` : 'Prazo para confirmar', '<button type="button" class="link-btn" data-ev-aba="convite">definir</button>')}
+    </ul></div>`;
   }
-  async function consultarPlano(id, avisar) {
+  function planoHtml(id) {
+    if (!API || !S.usuario) return '';
+    const pl = S.plano[id] || {};
+    const ev = evCompleto(S.eventos[id] || {});
+    if (!rascunho(id)) {
+      if (!pl.publicou) return '';
+      return `<section class="pub-card" aria-labelledby="pub-tit">${passosPub(3)}
+        <div class="pub-aviso ok" role="status">${ic('visitado')}<div><strong id="pub-tit">Convite publicado</strong>
+          <p>Os convidados já podem abrir e responder. Cada um recebe um link com o próprio nome.</p></div></div>
+        <div class="pub-acoes"><button type="button" class="btn zap grande" data-ev-aba="convite">${ic('zap')}Mandar os convites</button>
+          <button type="button" class="btn" data-acao="plano-ok">Ok</button></div></section>`;
+    }
+    if (!pl.pedido) { pl.pedido = true; S.plano[id] = pl; consultarPlano(id); }
+    const cfg = S.cfg || {};
+    const pix = cfg.pix;
+    const zap = zapSuporte(`Olá! Fiz o Pix de ${precoTxt() || 'publicação'} do evento "${ev.nome}" no Giotto Eventi. Segue o comprovante.`);
+    if (pl.aviso) {
+      if (!timerPlano) timerPlano = setInterval(() => { if (S.paginaEv && S.plano[S.paginaEv] && S.plano[S.paginaEv].aviso && !document.hidden) consultarPlano(S.paginaEv); }, 60000);
+      const quando = pl.aviso_em ? new Date(pl.aviso_em) : null;
+      const hoje = quando && quando.toDateString() === new Date().toDateString();
+      const qTxt = quando ? `${hoje ? 'hoje' : `em ${quando.toLocaleDateString('pt-BR')}`} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '';
+      return `<section class="pub-card" aria-labelledby="pub-tit"><h2 id="pub-tit">Publicar o convite</h2>${passosPub(1)}
+        <div class="pub-aviso espera" role="status">${ic('relogio')}<div><strong>Pagamento em conferência</strong>
+          <p>Recebemos seu aviso${qTxt ? ` ${qTxt}` : ''}. Conferimos o Pix${cfg.prazo ? ` em até ${esc(cfg.prazo)}` : ''} e o convite é publicado na hora. Esta página atualiza sozinha.</p></div></div>
+        <p class="pub-txt">Enquanto isso, continue montando: lista de convidados, presentes e textos. Nada se perde.</p>
+        <div class="pub-acoes">${zap ? `<a class="btn" href="${esc(zap)}" target="_blank" rel="noopener">${ic('zap')}Mandar o comprovante</a>` : ''}
+          <button type="button" class="btn" data-acao="plano-atualizar">Atualizar agora</button></div>
+        <button type="button" class="link-btn pub-engano" data-acao="plano-cancelar">Avisei por engano</button></section>`;
+    }
+    return `<section class="pub-card" aria-labelledby="pub-tit"><h2 id="pub-tit">Publicar o convite</h2>${passosPub(0)}
+      <p class="pub-txt">Hoje só você vê o convite. Para os convidados abrirem e responderem, pague por Pix:</p>
+      <p class="pub-valor">${esc(precoTxt() || '…')} <small>pagamento único</small></p>
+      ${pix ? `<div class="pub-pix"><div><small>Chave Pix</small><strong>${esc(pix.chave)}</strong>${pix.nome || pix.banco ? `<span>${esc([pix.nome, pix.banco].filter(Boolean).join(' · '))}</span>` : ''}</div>
+          <button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave Pix</button></div>
+        <ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoTxt() || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`
+        : S.cfg ? '<p class="nota-aviso">A chave Pix ainda não foi configurada. Fale com o suporte para publicar.</p>' : ''}
+      <div class="pub-acoes"><button type="button" class="btn primario grande" data-acao="plano-paguei" ${pix ? '' : 'disabled'}>Já paguei</button>
+        <a class="btn" href="${esc(linkConvite(ev))}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver a prévia do convite</a></div>
+      ${prontoHtml(ev)}</section>`;
+  }
+  async function consultarPlano(id, acao) {
     await carregarCfg();
+    const antes = S.plano[id] || {};
     try {
-      const r = await fetch(`${API}/pagamentos/${avisar ? 'aviso' : 'situacao'}`, {
+      const r = await fetch(`${API}/pagamentos/${acao === 'avisar' || acao === true ? 'aviso' : acao === 'cancelar' ? 'cancelar' : 'situacao'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ evento: id }),
       });
       const j = await r.json().catch(() => ({}));
-      if (r.status === 403 && !avisar) { S.plano[id] = { pedido: true }; return; }
+      if (r.status === 403 && !acao) { S.plano[id] = { pedido: true }; return; }
       if (!r.ok && r.status !== 409) throw new Error(r.status);
+      const eraRascunho = rascunho(id);
       if (j.conta) { S.contaEv[id] = j.conta; lsSet(LS.contaEv, S.contaEv); }
-      S.plano[id] = { pedido: true, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null) };
-      if (avisar) toast(j.conta && j.conta.ativo ? 'Este evento já está publicado.' : 'Aviso enviado. Publicamos o convite assim que o PIX for conferido.');
-    } catch { if (avisar) toast('Não consegui enviar agora. Confira a internet e tente de novo.'); }
+      S.plano[id] = { pedido: true, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null),
+        publicou: antes.publicou || (eraRascunho && !!(j.conta && j.conta.ativo)) };
+      if (acao === 'avisar' || acao === true) toast(j.conta && j.conta.ativo ? 'Este evento já está publicado.' : 'Aviso enviado. Publicamos o convite assim que o Pix for conferido.');
+      if (acao === 'cancelar') toast('Aviso cancelado. O evento continua em rascunho.');
+      if (eraRascunho && j.conta && j.conta.ativo) renderTudo();
+    } catch { if (acao) toast('Não consegui enviar agora. Confira a internet e tente de novo.'); }
     atualizarFaixaSync();
   }
   // "Ver convite": sobe o que falta antes de abrir, senão o convite mostra a versão antiga.
@@ -3995,6 +4161,7 @@
 
   /* ============ Navegação ============ */
   function hashBase() {
+    if (S.inicio) return '#inicio';
     if (S.paginaEv) return `#evento/${S.paginaEv}`;
     return S.secao === 'espacos' ? location.pathname + location.search : `#${S.secao}`;
   }
@@ -4008,15 +4175,18 @@
   }
   function rota() {
     const h = decodeURIComponent(location.hash.slice(1));
-    const antes = `${S.secao}|${S.paginaEv}`;
+    const antes = `${S.secao}|${S.paginaEv}|${S.inicio}`;
     let m;
-    if ((m = h.match(/^evento\/(.+)$/))) { mudarSecao('eventos'); S.paginaEv = m[1]; }
+    // Visitante sem conta, sem endereço: abre a página inicial. Com conta, o catálogo.
+    S.inicio = h === 'inicio' || (!h && !S.chave && !!API);
+    if (S.inicio) S.paginaEv = null;
+    else if ((m = h.match(/^evento\/(.+)$/))) { mudarSecao('eventos'); S.paginaEv = m[1]; }
     else if ((m = h.match(/^local\/(.+)$/))) {
       const l = S.porId[m[1]];
       if (l) { S.paginaEv = null; mudarSecao(l.cat || 'espacos'); renderTudo(); abrirDetalhe(l.id); return; }
     } else { S.paginaEv = null; mudarSecao(SECOES.some(([k]) => k === h) ? h : 'espacos'); }
     renderTudo();
-    if (antes !== `${S.secao}|${S.paginaEv}`) {
+    if (antes !== `${S.secao}|${S.paginaEv}|${S.inicio}`) {
       if ($('#picker').open) $('#picker').close();
       if ($('#detalhe').open) $('#detalhe').close();
       window.scrollTo(0, 0);
