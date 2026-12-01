@@ -19,6 +19,8 @@
     if (!r.ok) { const e = new Error(j.erro || `erro ${r.status}`); e.status = r.status; throw e; }
     return j;
   }
+  // Mesmo código que vai no Pix copia e cola do evento (codigoPix em app.js): aparece no extrato do banco.
+  const codigoPix = (evId) => 'GIOTTO' + [...String(evId)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36).toUpperCase().padStart(6, '0').slice(-6);
   const put = (caminho, corpo) => api(caminho, { method: 'PUT', body: JSON.stringify(corpo) });
   const post = (caminho, corpo) => api(caminho, { method: 'POST', body: JSON.stringify(corpo) });
   const msg = (h) => { $('#adm').innerHTML = `<div class="adm-msg">${h}</div>`; };
@@ -100,10 +102,10 @@
         ${k(r.usuarios.total, 'Contas', 'cadastro grátis')}
       </div>
       <section aria-labelledby="pix-tit"><div class="adm-sec-cab"><h2 id="pix-tit">Pix a conferir</h2>
-        <p class="fraco">Abra o extrato${r.pix && r.pix.banco ? ` do ${esc(r.pix.banco)}` : ''} e procure o valor e o nome. Achou? Publique.</p></div>
+        <p class="fraco">Abra o extrato${r.pix && r.pix.banco ? ` do ${esc(r.pix.banco)}` : ''} e procure o valor e o código do evento (GIOTTO…), que vai na descrição do Pix pago pelo QR ou copia e cola. Achou? Publique.</p></div>
         ${ls.length ? `<ul class="adm-cartoes">${ls.map((p) => { const e = evPor[p.evento_id] || {}; return `<li class="adm-cartao">
           <div class="adm-valor"><strong>${brl(p.valor_centavos)}</strong><small class="${(Date.now() - new Date(p.atualizado_em)) > 3 * 3600000 ? 'velho' : ''}">${ha(p.atualizado_em)}</small></div>
-          <div class="adm-info"><strong>${esc(p.evento_nome || p.evento_id)}</strong>
+          <div class="adm-info"><strong>${esc(p.evento_nome || p.evento_id)}</strong> <code class="adm-cod" title="Código no Pix">${esc(codigoPix(p.evento_id))}</code>
             <span>${esc(p.email || '')} · avisou “Já paguei” às ${esc(hora(p.atualizado_em))}${p.provedor_ref ? ` · “${esc(p.provedor_ref)}”` : ''}</span>
             <span>${e.data ? `Festa em ${esc(diaBR(e.data))}` : 'Festa sem data'}${e.respostas ? ` · ${e.respostas} respostas` : ''}</span></div>
           <div class="adm-acoes"><button class="btn verde" data-publicar="${esc(p.evento_id)}">Pix chegou: publicar</button><button class="btn" data-recusar="${esc(p.id)}">Não chegou</button></div></li>`; }).join('')}</ul>`

@@ -2353,6 +2353,10 @@
       if (a === 'mostrar-senha') { const i = b.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'Esconder' : 'Mostrar'; b.setAttribute('aria-pressed', v); }
       if (a === 'primeiro-pular') { $('#config').close(); location.hash = '#espacos'; }
       if (a === 'plano-atualizar') { consultarPlano(S.paginaEv); carregarEventos().then(renderTudo); }
+      if (a === 'plano-copiar-cc') {
+        const cc = ($('#pix-qr') || {}).dataset ? $('#pix-qr').dataset.cc : '';
+        if (cc) navigator.clipboard.writeText(cc).then(() => { toast('Pix copia e cola copiado. Cole no app do banco.'); b.innerHTML = `${ic('check')}Copiado`; }, () => prompt('Copie o código:', cc));
+      }
       if (a === 'plano-copiar' && S.cfg && S.cfg.pix) navigator.clipboard.writeText(S.cfg.pix.chave).then(() => { toast('Chave Pix copiada.'); b.innerHTML = `${ic('check')}Chave copiada`; }, () => toast(S.cfg.pix.chave));
       return;
     }
@@ -2838,13 +2842,81 @@
     return `<section class="pub-card" aria-labelledby="pub-tit"><h2 id="pub-tit">Publicar o convite</h2>${passosPub(0)}
       <p class="pub-txt">Hoje só você vê o convite. Para os convidados abrirem e responderem, pague por Pix:</p>
       <p class="pub-valor">${esc(precoTxt() || '…')} <small>por este evento</small></p>
-      ${pix ? `<div class="pub-pix"><div><small>Chave Pix</small><strong>${esc(pix.chave)}</strong>${pix.nome || pix.banco ? `<span>${esc([pix.nome, pix.banco].filter(Boolean).join(' · '))}</span>` : ''}</div>
-          <button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave Pix</button></div>
-        <ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoTxt() || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`
+      ${pix ? (() => {
+        const cc = pixCopiaECola(pix, cfg.preco_evento_centavos, codigoPix(ev.id));
+        if (cc) setTimeout(desenharQrPix, 0);
+        return `${cc ? `<div class="pub-pixcc">
+            <div class="pix-qr" id="pix-qr" data-cc="${esc(cc)}" role="img" aria-label="QR Code do Pix de ${esc(precoTxt() || 'publicação')}"></div>
+            <div class="pix-cc-txt"><button type="button" class="btn primario" data-acao="plano-copiar-cc">${ic('check')}Copiar Pix copia e cola</button>
+              <p>O valor de ${esc(precoTxt() || 'publicação')} já vem preenchido. Código deste evento: <strong>${esc(codigoPix(ev.id))}</strong></p></div></div>
+          <ol class="pub-como"><li>No app do banco, escolha <strong>Pix copia e cola</strong> e cole, ou <strong>Ler QR Code</strong> se estiver no computador.</li><li>Confira o valor e o nome de quem recebe, e pague.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>` : ''}
+          <details class="pub-chave" ${cc ? '' : 'open'}><summary>${cc ? 'Prefere usar a chave Pix?' : 'Chave Pix'}</summary>
+            <div class="pub-pix"><div><small>Chave Pix</small><strong>${esc(pix.chave)}</strong>${pix.nome || pix.banco ? `<span>${esc([pix.nome, pix.banco].filter(Boolean).join(' · '))}</span>` : ''}</div>
+            <button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave Pix</button></div>
+            ${cc ? '' : `<ol class="pub-como"><li>Abra o app do seu banco e escolha Pix.</li><li>Cole a chave e pague exatamente ${esc(precoTxt() || 'o valor')}.</li><li>Volte aqui e toque em <strong>Já paguei</strong>.</li></ol>`}</details>`;
+      })()
         : S.cfg ? '<p class="nota-aviso">A chave Pix ainda não foi configurada. Fale com o suporte para publicar.</p>' : ''}
       <div class="pub-acoes"><button type="button" class="btn primario grande" data-acao="plano-paguei" ${pix ? '' : 'disabled'}>Já paguei</button>
         <a class="btn" href="${esc(linkConvite(ev))}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver a prévia do convite</a></div>
       ${prontoHtml(ev)}</section>`;
+  }
+  /* ---- Pix copia e cola (BR Code estático do Banco Central) ----
+     Mesmo padrão dos bancos: o valor já vem preenchido e o código do evento vai junto (campo txid),
+     para conferir no extrato. O admin vê o mesmo código no console (codigoPix em admin.js). */
+  const codigoPix = (evId) => 'GIOTTO' + numHash(evId).toString(36).toUpperCase().padStart(6, '0').slice(-6);
+  const cpfValido = (d) => {
+    if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
+    const dig = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+    return dig(9) === Number(d[9]) && dig(10) === Number(d[10]);
+  };
+  // A chave vai no formato que o Banco Central pede: e-mail, chave aleatória, CPF/CNPJ só números, celular com +55.
+  function chavePix(bruta) {
+    const k = String(bruta || '').trim();
+    if (k.includes('@')) return k.toLowerCase();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k)) return k.toLowerCase();
+    const d = k.replace(/\D/g, '');
+    if (k.startsWith('+')) return '+' + d;
+    if (d.length === 14) return d; // CNPJ
+    if (d.length === 11 && cpfValido(d)) return d; // CPF
+    if (d.length === 10 || d.length === 11) return '+55' + d; // celular com DDD
+    if ((d.length === 12 || d.length === 13) && d.startsWith('55')) return '+' + d;
+    return k;
+  }
+  const semAcento = (t, max) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max);
+  function crc16(txt) {
+    let c = 0xffff;
+    for (let i = 0; i < txt.length; i++) {
+      c ^= txt.charCodeAt(i) << 8;
+      for (let b = 0; b < 8; b++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+    }
+    return c.toString(16).toUpperCase().padStart(4, '0');
+  }
+  function pixCopiaECola(pix, centavos, txid) {
+    if (!pix || !pix.chave || !(centavos > 0)) return '';
+    const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+    const corpo = tlv('00', '01')
+      + tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', chavePix(pix.chave)))
+      + tlv('52', '0000') + tlv('53', '986') + tlv('54', (centavos / 100).toFixed(2)) + tlv('58', 'BR')
+      + tlv('59', semAcento(pix.nome, 25) || 'GIOTTO EVENTI') + tlv('60', semAcento(pix.cidade, 15) || 'PALMAS')
+      + tlv('62', tlv('05', String(txid || '***').replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || '***')) + '6304';
+    return corpo + crc16(corpo);
+  }
+  // Biblioteca do QR Code (assets/vendor/qrcode.js) só carrega quando a tela de pagamento aparece.
+  let qrLib = null;
+  const carregarQr = () => qrLib || (qrLib = new Promise((ok, falha) => {
+    if (window.qrcode) { ok(window.qrcode); return; }
+    const s = document.createElement('script'); s.src = 'assets/vendor/qrcode.js?v=1';
+    s.onload = () => ok(window.qrcode); s.onerror = () => { qrLib = null; falha(new Error('qr')); };
+    document.head.appendChild(s);
+  }));
+  function desenharQrPix() {
+    const box = $('#pix-qr');
+    if (!box || box.dataset.feito === box.dataset.cc) return;
+    carregarQr().then((qrcode) => {
+      const q = qrcode(0, 'M'); q.addData(box.dataset.cc); q.make();
+      box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      box.dataset.feito = box.dataset.cc;
+    }).catch(() => { box.hidden = true; });
   }
   async function consultarPlano(id, acao) {
     await carregarCfg();

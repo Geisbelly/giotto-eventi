@@ -53,6 +53,24 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Pagamento por Pix (QR Code e copia e cola)
+
+Na tela de publicar, o organizador vê um **QR Code** e o botão **Copiar Pix copia e cola**. Os dois seguem o padrão do Banco Central (BR Code estático) e já levam:
+- o valor (`PRECO_EVENTO_CENTAVOS`);
+- o nome de quem recebe (`PIX_NOME`, sem acento, até 25 letras), com cidade PALMAS;
+- um **código do evento** (`GIOTTO` + 6 letras ou números) no campo de identificação.
+
+No console de admin, cada aviso de "Já paguei" mostra o mesmo código, para bater com o extrato. A chave crua continua disponível em "Prefere usar a chave Pix?".
+
+A chave em `PIX_CHAVE` é convertida para o formato que o Banco Central pede:
+- e-mail e chave aleatória ficam como estão;
+- CPF e CNPJ ficam só com números;
+- celular ganha `+55`.
+
+Um número de 11 dígitos só é tratado como CPF se os dígitos verificadores conferirem; senão, vira celular. Se a sua chave for celular, você também pode gravá-la já com `+55` para não haver dúvida.
+
+O QR é desenhado pela biblioteca `qrcode-generator` (MIT), copiada em `assets/vendor/qrcode.js` para ser servida pelo próprio site.
+
 ## Testes
 
 Os testes de ponta a ponta ficam em `testes/`. Um comando sobe a API (`wrangler dev`) numa pasta temporária, com banco e segredos de teste próprios, sem tocar no seu `.dev.vars` nem no seu banco local. Depois serve o site apontando para essa API e roda os casos no Chromium:
@@ -80,6 +98,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `04-senhas` | limite de senhas erradas |
 | `05-acessibilidade` | axe-core sem violações WCAG 2.1 AA em 9 telas, temas claro e escuro, celular e computador |
 | `06-conta-e-plano` | limites do plano grátis, baixar meus dados, excluir conta |
+| `07-pix` | Pix copia e cola no padrão do Banco Central: valor, código do evento, CRC e QR Code |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

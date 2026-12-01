@@ -2176,3 +2176,29 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .seg-f button[role="tab"][aria-selected="true"] { background: var(--card); color: var(--tinta); font-weight: 600; box-shadow: var(--sombra); }
 .secoes .secao-link .n { opacity: 1; }
 .btn-novo { background: var(--ouro-botao, #9f6918); border-color: var(--ouro-botao, #9f6918); color: var(--ouro-botao-txt, #fff); }
+
+/* Pix copia e cola + QR Code na tela de publicar */
+.pub-pixcc { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 14px; align-items: center; margin: 12px 0 4px; }
+.pix-qr { width: 148px; aspect-ratio: 1; background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 6px; display: grid; place-items: center; }
+.pix-qr svg { width: 100%; height: auto; display: block; }
+.pix-qr svg path, .pix-qr svg rect { shape-rendering: crispEdges; }
+.pix-cc-txt { display: grid; gap: 8px; }
+.pix-cc-txt p { margin: 0; font-size: .86rem; color: var(--suave); }
+.pix-cc-txt strong { color: var(--tinta); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.pub-chave { margin: 6px 0 10px; }
+.pub-chave > summary { cursor: pointer; color: var(--ouro-texto); font-weight: 600; font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+@media (max-width: 420px) {
+  .pub-pixcc { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .pix-qr { width: 168px; }
+  .pix-cc-txt { justify-items: center; }
+}
+.adm-cod { font-size: .76rem; background: var(--bg-2); border-radius: 6px; padding: 1px 6px; color: var(--suave); }
+@media (min-width: 421px) {
+  .pub-pixcc { grid-template-columns: 216px minmax(0, 1fr); gap: 20px; }
+  .pix-qr { width: 216px; padding: 8px; }
+  .pix-cc-txt .btn { justify-self: start; }
+}
+@media (max-width: 420px) {
+  /* No celular a pessoa paga no próprio aparelho: o copia e cola vem primeiro, o QR serve para outro aparelho. */
+  .pix-cc-txt { order: -1; }
+}
