@@ -80,6 +80,15 @@ As aberturas prontas usam as cores e a fonte do convite. Todas têm o botão "Pu
 
 Dados: `convite.abertura = { tipo, dica, html, duracao, midia }`. Convites antigos com `envelope: false` continuam sem abertura.
 
+## Organizar junto
+
+No Resumo do evento, a seção **Quem organiza** permite que quem criou o evento chame outras contas pelo e-mail (até 5). A pessoa precisa ter conta.
+- Quem é adicionado vê e edita o evento pela própria conta (convidados, orçamento, convite, tarefas, aviso de Pix). Em Meus eventos, o cartão mostra "organizando junto".
+- Só quem criou adiciona ou tira pessoas; quem foi adicionado pode **sair do evento**. O plano e a publicação continuam sendo do evento.
+- Na API, a tabela `organizadores` (criada sozinha) entra em `gereEvento`. Todas as regras de acesso valem para quem organiza junto, e só para essa pessoa.
+- Rotas: `GET/POST /organizadores/:evento` e `POST /organizadores/:evento/remover`.
+- Ao excluir uma conta, as participações dela também somem.
+
 ## Presentes: desmarcar e liberar
 
 - **Convidado, antes de confirmar presença:** o presente escolhido aparece como "Escolhido", com o botão **Desmarcar**, na lista de presentes e no formulário de confirmação ("Presente escolhido: … Desmarcar").
@@ -143,6 +152,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `08-respostas-novas` | selo de respostas novas no cartão, destaque em Convidados, some depois de ver |
 | `09-abertura` | cada tipo de abertura aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
 | `10-presentes` | convidado desmarca o presente antes e depois de confirmar; quem organiza libera uma reserva |
+| `11-organizar-junto` | dono adiciona e tira quem organiza junto; quem não foi adicionado não lê nem grava; sair; excluir conta |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

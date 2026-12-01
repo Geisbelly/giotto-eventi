@@ -77,3 +77,12 @@ CREATE TABLE IF NOT EXISTS tentativas (
   n INTEGER NOT NULL,
   ate TEXT NOT NULL
 );
+
+-- Outras contas que organizam o evento junto com o dono (ver e editar). A API também cria esta tabela sozinha.
+CREATE TABLE IF NOT EXISTS organizadores (
+  evento_id TEXT NOT NULL,
+  usuario_id TEXT NOT NULL,
+  criado_em TEXT NOT NULL,
+  PRIMARY KEY (evento_id, usuario_id)
+);
+CREATE INDEX IF NOT EXISTS organizadores_usuario ON organizadores (usuario_id);

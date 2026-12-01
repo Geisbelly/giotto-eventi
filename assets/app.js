@@ -2344,6 +2344,22 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'org-tirar' && S.paginaEv) {
+        const id = S.paginaEv; const p = ((S.org || {})[id] || { lista: [] }).lista.find((x) => x.id === b.dataset.uid);
+        if (p && confirm(`Tirar ${p.nome || p.email} da organização deste evento? O evento some da conta dessa pessoa.`)) {
+          orgPedido(id, '/remover', { usuario_id: p.id }).then(({ r, j }) => { if (!r.ok) { toast('Não deu certo agora.'); return; } S.org[id] = { lista: j.organizadores || [], voceDono: true }; $('#pg-org').innerHTML = orgHtml(id); toast('Pronto.'); });
+        }
+      }
+      if (a === 'org-sair' && S.paginaEv) {
+        const id = S.paginaEv; const eu = ((S.org || {})[id] || { lista: [] }).lista.find((x) => x.voce);
+        if (eu && confirm('Sair da organização deste evento? Ele some de Meus eventos. Quem criou pode chamar você de novo.')) {
+          orgPedido(id, '/remover', { usuario_id: eu.id }).then(({ r }) => {
+            if (!r.ok) { toast('Não deu certo agora.'); return; }
+            delete S.eventos[id]; delete S.evBase[id]; S.evPend.delete(id); lsSet(LS.eventos, S.eventos); lsSet(LS.evBase, S.evBase); lsSet(LS.evPend, [...S.evPend]);
+            location.hash = '#eventos'; toast('Você saiu da organização do evento.');
+          });
+        }
+      }
       if (a === 'pres-liberar') {
         // Quem organiza desmarca a reserva de um convidado: o presente volta a ficar livre no convite.
         const ev = evAtual(); const g = ev && ev.presentes.find((x) => x.id === b.dataset.id); const r = g && reservaDe(ev, g.id);
@@ -2435,6 +2451,7 @@
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'form-editor') { e.preventDefault(); salvarEditor(); return; }
     if (e.target.id === 'form-sugerir') { e.preventDefault(); enviarSugestao(e.target); return; }
+    if (e.target.matches('[data-org-form]')) { e.preventDefault(); orgAdicionar(e.target); return; }
     if (e.target.matches('[data-nova]') && S.paginaEv) {
       e.preventDefault();
       const f = e.target; const lista = f.dataset.nova; const ev = evAtual();
@@ -2609,7 +2626,7 @@
       esquecerEventosDaNuvem(true);
       S.contaEv = {}; lsSet(LS.contaEv, {});
       S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
-      S.vistas = {}; lsSet(LS.vistas, {});
+      S.vistas = {}; lsSet(LS.vistas, {}); S.org = {};
     }
     lsSet(LS.dono, atual);
   }
@@ -2783,7 +2800,7 @@
         }
         if (!r.ok) throw new Error(r.status);
         const j = await r.json().catch(() => ({}));
-        if (j.conta) S.contaEv[id] = j.conta;
+        if (j.conta) S.contaEv[id] = { ...S.contaEv[id], ...j.conta };
         S.evBase[id] = JSON.parse(JSON.stringify(enviado));
         // Se mudou de novo enquanto subia, continua pendente para a próxima rodada.
         if (S.eventos[id] && S.eventos[id].atualizado_em === enviado.atualizado_em) S.evPend.delete(id);
@@ -2946,7 +2963,7 @@
       if (r.status === 403 && !acao) { S.plano[id] = { pedido: true }; return; }
       if (!r.ok && r.status !== 409) throw new Error(r.status);
       const eraRascunho = rascunho(id);
-      if (j.conta) { S.contaEv[id] = j.conta; lsSet(LS.contaEv, S.contaEv); }
+      if (j.conta) { S.contaEv[id] = { ...S.contaEv[id], ...j.conta }; lsSet(LS.contaEv, S.contaEv); }
       S.plano[id] = { pedido: true, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null),
         publicou: antes.publicou || (eraRascunho && !!(j.conta && j.conta.ativo)) };
       if (acao === 'avisar' || acao === true) toast(j.conta && j.conta.ativo ? 'Este evento já está publicado.' : 'Aviso enviado. Publicamos o convite assim que o Pix for conferido.');
@@ -3059,7 +3076,7 @@
     return `<article class="card ev-card ${passado ? 'passado' : ''}">
       <a class="ev-cab" href="#evento/${ev.id}">
         <span class="ev-data">${d ? `<span class="dia">${d.getDate()}</span><span class="mes">${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}</span>` : '<span class="mes">sem data</span>'}</span>
-        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}</span>
+        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}${papelEv(ev.id) === 'organizador' ? ' · organizando junto' : ''}</span>
           ${API && S.usuario ? (() => { const [r, cls] = ESTADO_EV(ev.id); return `<span class="selo-lib selo-${cls} ev-card-selo">${r === 'Rascunho' ? 'Rascunho · plano grátis' : r}</span>`; })() : ''}
           <strong>${esc(ev.nome)}</strong>
           <small>${esc([ev.data ? contagem(ev.data) : null, horario(ev)].filter(Boolean).join(' · '))}</small></span>
@@ -4766,6 +4783,7 @@
           <div id="pg-prox">${proximoHtml(ev, c)}</div>
           <section aria-labelledby="sec-tit"><h2 class="ev-sec-tit" id="sec-tit">Seu evento</h2><div id="pg-secoes">${secoesHtml(ev, c)}</div></section>
           <section class="ev-bloco" id="pg-falta">${faltaHtml(ev, c)}</section>
+          ${API && S.usuario ? `<section class="ev-bloco org-bloco" id="pg-org" aria-labelledby="org-tit">${orgHtml(ev.id)}</section>` : ''}
           ${fatos.length || ev.descricao ? `<section class="ev-bloco"><div class="bloco-cab"><h2>Sobre o evento</h2><button type="button" class="link-btn" data-acao="editar-evento">Editar</button></div>
             ${fatos.length ? `<dl class="pg-fatos">${fatos.map(([r, v]) => `<div><dt>${r}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
             ${ev.descricao ? `<p class="pg-desc">${esc(ev.descricao)}</p>` : ''}</section>` : ''}
@@ -4840,6 +4858,60 @@
       ${!['envelope', 'nenhuma'].includes(tipo) ? `<label class="campo"><span>Frase de chamada (opcional)</span><input data-evc="convite.abertura.dica" maxlength="80" value="${esc(ab.dica || '')}" placeholder="Toque para abrir"></label>` : ''}
       ${tipo !== 'nenhuma' ? `<p><a class="btn" href="${esc(ver)}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver a abertura</a></p>` : ''}
     </fieldset>`;
+  }
+  /* ---- Organizar junto: outras contas que também cuidam do evento ---- */
+  // S.org[evId] = { lista: [{ id, nome, email, dono, voce }], voceDono, carregando, erro }
+  const papelEv = (id) => ((S.contaEv[id] || {}).papel || 'dono');
+  function orgHtml(id) {
+    const o = (S.org || (S.org = {}))[id];
+    if (!o) { carregarOrg(id); return '<h2 id="org-tit">Quem organiza</h2><p class="meta">Carregando…</p>'; }
+    if (o.erro) return `<h2 id="org-tit">Quem organiza</h2><p class="meta">${esc(o.erro)}</p>`;
+    const pessoas = o.lista.map((p) => `<li><span class="org-av" aria-hidden="true">${esc(iniciais(p.nome || p.email || '?'))}</span>
+        <span class="org-nome"><strong>${esc(p.nome || p.email)}${p.voce ? ' <small>(você)</small>' : ''}</strong><small>${p.dono ? 'Criou o evento' : esc(p.email)}</small></span>
+        ${o.voceDono && !p.dono ? `<button type="button" class="link-btn perigo" data-acao="org-tirar" data-uid="${esc(p.id)}" aria-label="Tirar ${esc(p.nome || p.email)}">Tirar</button>` : ''}</li>`).join('');
+    return `<div class="bloco-cab"><h2 id="org-tit">Quem organiza</h2></div>
+      <p class="meta">${o.voceDono ? 'Chame quem planeja a festa com você: a pessoa vê e edita convidados, orçamento, convite e tarefas pela conta dela.' : 'Você organiza este evento junto com quem o criou.'}</p>
+      <ul class="org-lista">${pessoas}</ul>
+      ${o.voceDono ? `<form class="org-add" data-org-form="${esc(id)}" novalidate>
+          <label class="campo"><span>E-mail da conta de quem vai organizar junto</span><input name="email" type="email" inputmode="email" autocomplete="off" required placeholder="nome@exemplo.com"></label>
+          <button class="btn primario" type="submit">${ic('mais')}Adicionar</button>
+          <p class="erro-form" role="alert" data-org-erro></p>
+          <p class="ajuda">A pessoa precisa ter uma conta no Giotto Eventi (criar conta é grátis). Depois de adicionada, o evento aparece em Meus eventos dela.</p>
+        </form>`
+        : `<button type="button" class="btn" data-acao="org-sair">Sair deste evento</button>`}`;
+  }
+  async function carregarOrg(id, forcar) {
+    S.org = S.org || {};
+    if (S.org[id] && !forcar) return;
+    S.org[id] = S.org[id] || null;
+    try {
+      const r = await fetch(`${API}/organizadores/${encodeURIComponent(id)}`, { headers: auth(), cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      S.org[id] = r.ok ? { lista: j.organizadores || [], voceDono: !!j.voce_dono } : { erro: r.status === 404 || r.status === 403 ? 'Este evento ainda não está na nuvem.' : 'Não consegui carregar agora.' };
+    } catch { S.org[id] = { erro: 'Sem conexão agora.' }; }
+    const box = $('#pg-org'); if (box && S.paginaEv === id && !box.contains(document.activeElement)) box.innerHTML = orgHtml(id);
+  }
+  async function orgPedido(id, caminho, corpo) {
+    const r = await fetch(`${API}/organizadores/${encodeURIComponent(id)}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(corpo) });
+    return { r, j: await r.json().catch(() => ({})) };
+  }
+  async function orgAdicionar(f) {
+    const id = f.dataset.orgForm, email = f.elements.email.value.trim();
+    const erro = (t) => { f.querySelector('[data-org-erro]').textContent = t; };
+    if (!/^\S+@\S+\.\S+$/.test(email)) return erro('Digite um e-mail válido.');
+    const b = f.querySelector('[type=submit]'); b.disabled = true; erro('');
+    try {
+      const { r, j } = await orgPedido(id, '', { email });
+      if (!r.ok) {
+        b.disabled = false;
+        return erro(({ 'nenhuma conta com esse e-mail': 'Não há conta com esse e-mail. Peça para a pessoa criar uma conta grátis e tente de novo.',
+          'essa conta já é dona do evento': 'Essa conta já é de quem criou o evento.', 'essa conta já organiza o evento': 'Essa pessoa já organiza este evento.',
+          'limite de pessoas': `Dá para chamar até ${j.max || 5} pessoas por evento.` })[j.erro] || 'Não deu certo agora. Tente de novo.');
+      }
+      S.org[id] = { lista: j.organizadores || [], voceDono: true };
+      $('#pg-org').innerHTML = orgHtml(id);
+      toast('Pronto! O evento já aparece na conta dessa pessoa.');
+    } catch { b.disabled = false; erro('Sem conexão agora.'); }
   }
   function setCaminho(obj, caminho, v) {
     const ps = caminho.split('.');

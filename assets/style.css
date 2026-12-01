@@ -2229,3 +2229,13 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 /* Presentes: liberar reserva (quem organiza) */
 .pres-st { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pres-liberar { min-height: 32px; font-size: .84rem; }
+
+/* Quem organiza (organizar junto) */
+.org-lista { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 8px; }
+.org-lista li { display: flex; align-items: center; gap: 10px; }
+.org-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--ouro-fundo); color: var(--ouro-texto); font-weight: 650; font-size: .82rem; }
+.org-nome { flex: 1; min-width: 0; display: grid; }
+.org-nome strong { overflow-wrap: anywhere; }
+.org-nome small { color: var(--suave); font-size: .8rem; overflow-wrap: anywhere; }
+.org-add { display: grid; gap: 8px; }
+.org-add .btn { justify-self: start; }

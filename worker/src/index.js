@@ -22,6 +22,11 @@
 //                                 confirmações do convidado sem login, só para evento publicado
 //   GET  /convite/:evento      -> só o que o convidado vê; rascunho só abre para o dono (402 para os outros)
 //
+// Organizar junto (outras contas que também cuidam de um evento)
+//   GET  /organizadores/:evento          -> quem organiza (dono e convidados a organizar); só para quem organiza
+//   POST /organizadores/:evento          -> { email } o dono adiciona outra conta (até 5)
+//   POST /organizadores/:evento/remover  -> { usuario_id } o dono tira alguém; quem foi adicionado pode sair
+//
 // Pagamento por evento (PIX manual: o organizador paga e avisa, o admin confere e libera)
 //   POST /pagamentos/aviso     -> { evento, nota? } "já paguei" (fica pendente no console)
 //   POST /pagamentos/situacao  -> { evento } se o evento está publicado e se já há aviso pendente
@@ -214,14 +219,31 @@ const configPublica = (env) => ({
 });
 
 /* ============ dono e situação dos eventos ============ */
-const contaEvento = (env, id) => env.DB.prepare('SELECT * FROM eventos_conta WHERE evento_id = ?1').bind(id).first();
+// Quem organiza junto fica em `organizadores` (criada aqui mesmo na primeira vez, sem precisar rodar o schema.sql).
+let tabelaOrganizadores = false;
+async function garantirOrganizadores(DB) {
+  if (tabelaOrganizadores) return;
+  await DB.prepare('CREATE TABLE IF NOT EXISTS organizadores (evento_id TEXT NOT NULL, usuario_id TEXT NOT NULL, criado_em TEXT NOT NULL, PRIMARY KEY (evento_id, usuario_id))').run();
+  await DB.prepare('CREATE INDEX IF NOT EXISTS organizadores_usuario ON organizadores (usuario_id)').run();
+  tabelaOrganizadores = true;
+}
+const MAX_ORGANIZADORES = 5;
+async function contaEvento(env, id) {
+  const c = await env.DB.prepare('SELECT * FROM eventos_conta WHERE evento_id = ?1').bind(id).first();
+  if (c) {
+    await garantirOrganizadores(env.DB);
+    const { results } = await env.DB.prepare('SELECT usuario_id FROM organizadores WHERE evento_id = ?1').bind(id).all();
+    c.colabs = results.map((r) => r.usuario_id);
+  }
+  return c;
+}
 // Sem linha em eventos_conta = evento do tempo da chave antiga: segue publicado e só o admin mexe.
 const eventoAtivo = (conta) => !conta || conta.ativo === 1;
 const situacao = (conta) => ({ ativo: eventoAtivo(conta), origem: conta ? conta.origem || (conta.ativo ? 'admin' : 'rascunho') : 'legado' });
 function gereEvento(quem, conta) {
   if (!quem) return false;
   if (quem.admin) return true;
-  return !!conta && conta.usuario_id === quem.id;
+  return !!conta && (conta.usuario_id === quem.id || (conta.colabs || []).includes(quem.id));
 }
 
 // Data da gravação: aceita a do aparelho, mas nunca no futuro (senão travaria as edições seguintes).
@@ -289,9 +311,11 @@ async function gravarRegistro(env, col, id, dados) {
 // Os pagamentos ficam como registro, só com o id (sem nome nem e-mail). Usado pelo admin e pela própria pessoa.
 async function apagarConta(DB, id) {
   const evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
+  await garantirOrganizadores(DB);
   const r = await DB.batch([
     DB.prepare(`DELETE FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(id),
     DB.prepare(`DELETE FROM registros WHERE colecao = 'eventos' AND id IN (${evs})`).bind(id),
+    DB.prepare(`DELETE FROM organizadores WHERE evento_id IN (${evs}) OR usuario_id = ?1`).bind(id),
     DB.prepare('DELETE FROM eventos_conta WHERE usuario_id = ?1').bind(id),
     DB.prepare('DELETE FROM visitas_usuario WHERE usuario_id = ?1').bind(id),
     DB.prepare("DELETE FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(id),
@@ -395,6 +419,45 @@ async function rotasConta(req, env, partes, h, quem) {
     }
     const u = await env.DB.prepare('SELECT id, email, nome, papel FROM usuarios WHERE id = ?1').bind(quem.id).first();
     return json({ usuario: usuarioPublico(u) }, 200, h);
+  }
+  return json({ erro: 'não encontrado' }, 404, h);
+}
+
+// Organizar junto: o dono do evento adiciona outras contas pelo e-mail; elas passam a ver e editar o evento.
+async function rotasOrganizadores(req, env, partes, h, quem) {
+  if (!quem || (quem.tipo !== 'usuario' && quem.tipo !== 'legado')) return json({ erro: 'entre na sua conta' }, 401, h);
+  const evId = decodeURIComponent(partes[1] || '');
+  if (!RE_ID.test(evId)) return json({ erro: 'id inválido' }, 400, h);
+  const conta = await contaEvento(env, evId);
+  if (!conta || !gereEvento(quem, conta)) return json({ erro: 'evento de outra conta' }, 403, h);
+  const DB = env.DB;
+  const dono = quem.admin || conta.usuario_id === quem.id;
+  const lista = async () => {
+    const ids = [conta.usuario_id, ...((await contaEvento(env, evId)).colabs || [])].filter(Boolean);
+    const us = ids.length ? (await DB.prepare(`SELECT id, nome, email FROM usuarios WHERE id IN (${ids.map((_, i) => `?${i + 1}`).join(',')})`).bind(...ids).all()).results : [];
+    return ids.map((id) => { const u = us.find((x) => x.id === id) || { id, nome: '', email: '' }; return { id, nome: u.nome, email: u.email, dono: id === conta.usuario_id, voce: id === quem.id }; });
+  };
+  if (req.method === 'GET' && partes.length === 2) return json({ organizadores: await lista(), voce_dono: dono }, 200, { ...h, 'Cache-Control': 'no-store' });
+  const { d, erro, status } = await lerJson(req);
+  if (erro) return json({ erro }, status, h);
+  if (req.method === 'POST' && partes.length === 2) {
+    if (!dono) return json({ erro: 'só quem criou o evento adiciona pessoas' }, 403, h);
+    const email = String(d.email || '').trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return json({ erro: 'e-mail inválido' }, 400, h);
+    const u = await DB.prepare('SELECT id FROM usuarios WHERE email = ?1 AND bloqueado = 0').bind(email).first();
+    if (!u) return json({ erro: 'nenhuma conta com esse e-mail' }, 404, h);
+    if (u.id === conta.usuario_id) return json({ erro: 'essa conta já é dona do evento' }, 409, h);
+    if ((conta.colabs || []).includes(u.id)) return json({ erro: 'essa conta já organiza o evento' }, 409, h);
+    if ((conta.colabs || []).length >= MAX_ORGANIZADORES) return json({ erro: 'limite de pessoas', max: MAX_ORGANIZADORES }, 409, h);
+    await DB.prepare('INSERT OR IGNORE INTO organizadores (evento_id, usuario_id, criado_em) VALUES (?1, ?2, ?3)').bind(evId, u.id, agora()).run();
+    return json({ ok: true, organizadores: await lista() }, 201, h);
+  }
+  if (req.method === 'POST' && partes.length === 3 && partes[2] === 'remover') {
+    const alvo = String(d.usuario_id || '');
+    if (!dono && alvo !== quem.id) return json({ erro: 'só quem criou o evento tira outras pessoas' }, 403, h);
+    if (alvo === conta.usuario_id) return json({ erro: 'quem criou o evento não sai dele' }, 400, h);
+    await DB.prepare('DELETE FROM organizadores WHERE evento_id = ?1 AND usuario_id = ?2').bind(evId, alvo).run();
+    return json({ ok: true, organizadores: alvo === quem.id ? [] : await lista() }, 200, h);
   }
   return json({ erro: 'não encontrado' }, 404, h);
 }
@@ -675,15 +738,17 @@ async function rotasDados(req, env, partes, h, quem, url) {
     if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
     if (col === 'eventos') {
       // Conta comum: só os seus. Admin: os seus e os legados. Chave antiga: todos.
-      const filtro = quem.tipo === 'legado' ? '1 = 1' : quem.admin ? '(c.usuario_id = ?1 OR c.evento_id IS NULL)' : 'c.usuario_id = ?1';
+      await garantirOrganizadores(env.DB);
+      const junto = 'r.id IN (SELECT evento_id FROM organizadores WHERE usuario_id = ?1)';
+      const filtro = quem.tipo === 'legado' ? '1 = 1' : quem.admin ? `(c.usuario_id = ?1 OR c.evento_id IS NULL OR ${junto})` : `(c.usuario_id = ?1 OR ${junto})`;
       const st = env.DB.prepare(
-        `SELECT r.id, r.dados, r.atualizado_em, c.evento_id conta_id, c.ativo, c.origem
+        `SELECT r.id, r.dados, r.atualizado_em, c.evento_id conta_id, c.ativo, c.origem, ${quem.tipo === 'legado' ? "'dono'" : "CASE WHEN c.usuario_id = ?1 OR c.evento_id IS NULL THEN 'dono' ELSE 'organizador' END"} papel
          FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id WHERE r.colecao = 'eventos' AND ${filtro}`,
       );
       const { results } = await (quem.tipo === 'legado' ? st : st.bind(quem.id)).all();
       return json(results.map((r) => ({
         id: r.id, dados: JSON.parse(r.dados), atualizado_em: r.atualizado_em,
-        conta: situacao(r.conta_id ? { ativo: r.ativo, origem: r.origem } : null),
+        conta: { ...situacao(r.conta_id ? { ativo: r.ativo, origem: r.origem } : null), papel: r.papel || 'dono' },
       })), 200, sem);
     }
     // confirmacoes
@@ -780,6 +845,7 @@ export default {
       if (req.method === 'GET' && partes[0] === 'verificar') return json(null, quem ? 204 : 401, h);
       if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
       if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem);
+      if (partes[0] === 'organizadores') return await rotasOrganizadores(req, env, partes, h, quem);
       if (partes[0] === 'admin') return await rotasAdmin(req, env, partes, h, quem);
       if (req.method === 'POST' && partes[0] === 'sugestoes' && partes.length === 1) return await rotaSugestao(req, env, h, quem);
       if (partes[0] === 'visitas') return await rotasVisitas(req, env, partes, h, quem);
