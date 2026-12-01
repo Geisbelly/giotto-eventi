@@ -731,6 +731,26 @@
 
   // Abertura: o convite chega num envelope lacrado com um selo de sol. O convidado toca no selo,
   // o lacre parte, a aba abre e o cartão sai do envelope. Usa as cores e a fonte do próprio convite.
+  /* Carimbo (selo de cera) do Envelope e da abertura Gol: cera na cor do convite com o símbolo escolhido em relevo.
+     convite.abertura.selo = chave de assets/selos.js ('sol', 'coracao'… ou 'texto' com convite.abertura.selo_texto). */
+  function simboloSelo(ab, padrao, fonte) {
+    const S = window.GIOTTO_SELOS;
+    const k = ab && S && S.existe(ab.selo) ? ab.selo : padrao;
+    if (!S) return { chave: k, svg: '' };
+    return { chave: k, svg: S.desenho(k, ab && ab.selo_texto, fonte) };
+  }
+  function seloCera(cor, escura, simbolo) {
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs><radialGradient id="cera" cx="38%" cy="32%" r="75%"><stop offset="0" style="stop-color: color-mix(in srgb, ${cor} 70%, white)"/>
+          <stop offset=".55" stop-color="${cor}"/><stop offset="1" stop-color="${escura}"/></radialGradient></defs>
+        <path fill="url(#cera)" d="M50 3c6 0 8 4 13 5s10-2 14 2 1 9 4 13 9 5 10 11-4 8-4 13 6 9 3 15-9 4-12 8-1 11-7 14-9-2-14-1-8 6-14 4-5-8-10-11-11-1-14-6 3-9 1-14-8-7-6-13 8-6 9-11-3-11 2-15 10 0 14-3S44 3 50 3z"/>
+        <circle cx="50" cy="50" r="33" fill="none" stroke="${escura}" stroke-opacity=".45" stroke-width="2"/>
+        <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
+        <g stroke="${escura}" style="color: ${escura}" opacity=".6" transform="translate(0.8 1.2)">${simbolo}</g>
+        <g stroke="#fff" style="color: #fff" opacity=".55">${simbolo}</g>
+        <ellipse cx="34" cy="24" rx="12" ry="6" fill="#fff" opacity=".22" transform="rotate(-25 34 24)"/>
+      </svg>`;
+  }
   function abrirEnvelope(ev, vals) {
     const cv = ev.convite || {};
     const chave = `giotto.envelope.${evId}`;
@@ -750,16 +770,7 @@
         <circle cx="50" cy="50" r="11"/>${Array.from({ length: 16 }, (_, i) => raio(i, 16, 16, i % 2 ? 22 : 27, i % 2 ? 2.2 : 2.8)).join('')}
       </g>`;
     // Cera com borda irregular, brilho e o sol em relevo (luz em cima, sombra embaixo).
-    const selo = `<svg viewBox="0 0 100 100" aria-hidden="true">
-        <defs><radialGradient id="cera" cx="38%" cy="32%" r="75%"><stop offset="0" style="stop-color: color-mix(in srgb, ${cor} 70%, white)"/>
-          <stop offset=".55" stop-color="${cor}"/><stop offset="1" stop-color="${escura}"/></radialGradient></defs>
-        <path fill="url(#cera)" d="M50 3c6 0 8 4 13 5s10-2 14 2 1 9 4 13 9 5 10 11-4 8-4 13 6 9 3 15-9 4-12 8-1 11-7 14-9-2-14-1-8 6-14 4-5-8-10-11-11-1-14-6 3-9 1-14-8-7-6-13 8-6 9-11-3-11 2-15 10 0 14-3S44 3 50 3z"/>
-        <circle cx="50" cy="50" r="33" fill="none" stroke="${escura}" stroke-opacity=".45" stroke-width="2"/>
-        <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
-        <g stroke="${escura}" stroke-opacity=".6" transform="translate(0.8 1.2)">${sol}</g>
-        <g stroke="#fff" stroke-opacity=".55">${sol}</g>
-        <ellipse cx="34" cy="24" rx="12" ry="6" fill="#fff" opacity=".22" transform="rotate(-25 34 24)"/>
-      </svg>`;
+    const selo = seloCera(cor, escura, simboloSelo(configAbertura(cv), 'sol', tit).svg || sol);
     const para = `Para <b>${vals.convidado ? esc(vals.convidado) : 'você'}</b>`;
     sr.innerHTML = `<style>
       :host { all: initial; }
@@ -980,6 +991,7 @@
       // Tudo segue a cor do convite: gramado, trave, envelope, frases, cartão e confete.
       // Tudo em CSS; o palco tem proporção de celular (9:16) e as medidas são relativas a ele (cqw/cqh).
       dur = 1700;
+      const seloGol = simboloSelo(ab, 'bola', tit);
       const confGol = Array.from({ length: 22 }, (_, i) => {
         const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = [cor, escura, '#ffffff', fundo, `color-mix(in srgb, ${cor} 55%, white)`];
         return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}cqw;--y:${(Math.sin(a * Math.PI / 180) * r * .8 - 10).toFixed(1)}cqw;--r:${(i * 47) % 360 - 180}deg;--d:${(i % 4) * 30}ms;background:${cores[i % cores.length]}"></i>`;
@@ -999,7 +1011,7 @@
           <span class="gol-carta">${cartao}</span>
           <span class="gol-frentew"><span class="gol-frente"></span><span class="para">${para}</span></span>
           <span class="gol-abaw"><span class="gol-aba"></span></span>
-          <span class="gol-selo">${BOLA}</span>
+          <span class="gol-selo${seloGol.chave === 'bola' ? '' : ' cera'}">${seloGol.chave === 'bola' ? BOLA : seloCera(cor, escura, seloGol.svg)}</span>
         </div></div>
       </div></div>`;
       css = `.gol-campo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -1050,6 +1062,8 @@
           transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
         .gol-cena .dica { animation-delay: 3.5s; }
         .abrindo .gol-env { animation: none; }
+        .gol-selo.cera { background: none; box-shadow: none; width: 24%; filter: drop-shadow(0 1cqw 1.2cqw color-mix(in srgb, ${escura} 40%, transparent)); }
+        .gol-selo.cera svg { clip-path: none; }
         .abrindo .gol-selo { animation: none; scale: 0; rotate: 220deg; opacity: 0; }
         .abrindo .gol-abaw { transform: rotateX(180deg); z-index: 1; }
         .abrindo .gol-carta { transform: translateY(-56%); }

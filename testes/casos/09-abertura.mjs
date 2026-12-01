@@ -116,6 +116,40 @@ export default async function () {
     await p.context().close();
   }
 
+  // Símbolo do carimbo: Envelope com coração, Gol com letras (a cera troca a bola)
+  for (const [tipo, abertura, marca, rot] of [
+    ['envelope', { tipo: 'envelope', selo: 'coracao' }, 'M50 70C31', 'Envelope com carimbo de coração'],
+    ['gol', { tipo: 'gol', selo: 'texto', selo_texto: 'Ravi' }, '>Rav</text>', 'Gol com carimbo de letras (até 3)'],
+  ]) {
+    const ev = await novoEvento(dono, { nome: `Selo ${tipo}`, data: '2031-01-10', convite: { titulo: `Selo ${tipo}`, abertura } });
+    await publicar(ev);
+    const p = await pagina({ reducedMotion: 'no-preference' });
+    await p.goto(`${SITE}convite.html?e=${ev}&abertura=1`); await p.waitForTimeout(1500);
+    const html = await p.evaluate(() => { const h = [...document.body.children].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.selo, .gol-selo')); const e = h && h.shadowRoot.querySelector('.selo, .gol-selo'); return e ? e.innerHTML : ''; });
+    c.verificar(html.includes(marca), rot);
+    c.verificar(!p.erros.length, `${rot}: sem erros${p.erros.length ? `: ${p.erros[0]}` : ''}`);
+    await p.context().close();
+  }
+
+  // Editor: o símbolo do carimbo aparece no Envelope e salva a escolha
+  {
+    const ev = await novoEvento(dono, { nome: 'Editor selo', data: '2031-01-10', convite: { titulo: 'Editor selo', abertura: { tipo: 'envelope' } } });
+    await publicar(ev);
+    const p = await pagina({ reducedMotion: 'no-preference' });
+    await entrar(p, dono, `#evento/${ev}`);
+    await p.evaluate(() => document.querySelector('[data-ev-aba="convite"]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('[data-conv-sub="personalizar"]').click()); await p.waitForTimeout(400);
+    const temGaleria = (await p.locator('input[name="ab-selo"]').count()) >= 10;
+    await p.check('input[name="ab-selo"][value="texto"]'); await p.waitForTimeout(800);
+    await p.fill('input[data-evc="convite.abertura.selo_texto"]', 'Ravi'); await p.press('input[data-evc="convite.abertura.selo_texto"]', 'Tab'); await p.waitForTimeout(2500);
+    if (process.env.TESTE_FOTOS) { await p.evaluate(() => document.querySelector('.selo-cfg').scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${process.env.TESTE_FOTOS}/selo-editor.png` }); }
+    const salvo = (await api('/dados/eventos', { chave: dono.token })).j.find((x) => x.id === ev);
+    const ab = salvo && salvo.dados.convite.abertura;
+    c.verificar(temGaleria, 'editor mostra os símbolos do carimbo');
+    c.verificar(ab && ab.selo === 'texto' && ab.selo_texto === 'Rav', `editor salva o carimbo de letras (${ab && ab.selo}/${ab && ab.selo_texto})`);
+    await p.context().close();
+  }
+
   // Editor: escolher "Cortina" salva no evento
   {
     const ev = await novoEvento(dono, { nome: 'Editor', data: '2031-01-10', convite: { titulo: 'Editor' } });

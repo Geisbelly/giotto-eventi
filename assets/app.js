@@ -2428,11 +2428,12 @@
         v = h;
       }
       if (t.dataset.evc === 'convite.estilo' && v === 'personalizada' && !hexCor(ev.convite.cor)) ev.convite.cor = COR_PADRAO;
+      if (t.dataset.evc === 'convite.abertura.selo_texto' && window.GIOTTO_SELOS) { v = window.GIOTTO_SELOS.textoCurto(v); t.value = v; }
       if (t.dataset.evc === 'convite.abertura.html' && String(v).length > 60000) { toast('O HTML da abertura passou de 60.000 caracteres. Use links para as imagens.'); return; }
       if (t.dataset.evc === 'convite.modelo_html' && String(v).length > 200000) { toast('O HTML passou de 200.000 caracteres. Tire imagens embutidas e use links.'); return; }
       setCaminho(ev, t.dataset.evc, v);
       // Mudar a categoria muda o agrupamento do orçamento: redesenha a página.
-      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || t.dataset.evc === 'convite.abertura.tipo' || t.dataset.evc === 'convite.cor' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
+      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || t.dataset.evc === 'convite.abertura.tipo' || t.dataset.evc === 'convite.abertura.selo' || t.dataset.evc === 'convite.cor' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
       salvarEvento(ev, { render: estrutura });
       if (!estrutura && /^(itens_festa\.|mesas$|pessoas_mesa$)/.test(t.dataset.evc)) { const it = $('#itens-corpo'); if (it) it.innerHTML = itensHtml(ev); }
       if (!estrutura) {
@@ -4888,6 +4889,17 @@
     ['imagem', 'Imagem ou GIF', 'GIF, WebP ou SVG animado'], ['video', 'Vídeo', 'MP4 ou WebM curto'], ['nenhuma', 'Sem abertura', 'O convite abre direto'],
   ];
   const tipoAbertura = (cv) => ((cv.abertura || {}).tipo && ABERTURAS.some(([k]) => k === cv.abertura.tipo) ? cv.abertura.tipo : cv.envelope === false ? 'nenhuma' : 'envelope');
+  // Símbolo do carimbo (selo de cera) do Envelope e da Gol. Desenhos em assets/selos.js, os mesmos do convite.
+  function seloCfgHtml(ab, tipo) {
+    const S = window.GIOTTO_SELOS;
+    if (!S) return '';
+    const atual = S.existe(ab.selo) ? ab.selo : tipo === 'gol' ? 'bola' : 'sol';
+    return `<div class="selo-cfg"><p class="selo-rot" id="selo-rot">Símbolo do carimbo${tipo === 'gol' ? ' <small>(Bola deixa a bola de futebol de verdade)</small>' : ''}</p>
+      <div class="selo-opcoes" role="radiogroup" aria-labelledby="selo-rot">${S.LISTA.map(([k, r]) => `<label class="selo-op" title="${esc(r)}"><input type="radio" name="ab-selo" value="${k}" data-evc="convite.abertura.selo" ${atual === k ? 'checked' : ''}>
+        <span>${k === 'texto' ? '<b aria-hidden="true">Aa</b>' : `<svg viewBox="18 18 64 64" aria-hidden="true">${S.desenho(k)}</svg>`}<small>${esc(r)}</small></span></label>`).join('')}</div>
+      ${atual === 'texto' ? `<label class="campo selo-texto"><span>Letras ou emoji no carimbo (até 3)</span><input data-evc="convite.abertura.selo_texto" maxlength="16" value="${esc(ab.selo_texto || '')}" placeholder="ex.: R, AB ou ⚽" autocomplete="off"></label>` : ''}
+    </div>`;
+  }
   function aberturaCfgHtml(ev, cv) {
     const ab = cv.abertura || {};
     const tipo = tipoAbertura(cv);
@@ -4896,6 +4908,7 @@
       <p class="ajuda">O que o convidado vê antes do convite, ao abrir o link. Usa as cores e a fonte do convite. Quem prefere menos movimento no celular vai direto ao convite.</p>
       <div class="ab-opcoes">${ABERTURAS.map(([k, r, d]) => `<label class="ab-op"><input type="radio" name="ab-tipo" value="${k}" data-evc="convite.abertura.tipo" ${tipo === k ? 'checked' : ''}>
         <span><strong>${r}</strong><small>${d}</small></span></label>`).join('')}</div>
+      ${tipo === 'envelope' || tipo === 'gol' ? seloCfgHtml(ab, tipo) : ''}
       ${tipo === 'html' ? `<div class="ab-campos">
         <p class="ajuda">Escreva a abertura em HTML e CSS (pode usar <code>@keyframes</code>). Campos: <code>{{titulo}}</code> <code>{{convidado}}</code> <code>{{quando}}</code> <code>{{data}}</code> <code>{{hora}}</code> <code>{{local}}</code>.
           Marque com <code>data-abrir</code> o que o convidado toca para abrir (sem isso, a tela toda abre). Quando ele toca, a tela ganha a classe <code>abrindo</code>: use <code>.abrindo .seu-elemento { … }</code> para animar a saída.

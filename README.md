@@ -70,6 +70,8 @@ Em **Convite → Personalizar → Abertura do convite**, quem organiza escolhe o
 | Vídeo | link de MP4 ou WebM; começa sem som e abre o convite ao terminar ou ao tocar |
 | Sem abertura | o convite abre direto |
 
+No **Envelope** e na **Gol** dá para escolher o **símbolo do carimbo** (selo de cera): sol, coração, estrela, bola, coroa, flor, balão, bolo, lua, alianças, música, presente, pezinho, patinha, arco-íris, cruz, formatura, ou letras/emoji (até 3). Os desenhos ficam em `assets/selos.js` (usado pelo editor e pelo convite); na Gol, "Bola" mantém a bola de futebol de verdade. Dados: `convite.abertura.selo` e `convite.abertura.selo_texto`.
+
 As aberturas prontas usam as cores e a fonte do convite. Todas têm o botão "Pular", abrem com Enter e pulam com Esc. Também são puladas quando o celular pede menos movimento, e aparecem uma vez por visita. Se a imagem ou o vídeo não carregar, o convite abre direto. O botão **Ver a abertura** abre o convite com `?abertura=1`, que mostra a abertura de novo.
 
 **HTML próprio:**

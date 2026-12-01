@@ -2251,3 +2251,19 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .cor-linha { display: flex; gap: 8px; align-items: center; }
 .cor-linha input[type="color"] { flex: none; width: 52px; height: 42px; padding: 3px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); cursor: pointer; }
 .cor-linha input:not([type="color"]) { width: 9.5em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: lowercase; }
+
+/* Abertura: símbolo do carimbo */
+.selo-cfg { margin: 0 0 12px; }
+.selo-rot { margin: 0 0 6px; font-weight: 600; font-size: .92rem; }
+.selo-rot small { font-weight: 400; color: var(--suave); }
+.selo-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.selo-op { position: relative; display: block; cursor: pointer; }
+.selo-op input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.selo-op span { display: grid; justify-items: center; gap: 2px; padding: 8px 4px 6px; border: 1px solid var(--linha); border-radius: 12px; background: var(--card); color: var(--tinta); height: 100%; }
+.selo-op svg { width: 34px; height: 34px; }
+.selo-op b { display: grid; place-items: center; width: 34px; height: 34px; font: 600 1.15rem/1 var(--titulo, Georgia, serif); }
+.selo-op small { font-size: .72rem; color: var(--suave); text-align: center; line-height: 1.2; }
+.selo-op input:checked + span { border-color: var(--ouro); box-shadow: inset 0 0 0 1px var(--ouro); background: var(--ouro-fundo); }
+.selo-op input:focus-visible + span { outline: 2px solid var(--ouro); outline-offset: 2px; }
+.selo-texto { margin-top: 10px; }
+.selo-texto input { max-width: 12em; }
