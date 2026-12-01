@@ -1774,3 +1774,37 @@ body[data-modo="inicio"] .barra-comparar, body[data-modo="inicio"] .btn-perto, b
   .ev-topo-acoes .btn { padding: 8px 12px; }
 }
 @media print { .ev-menu, .ev-volta, .ev-topo-acoes, .prox-bt, .prox-mais, .sec-seta, .pagar-lista .btn, .conv-sub { display: none !important; } .ev-corpo { display: block; } }
+
+/* ============ Convidados: números compactos, aviso de lembrete, botão fixo e data de envio ============ */
+.cnum-card .rot-curto { display: none; }
+.ct-envio { display: block; font-size: .76rem; color: var(--suave); }
+.ct-envio.nao { color: var(--ambar); font-weight: 600; }
+.conv-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; margin: -6px 0 16px; border-radius: 14px; background: var(--ambar-fundo); color: var(--ambar); }
+.conv-aviso p { flex: 1 1 220px; margin: 0; font-size: .9rem; line-height: 1.45; }
+.conv-aviso .btn { min-height: 42px; }
+.pick-item.feito { opacity: .6; }
+.conv-fixo { display: none; }
+@media (max-width: 760px) {
+  .conv-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+  .conv-nums .cnum-card { align-items: center; text-align: center; padding: 10px 4px; border-radius: 12px; }
+  .conv-nums .cnum-card::before { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 3px; }
+  .conv-nums .cnum-card > span { order: 2; font-size: .74rem; }
+  .conv-nums .cnum-card strong { order: 1; font-size: 1.3rem; }
+  .conv-nums .cnum-card small, .conv-nums .c-cap { display: none; }
+  .conv-nums .cnum-card .rot-longo { display: none; }
+  .conv-nums .cnum-card .rot-curto { display: inline; }
+  .conv-nums .cnum-card[aria-pressed="true"] { border: 2px solid var(--tinta); padding: 9px 3px; }
+  .so-largo { display: none !important; }
+  .conv-fixo { display: flex; gap: 8px; position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 5; margin: 16px -16px 0; padding: 10px 16px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--linha); }
+  .conv-fixo .btn:first-child { flex: 1 1 auto; }
+}
+@media print { .conv-fixo, .conv-aviso { display: none !important; } }
+@media (max-width: 760px) {
+  .conv-fixo .btn { white-space: nowrap; min-height: 48px; padding: 0 14px; font-size: .95rem; }
+  .ct-barra .seg-f { display: none; }
+}
+@media (max-width: 360px) {
+  .conv-fixo .btn { padding: 0 10px; font-size: .88rem; }
+  .conv-fixo .btn:first-child { min-width: 0; }
+  .conv-fixo .btn:first-child svg { display: none; }
+}

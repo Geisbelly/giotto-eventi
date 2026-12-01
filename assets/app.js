@@ -1876,7 +1876,9 @@
       if (i >= 0 && el) { el.outerHTML = linhaEscolha(ev.escolhas[i], i); const n = document.querySelector(`[data-esc-k="${CSS.escape(k)}"] .esc-campos select`); if (n) n.focus({ preventScroll: true }); }
       return;
     }
-    if ((b = t.closest('[data-conv-f]'))) { S.convF = b.dataset.convF; refazerTabelaConv(); const n = $('#conv-nums'); if (n) n.innerHTML = convNums(evAtual()); return; }
+    if ((b = t.closest('[data-conv-f]'))) {
+      // Tocar de novo no número que já filtra volta a mostrar todos.
+      S.convF = b.classList.contains('cnum-card') && S.convF === b.dataset.convF ? 'todos' : b.dataset.convF; refazerTabelaConv(); const n = $('#conv-nums'); if (n) n.innerHTML = convNums(evAtual()); return; }
     if ((b = t.closest('[data-conv-abrir]'))) {
       const k = b.dataset.convAbrir; S.convAberto.has(k) ? S.convAberto.delete(k) : S.convAberto.add(k);
       refazerTabelaConv();
@@ -1978,6 +1980,18 @@
         || document.querySelector(`[data-evc^="${lista}.${arr.length - 1}."]`);
       if (ult) ult.focus();
       return;
+    }
+    if ((b = t.closest('[data-conv-enviou], [data-lembrete]'))) {
+      const id = b.dataset.convEnviou || b.dataset.lembrete;
+      const ev = evAtual(); const cv = ev && ev.convidados.find((c) => c.id === id);
+      if (cv) {
+        const hoje = isoLocal(new Date());
+        if (b.dataset.convEnviou || b.dataset.novo) cv.enviado_em = hoje; else cv.lembrado_em = hoje;
+        salvarEvento(ev, { render: false });
+        setTimeout(() => { refazerTabelaConv(); atualizarAvisoConv(ev); }, 0); // deixa o link abrir o WhatsApp antes de redesenhar
+        if (b.dataset.lembrete) b.classList.add('feito');
+      }
+      return; // o link abre o WhatsApp normalmente
     }
     if ((b = t.closest('[data-conv-link]'))) {
       const ev = evAtual(); const cv = ev.convidados.find((x) => x.id === b.dataset.convLink);
@@ -2822,7 +2836,7 @@
     const f = S.convF || 'todos';
     const card = (k, rot, v, sub) => `<button type="button" class="cnum-card c-${k}" data-conv-f="${k}" aria-pressed="${f === k}"><span>${rot}</span><strong>${v}</strong><small>${sub}</small></button>`;
     const buf = L.limites.find((x) => x.cat === 'buffet' && x.cap) || L.limites.find((x) => x.cap);
-    return card('sim', 'Confirmados', L.total, L.total ? `${plural(L.adultos, 'adulto', 'adultos')} · ${plural(L.criancas, 'criança', 'crianças')}` : 'pessoas')
+    return card('sim', '<span class="rot-longo">Confirmados</span><span class="rot-curto">Vão</span>', L.total, L.total ? `${plural(L.adultos, 'adulto', 'adultos')} · ${plural(L.criancas, 'criança', 'crianças')}` : 'pessoas')
       + card('talvez', 'Talvez', L.maisTalvez - L.total, plural(L.talvez.length, 'resposta', 'respostas'))
       + card('nao', 'Não vão', L.nao.length, L.nao.length === 1 ? 'resposta' : 'respostas')
       + card('pend', 'Sem resposta', L.semResposta, `de ${plural(ev.convidados.filter((c) => c.nome).length, 'convite', 'convites')}`)
@@ -2844,13 +2858,29 @@
     return [idades.length ? esc(idades.join(', ')) : null, pres ? `presente: ${esc(pres.nome)}` : null, r.mensagem ? `<em>“${esc(r.mensagem)}”</em>` : null,
       `<span class="fraco">${x.cv ? (r.manual ? 'lançada aqui' : 'pelo link') : r.manual ? 'fora da lista, lançada aqui' : 'fora da lista, pelo link'}</span>`].filter(Boolean).join(' · ');
   }
+  // "link enviado em 02/02", "lembrado em 05/02" ou "link ainda não enviado" (só para quem não respondeu).
+  function envioConv(x) {
+    if (!x.cv || x.r) return '';
+    const cv = x.cv;
+    if (cv.lembrado_em) return `<small class="ct-envio">lembrado em ${dataBR(cv.lembrado_em).slice(0, 5)}</small>`;
+    if (cv.enviado_em) return `<small class="ct-envio">link enviado em ${dataBR(cv.enviado_em).slice(0, 5)}</small>`;
+    return '<small class="ct-envio nao">link ainda não enviado</small>';
+  }
+  const semLink = (ev) => ev.convidados.filter((c) => (c.nome || '').trim() && !c.enviado_em && !rsvpsDe(ev.id).some((r) => r.convidado === c.id));
+  function avisoConvHtml(ev) {
+    const L = lotacao(ev); const n = semLink(ev).length;
+    if (!L.semResposta && !n) return '';
+    const partes = [L.semResposta ? `${plural(L.semResposta, 'convite ainda sem resposta', 'convites ainda sem resposta')}` : null, n ? `${n} ainda sem o link` : null].filter(Boolean).join(' · ');
+    return `<div class="conv-aviso" role="status"><p><strong>${partes}.</strong>${ev.convite.prazo ? ` O prazo acaba em ${dataBR(ev.convite.prazo)}.` : ' Defina um prazo para fechar o número com o buffet.'}</p>
+      <button type="button" class="btn primario" data-acao="conv-lembrar">${ic('zap')}${n && !L.semResposta ? 'Mandar os links' : 'Lembrar todos'}</button></div>`;
+  }
   function resumoConv(ev, x) {
     const aberto = S.convAberto.has(x.k);
-    return `<span class="ct-nome"><strong>${esc(x.nome) || '<span class="fraco">Sem nome</span>'}</strong>${x.cv && x.cv.telefone ? `<small>${esc(x.cv.telefone)}</small>` : x.r && x.r.contato ? `<small>${esc(x.r.contato)}</small>` : ''}</span>
+    return `<span class="ct-nome"><strong>${esc(x.nome) || '<span class="fraco">Sem nome</span>'}</strong>${x.cv && x.cv.telefone ? `<small>${esc(x.cv.telefone)}</small>` : x.r && x.r.contato ? `<small>${esc(x.r.contato)}</small>` : ''}${envioConv(x)}</span>
       <span class="ct-st">${x.r ? `<span class="chip-st st-${esc(x.r.resposta)}">${esc(respRot(x.r.resposta))}</span>` : '<span class="chip-st pend">Sem resposta</span>'}</span>
       <span class="ct-pes">${pessoasConv(x)}</span>
       <span class="ct-det">${detalhesConv(ev, x)}</span>
-      <span class="ct-acoes">${x.cv ? `<a class="mini zap" href="${esc(zapConvite(ev, x.cv))}" target="_blank" rel="noopener" title="Abrir o WhatsApp com o convite de ${esc(x.nome)}">${ic('zap')}<span class="lbl">Enviar</span></a>` : ''}
+      <span class="ct-acoes">${x.cv ? `<a class="mini zap" href="${esc(zapConvite(ev, x.cv))}" target="_blank" rel="noopener" data-conv-enviou="${esc(x.cv.id)}" title="Abrir o WhatsApp com o convite de ${esc(x.nome)}">${ic('zap')}<span class="lbl">Enviar</span></a>` : ''}
         <button type="button" class="mini" data-conv-abrir="${esc(x.k)}" aria-expanded="${aberto}" title="${aberto ? 'Fechar' : 'Editar'}">${ic(aberto ? 'x' : 'editar')}<span class="sr">${aberto ? 'Fechar' : 'Editar'}</span></button>
         <button type="button" class="mini perigo" data-conv-tirar="${esc(x.k)}" title="Tirar ${esc(x.nome || 'este convidado')} da lista">${ic('lixo')}<span class="sr">Tirar da lista</span></button></span>`;
   }
@@ -2896,6 +2926,11 @@
     const f = S.convF || 'todos';
     return CONV_F.map(([k, r]) => `<button type="button" data-conv-f="${k}" aria-pressed="${f === k}">${r}</button>`).join('');
   }
+  function atualizarAvisoConv(ev) {
+    const a = $('#conv-aviso'); if (a) a.innerHTML = avisoConvHtml(ev);
+    const bt = $('.conv-lista-bt small'); if (bt) bt.textContent = semLinkTxt(ev);
+  }
+  const semLinkTxt = (ev) => { const n = semLink(ev).length; return n ? `${plural(n, 'convidado ainda sem o link', 'convidados ainda sem o link')}` : 'Cada um recebe um link com o próprio nome'; };
   function refazerTabelaConv() {
     const ev = evAtual(); if (!ev) return;
     const t = $('#conv-tabela'); if (t) t.innerHTML = convTabela(ev);
@@ -2906,8 +2941,8 @@
     return `<div class="aba-cab"><div><h2>Convidados</h2>
         <p class="meta">A lista e as respostas ficam juntas. Toque no lápis de uma linha para editar o convite ou a resposta.</p></div>
         <div class="acoes-linha">
-          <button type="button" class="btn ouro" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
-          <button type="button" class="btn" data-acao="conv-colar-abrir">Colar lista</button>
+          <button type="button" class="btn ouro so-largo" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
+          <button type="button" class="btn so-largo" data-acao="conv-colar-abrir">Colar lista</button>
           <button type="button" class="btn" data-acao="rsvp-novo" title="Para quem respondeu e não está na lista">Lançar resposta</button>
           <button type="button" class="btn" data-acao="rec-abrir">${ic('check')}Recepção</button></div></div>
       <details class="conv-cfg conv-import" id="conv-import"><summary>Colar uma lista de convidados</summary>
@@ -2915,7 +2950,8 @@
         <textarea id="conv-colar" rows="5" placeholder="Família Souza; 63 99999-0000; 4"></textarea>
         <button type="button" class="btn" data-acao="conv-importar">${ic('mais')}Adicionar à lista</button>
       </details>
-      <div class="cnum-grade" id="conv-nums">${convNums(ev)}</div>
+      <div class="cnum-grade conv-nums" id="conv-nums">${convNums(ev)}</div>
+      <div id="conv-aviso">${avisoConvHtml(ev)}</div>
       <div class="ev-grade">
         <div class="ev-principal">
           <div class="ct-barra">
@@ -2938,7 +2974,9 @@
             <p class="prazo-st">${prazoStatus(ev)}</p></div>
           <div class="orc-card"><h3>Lotação</h3><div id="conv-lotacao" class="lotacao">${lotacaoHtml(ev, { curto: true })}</div></div>
         </aside>
-      </div>`;
+      </div>
+      <div class="conv-fixo"><button type="button" class="btn primario grande" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
+        <button type="button" class="btn grande" data-acao="conv-colar-abrir">Colar lista</button></div>`;
   }
   function abaConvite(ev) {
     const cv = ev.convite;
@@ -2955,7 +2993,7 @@
           <a class="btn zap" href="${esc(zapConvite(ev, null))}" target="_blank" rel="noopener">${ic('zap')}Enviar no WhatsApp</a>
           <button type="button" class="btn" data-acao="conv-copiar">Copiar link geral</button></div>
       </div>
-        <button type="button" class="conv-lista-bt" data-ev-aba="convidados">${ic('pessoas')}<span><strong>Mandar para a lista de convidados</strong><small>Cada um recebe um link com o próprio nome</small></span>${ic('seta')}</button>
+        <button type="button" class="conv-lista-bt" data-ev-aba="convidados">${ic('pessoas')}<span><strong>Mandar para a lista de convidados</strong><small>${semLinkTxt(ev)}</small></span>${ic('seta')}</button>
         <p class="ajuda">O link geral serve para grupos: quem abrir digita o próprio nome ao responder.</p>
       </div>
       <div data-conv-parte="personalizar" ${(S.convSub || 'compartilhar') === 'personalizar' ? '' : 'hidden'}>
@@ -3091,11 +3129,13 @@
     const d = $('#picker');
     d.innerHTML = `<div class="folha-corpo">
       <h2>Lembrar quem não respondeu</h2>
-      <p>${plural(ps.length, 'convidado ainda não respondeu', 'convidados ainda não responderam')}. Toque em cada um para abrir o WhatsApp com o lembrete pronto.</p>
+      <p>${plural(ps.length, 'convidado ainda não respondeu', 'convidados ainda não responderam')}. Toque em cada um para abrir o WhatsApp com a mensagem pronta: quem ainda não recebeu recebe o convite; os outros, um lembrete.</p>
       <div class="pick-lista">${ps.map((cv) => {
         const tel = digitos(cv.telefone);
-        const href = `https://wa.me/${tel ? (tel.length <= 11 ? '55' + tel : tel) : ''}?text=${encodeURIComponent(textoLembrete(ev, cv))}`;
-        return `<a class="pick-item" href="${esc(href)}" target="_blank" rel="noopener" data-lembrete>${ic('zap')}<span><strong>${esc(cv.nome)}</strong><small>${tel ? esc(cv.telefone) : 'sem WhatsApp: você escolhe o contato'}</small></span></a>`;
+        const novo = !cv.enviado_em;
+        const href = novo ? zapConvite(ev, cv) : `https://wa.me/${tel ? (tel.length <= 11 ? '55' + tel : tel) : ''}?text=${encodeURIComponent(textoLembrete(ev, cv))}`;
+        const quando = cv.lembrado_em ? `lembrado em ${dataBR(cv.lembrado_em).slice(0, 5)}` : cv.enviado_em ? `link enviado em ${dataBR(cv.enviado_em).slice(0, 5)}` : 'ainda sem o link';
+        return `<a class="pick-item" href="${esc(href)}" target="_blank" rel="noopener" data-lembrete="${esc(cv.id)}" data-novo="${novo ? 1 : ''}">${ic('zap')}<span><strong>${esc(cv.nome)}</strong><small>${novo ? 'mandar o convite' : 'mandar lembrete'} · ${quando}${tel ? '' : ' · sem WhatsApp: você escolhe o contato'}</small></span></a>`;
       }).join('')}</div>
       <div class="acoes"><span class="esp"></span><button type="button" class="btn primario" data-fechar>Pronto</button></div></div>`;
     d.showModal();
@@ -3869,6 +3909,7 @@
     const f = $('#pg-falta'); if (f) f.innerHTML = faltaHtml(ev, c);
     const lado = $('#pg-resumo'); if (lado) lado.innerHTML = convCardHtml(ev) + resumoHtml(ev, c);
     const sec = $('#pg-secoes'); if (sec) sec.innerHTML = secoesHtml(ev, c);
+    atualizarAvisoConv(ev);
     const px = $('#pg-prox'); if (px) px.innerHTML = proximoHtml(ev, c);
     const mn = $('#pg-menu'); if (mn) mn.innerHTML = menuEvHtml(ev, c);
     document.querySelectorAll('[data-aba-n]').forEach((el) => { el.textContent = contadorAba(ev, el.dataset.abaN); });
