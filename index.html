@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
   <script src="assets/tema.js?v=1"></script>
-  <link rel="stylesheet" href="assets/style.css?v=88">
+  <link rel="stylesheet" href="assets/style.css?v=89">
 </head>
 <body>
   <a class="pular" href="#lista">Pular para os resultados</a>
@@ -32,6 +32,7 @@
           <span class="ponto-sync" id="ponto-sync"></span><span class="sync-txt" id="sync-curto">Entrar</span>
           <span class="sr">Sua conta</span>
         </button>
+        <button class="btn primario btn-criar-topo" type="button" data-acao="conta-modo" data-modo="criar">Criar conta grátis</button>
         <button class="btn-novo" id="btn-novo" type="button" data-acao="novo-local" title="Cadastrar" aria-label="Cadastrar">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Cadastrar</span>
         </button>
@@ -79,8 +80,8 @@
       <p class="ini-lead">Três passos. Os dois primeiros são grátis.</p>
       <ol class="ini-passos">
         <li><span class="ini-n">1</span><h3>Escolha no catálogo</h3><p>Espaços, buffet, brinquedos e aluguéis de Palmas com preço, capacidade e o que vem incluso. Compare até 4 lado a lado.</p><p class="ini-tag">Grátis, sem cadastro para ver</p></li>
-        <li><span class="ini-n">2</span><h3>Organize o evento</h3><p>Orçamento, parcelas e vencimentos, tarefas com prazo, lista de convidados e cronograma do dia, tudo numa página.</p><p class="ini-tag">Grátis com a sua conta</p></li>
-        <li><span class="ini-n ouro">3</span><h3>Publique o convite</h3><p>Um link para cada convidado, abertura com envelope, confirmação de presença e lista de presentes com reserva.</p><p class="ini-tag ouro"><span data-preco>R$ 29,90</span> por evento publicado</p></li>
+        <li><span class="ini-n">2</span><h3>Organize o evento</h3><p>Fornecedores escolhidos, orçamento, parcelas e vencimentos numa página só. Comece a lista de convidados e monte o convite.</p><p class="ini-tag">Grátis com a sua conta</p></li>
+        <li><span class="ini-n ouro">3</span><h3>Publique o convite</h3><p>Convidados sem limite, um link para cada um, confirmação de presença e lista de presentes. Libera também as tarefas e o cronograma do dia.</p><p class="ini-tag ouro"><span data-preco>R$ 29,90</span> por evento publicado</p></li>
       </ol>
     </div>
 
@@ -97,7 +98,7 @@
       <div class="ini-precos">
         <div class="ini-preco">
           <h3>Planejar</h3><p class="ini-valor">Grátis</p>
-          <ul><li>Catálogo completo com favoritos e avaliações</li><li>Quantos eventos quiser, com fornecedores, orçamento e parcelas</li><li>Até 3 convidados e 3 presentes por evento</li><li>Convite personalizado, com prévia só para você</li></ul>
+          <ul><li>Catálogo completo com favoritos e avaliações</li><li>Quantos eventos quiser, com fornecedores, orçamento e parcelas</li><li>Até <span data-lim="convidados">3</span> convidados e <span data-lim="presentes">3</span> presentes por evento</li><li>Convite personalizado, com prévia só para você</li></ul>
           <button type="button" class="btn grande" data-acao="conta-modo" data-modo="criar">Criar conta grátis</button>
         </div>
         <div class="ini-preco escuro">
@@ -110,7 +111,8 @@
 
     <div class="wrap ini-bloco estreito" id="duvidas">
       <h2>Dúvidas</h2>
-      <details open><summary>Preciso pagar para usar?</summary><p>Não. Ver o catálogo e planejar seus eventos é grátis. Você paga <span data-preco>R$ 29,90</span> por evento, só quando quiser que os convidados daquele evento abram e respondam o convite. Cada evento publicado é cobrado separadamente.</p></details>
+      <details open><summary>Preciso pagar para usar?</summary><p>Não. Ver o catálogo e planejar seus eventos é grátis, com até <span data-lim="convidados">3</span> convidados e <span data-lim="presentes">3</span> presentes por evento. Você paga <span data-preco>R$ 29,90</span> por evento quando quiser publicar o convite: os convidados passam a abrir e responder, a lista fica sem limite e liberam as tarefas e o cronograma do dia. Cada evento publicado é cobrado separadamente.</p></details>
+      <details><summary>Perco o que montei no plano grátis?</summary><p>Não. Ao publicar, o mesmo evento continua de onde parou: fornecedores, orçamento, convidados e convite ficam como estavam.</p></details>
       <details><summary>Como funciona o pagamento?</summary><p>Na página do evento aparecem a chave Pix e o valor. Depois de pagar, toque em <strong>Já paguei</strong>. Conferimos o Pix e o convite é publicado<span data-prazo></span>.</p></details>
       <details><summary>Quem vê meus convidados e o orçamento?</summary><p>Ficam na sua conta: outras contas não veem. Os convidados veem apenas o convite, e cada um só vê o próprio nome.</p></details>
       <details><summary>Posso mudar o convite depois de publicar?</summary><p>Pode. Textos, data, local e presentes mudam na hora para todos os convidados, sem pagar de novo.</p></details>
@@ -212,6 +214,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js?v=71"></script>
-  <script src="assets/app.js?v=89"></script>
+  <script src="assets/app.js?v=90"></script>
 </body>
 </html>

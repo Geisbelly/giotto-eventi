@@ -81,6 +81,10 @@ A lista de favoritos vazia explica que basta tocar no coração do cartão. Uma 
 
 O formulário deixa abertas só as seções essenciais: Básico, Contato e Valores (e a lista de itens, nas categorias que têm). As outras, como taxas, pagamento, horários, fotos e origem dos dados, ficam dobradas e mostram quantos campos já estão preenchidos. Só a administração exclui do catálogo. Quem não é admin vê o botão "Pedir para tirar", que abre uma sugestão já preenchida para a administração conferir.
 
+## Página inicial
+
+Para quem ainda não entrou, o topo mostra Catálogo, Como funciona, Preços e Dúvidas (os três últimos rolam até a seção), além de Entrar e Criar conta grátis. Os textos de "Como funciona", preços e dúvidas seguem o plano grátis: os números de convidados e presentes vêm de `limites_gratis` da API. A barra de baixo do celular não aparece na página inicial.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

@@ -590,7 +590,12 @@
     const emEv = !S.inicio && !emCat;
     const mc = $('#marca'); if (mc) mc.setAttribute('href', S.chave ? `#${cat}` : '#inicio');
     const badge = (n, cls = '') => (n ? `<span class="nav-n ${cls}">${n}</span>` : '');
-    $('#nav-principal').innerHTML = `
+    $('#btn-config').classList.toggle('entrar', !!API && !S.chave);
+    $('#nav-principal').innerHTML = S.inicio && !S.chave ? `
+      <a href="#${cat}">Catálogo</a>
+      <a href="#inicio" data-rolar="como-funciona">Como funciona</a>
+      <a href="#inicio" data-rolar="precos">Preços</a>
+      <a href="#inicio" data-rolar="duvidas">Dúvidas</a>` : `
       <a href="#${cat}" ${emCat ? 'aria-current="page"' : ''}>Catálogo</a>
       <a href="#eventos" ${emEv ? 'aria-current="page"' : ''}>Meus eventos${badge(nEv, 'ouro')}</a>`;
     $('#nav-baixo').innerHTML = `
@@ -1306,6 +1311,8 @@
     if (precoTxt()) document.querySelectorAll('[data-preco]').forEach((el) => { el.textContent = precoTxt(); });
     const pz = S.cfg && S.cfg.prazo;
     document.querySelectorAll('[data-prazo]').forEach((el) => { el.textContent = pz ? ` em até ${pz}` : ''; });
+    const lim = limites();
+    document.querySelectorAll('[data-lim]').forEach((el) => { if (lim[el.dataset.lim] != null) el.textContent = lim[el.dataset.lim]; });
   }
 
   /* ============ Conta ============ */
@@ -1940,6 +1947,13 @@
   document.addEventListener('click', (e) => {
     const t = e.target;
     let b;
+    if ((b = t.closest('[data-rolar]'))) {
+      // Atalhos do topo da página inicial: rolam até a seção sem trocar o endereço (o roteador usaria o hash).
+      e.preventDefault();
+      const alvo = document.getElementById(b.dataset.rolar);
+      if (alvo) alvo.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
     if ((b = t.closest('[data-aba]'))) { S.aba = b.dataset.aba; renderAbas(); renderLista(); renderNav(); return; }
     if ((b = t.closest('[data-pag]'))) { irPagina(b.dataset.pag); return; }
     if ((b = t.closest('[data-visao]'))) { S.visao[S.secao] = b.dataset.visao; ui.visao = S.visao; lsSet(LS.ui, ui); renderLista(); return; }
