@@ -49,6 +49,7 @@
     compartilhar: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 13.3 7.2 4.4M15.6 6.3l-7.2 4.4"/>',
     lixo: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
     buffet: '<path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 8V6M10 6h4"/><path d="M4 20h16"/>',
     brinquedos: '<path d="M12 3a5 6 0 0 1 5 6c0 3.5-2.5 6-5 6s-5-2.5-5-6a5 6 0 0 1 5-6z"/><path d="M12 15l-1 2h2l-1-2M12 17c0 2-2 2-2 4"/>',
     servicos: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',
@@ -2248,6 +2249,7 @@
       if (a === 'novo-evento' && !pedeChaveParaEventos()) abrirEditorEvento(null);
       if (a === 'editar-evento') abrirEditorEvento(S.paginaEv);
       if (a === 'remover-evento') removerEvento();
+      if (a === 'ev-duplicar' && ED && ED.id) duplicarEvento(ED.id);
       if (a === 'imprimir') window.print();
       if (a === 'ev-sugerir') sugerirTarefas();
       if (a === 'ev-agenda') baixarAgenda();
@@ -2741,6 +2743,38 @@
 
   // Guardar na nuvem (com cópia de trabalho no navegador para não perder nada sem conexão).
   let timerEv = null, avisouSemChave = false, falhaEv = false, sincEv = null;
+  // "Usar como modelo": evento novo (rascunho) com o convite inteiro, fornecedores como opções a confirmar,
+  // orçamento previsto e presentes. Não vêm data, convidados, respostas, tarefas, cronograma nem pagamentos.
+  function duplicarEvento(id) {
+    if (!S.eventos[id]) return;
+    if (ED && ED.sujo && !confirm('Descartar as alterações que você fez?')) return;
+    const o = JSON.parse(JSON.stringify(evCompleto(S.eventos[id])));
+    const semLimite = !!(S.usuario && S.usuario.papel === 'admin') || !API;
+    const L = limites();
+    const ate = (lista, k) => (semLimite ? lista : lista.slice(0, L[k]));
+    const ev = novoEvento();
+    const nome = `${o.nome || 'Evento'} (novo)`.slice(0, 120);
+    Object.assign(ev, {
+      nome, tipo: o.tipo, status: 'planejando', hora_inicio: o.hora_inicio, hora_fim: o.hora_fim, para_quem: o.para_quem, idade: '',
+      organiza: o.organiza, contato: o.contato, adultos: o.adultos, criancas: o.criancas, tema: o.tema, orcamento: o.orcamento, descricao: o.descricao,
+      mesas: o.mesas, pessoas_mesa: o.pessoas_mesa, buffet_isento_ate: o.buffet_isento_ate,
+    });
+    ev.id = `ev-${slug(nome).slice(0, 40)}-${Date.now().toString(36)}`;
+    const { prazo, local_auto, ...convite } = o.convite || {};
+    ev.convite = convite;
+    ev.escolhas = (o.escolhas || []).filter((e) => e && e.status !== 'descartado')
+      .map((e) => ({ id: e.id, cat: e.cat, nome: e.nome, ...(e.obj ? { obj: e.obj } : {}), status: 'opcao', valor: null, pago: null, vencimento: '', obs: e.obs || '' }));
+    ev.gastos = (o.gastos || []).map((g) => ({ ...normGasto(g), status: 'rascunho', pago: false }));
+    ev.presentes = ate((o.presentes || []).filter((g) => g && g.nome), 'presentes');
+    ev.itens_festa = ate((o.itens_festa || []).filter(Boolean), 'itens_festa');
+    if (ED) ED.sujo = false;
+    if ($('#editor').open) $('#editor').close();
+    salvarEvento(ev, { render: false });
+    const cortou = !semLimite && ((o.presentes || []).filter((g) => g && g.nome).length > ev.presentes.length || (o.itens_festa || []).length > ev.itens_festa.length);
+    location.hash = `#evento/${ev.id}`;
+    setTimeout(() => abrirEditorEvento(ev.id), 300);
+    toast(`Evento novo criado a partir de "${o.nome || 'evento'}". Ajuste o nome e a data.${cortou ? ' No plano grátis, parte dos presentes e itens fica para depois de publicar.' : ''}`);
+  }
   function salvarEvento(ev, { render = true } = {}) {
     ev.atualizado_em = new Date().toISOString();
     S.eventos[ev.id] = ev;
@@ -5067,7 +5101,8 @@
         </fieldset>
       </div>
       <div class="ed-rodape">
-        ${ED.id ? `<button type="button" class="btn ghost perigo" data-acao="remover-evento">${ic('lixo')}<span class="lbl">Excluir</span></button>` : ''}
+        ${ED.id ? `<button type="button" class="btn ghost perigo" data-acao="remover-evento" aria-label="Excluir evento">${ic('lixo')}<span class="lbl">Excluir</span></button>
+          <button type="button" class="btn ghost ev-dup" data-acao="ev-duplicar" aria-label="Usar como modelo" title="Usar como modelo: cria um evento novo com o mesmo convite e os mesmos fornecedores">${ic('copiar')}<span class="lbl">Usar como modelo</span></button>` : ''}
         <span class="espaco"></span>
         <button type="button" class="btn" data-acao="cancelar-editor">Cancelar</button>
         <button type="submit" class="btn primario">Salvar</button>

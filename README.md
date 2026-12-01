@@ -81,6 +81,18 @@ As aberturas prontas usam as cores e a fonte do convite. Todas têm o botão "Pu
 
 Dados: `convite.abertura = { tipo, dica, html, duracao, midia }`. Convites antigos com `envelope: false` continuam sem abertura.
 
+## Usar como modelo
+
+Na janela de editar o evento (lápis), o botão **Usar como modelo** cria um evento novo em rascunho, com o nome "(novo)" e a edição já aberta para trocar nome e data.
+
+| Copia | Não copia |
+|---|---|
+| convite inteiro: textos, aparência, HTML próprio, abertura, páginas | data e prazo de resposta |
+| fornecedores, como opções a confirmar | valores combinados, pagamentos e fornecedores descartados |
+| orçamento previsto e itens do orçamento, sem pagamento | convidados e respostas |
+| presentes e lembrancinhas, até o limite do plano grátis | tarefas e cronograma (fechados no rascunho) |
+| tipo, horário, mesas e observações | |
+
 ## Organizar junto
 
 No Resumo do evento, a seção **Quem organiza** permite que quem criou o evento chame outras contas pelo e-mail (até 5). A pessoa precisa ter conta.
@@ -154,6 +166,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `09-abertura` | cada tipo de abertura (incluindo Gol) aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
 | `10-presentes` | convidado desmarca o presente antes e depois de confirmar; quem organiza libera uma reserva |
 | `11-organizar-junto` | dono adiciona e tira quem organiza junto; quem não foi adicionado não lê nem grava; sair; excluir conta |
+| `12-modelo` | "Usar como modelo" copia convite e fornecedores para um rascunho novo, sem dados da festa anterior |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

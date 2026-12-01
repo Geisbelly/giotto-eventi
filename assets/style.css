@@ -543,7 +543,7 @@ body[data-modo="pagina"] .secoes-wrap { position: sticky; top: 0; z-index: 20; b
   .det div { grid-template-columns: 1fr; gap: 0; }
   .grade-2, .rep-precos, .rep-taxas, .rep-horarios { grid-template-columns: 1fr; }
   .ed-rodape { padding-left: 16px; padding-right: 16px; }
-  .ed-rodape .perigo .lbl { display: none; }
+  .ed-rodape .perigo .lbl, .ed-rodape .ev-dup .lbl { display: none; }
   .folha-corpo { padding: 16px 16px 40px; }
   .status-visita button { font-size: .74rem; }
   .grade-2 { grid-template-columns: 1fr; }
@@ -2239,3 +2239,9 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .org-nome small { color: var(--suave); font-size: .8rem; overflow-wrap: anywhere; }
 .org-add { display: grid; gap: 8px; }
 .org-add .btn { justify-self: start; }
+/* Rodapé do editor em telas bem estreitas (4 botões) */
+@media (max-width: 360px) {
+  .ed-rodape { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  .ed-rodape .perigo, .ed-rodape .ev-dup { padding-left: 10px; padding-right: 10px; }
+  .ed-rodape .btn { padding-left: 12px; padding-right: 12px; }
+}
