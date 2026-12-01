@@ -2003,3 +2003,21 @@ body[data-modo="inicio"] .rodape { text-align: center; }
 .crono .tirar-linha, .tar-linha .tirar-linha { position: static; flex: none; }
 @media (max-width: 560px) { .tar-linha .tirar-linha { order: 5; } }
 @media (max-width: 560px) { .nova-linha[data-nova="cronograma"] .campo:not(.nl-hora) { flex: 1 1 0; } }
+
+/* ============ Plano grátis: limites e "disponível ao publicar" ============ */
+.gratis-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; margin: 0 0 14px; border-radius: 14px; background: var(--ouro-fundo); color: var(--ouro-texto); }
+.gratis-faixa p { flex: 1 1 240px; margin: 0; font-size: .9rem; line-height: 1.45; }
+.gratis-faixa .btn { min-height: 40px; }
+.bloqueio { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 32px 20px; border: 1px dashed var(--linha); border-radius: 18px; background: var(--card); max-width: 640px; margin: 8px auto; }
+.bloqueio > svg { width: 30px; height: 30px; fill: var(--ouro); stroke: var(--ouro); }
+.bloqueio h3 { margin: 0; font-family: var(--titulo); font-size: 1.35rem; }
+.bloqueio p { margin: 0; color: var(--suave); line-height: 1.5; max-width: 520px; }
+.bloqueio .btn { margin-top: 6px; }
+.liberar { display: grid; gap: 10px; }
+.liberar h2, .liberar > p { margin: 0; }
+.lib-cad { display: inline-flex; align-items: center; gap: 6px; color: var(--ouro-texto) !important; font-weight: 600; font-size: .82rem !important; text-transform: uppercase; letter-spacing: .06em; }
+.lib-cad svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; }
+.lib-lista { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; }
+.lib-lista li { display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; line-height: 1.4; }
+.lib-lista svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--verde); stroke-width: 2.4; margin-top: 1px; }
+.lib-lista small { color: var(--suave); }

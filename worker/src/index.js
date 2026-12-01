@@ -152,7 +152,20 @@ async function autenticar(req, env) {
 const adminEmails = (env) => (env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const usuarioPublico = (u) => ({ id: u.id, email: u.email, nome: u.nome, papel: u.papel, ...(u.tipo === 'legado' ? { legado: true } : {}) });
 const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
+// Plano grátis (evento em rascunho, ainda não pago): o que dá para usar antes de publicar.
+// Vale aqui também, para não depender só da tela. 0 = só depois de publicar.
+const LIMITE_GRATIS = { convidados: 5, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
+const contaLista = (o, k) => (Array.isArray(o && o[k]) ? o[k].filter((x) => x && String(k === 'tarefas' ? x.texto : k === 'cronograma' ? x.oque : x.nome || '').trim()).length : 0);
+// Devolve a lista que passou do limite (só barra quando cresce: o que já existia antes continua).
+function passaLimite(novo, antes) {
+  for (const [k, max] of Object.entries(LIMITE_GRATIS)) {
+    const v = contaLista(novo, k);
+    if (v > max && v > contaLista(antes, k)) return k;
+  }
+  return null;
+}
 const configPublica = (env) => ({
+  limites_gratis: LIMITE_GRATIS,
   preco_evento_centavos: preco(env),
   pix: env.PIX_CHAVE ? { chave: env.PIX_CHAVE, nome: env.PIX_NOME || '', banco: env.PIX_BANCO || '' } : null,
   whatsapp: String(env.SUPORTE_WHATSAPP || '').replace(/\D/g, '').slice(0, 15) || null,
@@ -608,6 +621,10 @@ async function rotasDados(req, env, partes, h, quem, url) {
           if (conta.usuario_id !== quem.id) return json({ erro: 'evento de outra conta' }, 403, h);
         }
       }
+      if (quem.tipo === 'usuario' && !quem.admin && conta && !eventoAtivo(conta) && dados.removido !== true) {
+        const k = passaLimite(dados, await registro(env, 'eventos', id));
+        if (k) return json({ erro: 'limite do plano grátis', limite: k, max: LIMITE_GRATIS[k] }, 402, h);
+      }
       const { limpo, em } = await gravarRegistro(env, col, id, dados);
       return json({ ok: true, item: limpo, atualizado_em: em, conta: situacao(conta) }, 200, h);
     }
@@ -619,6 +636,10 @@ async function rotasDados(req, env, partes, h, quem, url) {
     const conta = await contaEvento(env, evId);
     const antes = await registro(env, 'confirmacoes', id);
     if (antes && antes.evento !== evId && !(quem && quem.tipo === 'legado')) return json({ erro: 'resposta de outro evento' }, 409, h);
+    // Quem organiza só lança ou muda respostas depois de publicar (excluir pode sempre).
+    if (gereEvento(quem, conta) && quem.tipo === 'usuario' && !quem.admin && !eventoAtivo(conta) && dados.removido !== true) {
+      return json({ erro: 'respostas só depois de publicar', limite: 'respostas' }, 402, h);
+    }
     if (!gereEvento(quem, conta)) {
       // Convidado: só em evento publicado, sem excluir e sem mexer em resposta já excluída.
       if (dados.removido === true) return json({ erro: 'entre na sua conta' }, 401, h);

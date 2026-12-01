@@ -2028,6 +2028,7 @@
     }
     if ((b = t.closest('[data-ev-add]'))) {
       const ev = evAtual(); const lista = b.dataset.evAdd;
+      if (!limiteOk(ev, lista)) return;
       const nova = LINHA_VAZIA[lista]();
       if (lista === 'convidados') { S.convF = 'todos'; S.convBusca = ''; S.convAberto.add('c:' + nova.id); }
       if (lista === 'gastos') S.orcF = 'todos';
@@ -2057,6 +2058,9 @@
       }
       return; // o link abre o WhatsApp normalmente
     }
+    if ((b = t.closest('[data-conv-link], [data-conv-enviou], [data-lembrete], .conv-share a.zap, .conv-card a.zap, .conv-lista-bt, .quant-acoes a.zap')) && S.paginaEv && gratis(evAtual())) {
+      e.preventDefault(); abrirLiberar(b.closest('.quant-acoes') ? 'copiar e mandar a lista de compras' : 'mandar o convite (antes disso, o link mostra "ainda está sendo preparado")'); return;
+    }
     if ((b = t.closest('[data-conv-link]'))) {
       const ev = evAtual(); const cv = ev.convidados.find((x) => x.id === b.dataset.convLink);
       if (cv) copiar(linkConvite(ev, cv), `Link de ${cv.nome || 'convidado'} copiado.`);
@@ -2064,7 +2068,7 @@
     }
     if ((b = t.closest('[data-rota]'))) { acaoRota(b.dataset.rota); return; }
     if ((b = t.closest('[data-chegou]'))) { marcarChegada(b.dataset.chegou); return; }
-    if ((b = t.closest('[data-conv-resp]'))) { novaResposta(b.dataset.convResp); return; }
+    if ((b = t.closest('[data-conv-resp]'))) { if (gratis(evAtual())) { abrirLiberar('lançar respostas'); return; } novaResposta(b.dataset.convResp); return; }
     if ((b = t.closest('[data-conv-tirar]'))) { tirarConvidado(b.dataset.convTirar); return; }
     if ((b = t.closest('[data-gasto-st]'))) {
       const ev = evAtual(); const g = ev.gastos[Number(b.dataset.gastoSt)];
@@ -2089,6 +2093,13 @@
     }
     if ((b = t.closest('[data-acao]'))) {
       const a = b.dataset.acao;
+      if (SO_PUBLICADO[a] && S.paginaEv && gratis(evAtual())) { abrirLiberar(SO_PUBLICADO[a]); return; }
+      if (a === 'ir-publicar') {
+        if ($('#picker').open) $('#picker').close();
+        irAbaEv('geral');
+        setTimeout(() => { const pl = $('#pg-plano'); if (pl) pl.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+        return;
+      }
       if (a === 'novo-local') { if (S.secao === 'eventos') { if (!pedeChaveParaEventos()) abrirEditorEvento(null); } else abrirEditor(null, S.secao); }
       if (a === 'novo-evento' && !pedeChaveParaEventos()) abrirEditorEvento(null);
       if (a === 'editar-evento') abrirEditorEvento(S.paginaEv);
@@ -2105,7 +2116,7 @@
       if (a === 'conv-colar-abrir') { if (S.abaEv !== 'convidados') irAbaEv('convidados'); const d = $('#conv-import'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); $('#conv-colar').focus(); } }
       if (a === 'rec-abrir') abrirRecepcao();
       if (a === 'msg-abrir') abrirMensagens();
-      if (a === 'itens-sug') sugerirItensFesta(b.dataset.itsug);
+      if (a === 'itens-sug' && limiteOk(evAtual(), 'itens_festa', { todos: 1, sexo: 2, idade: 3, mesa: 1 }[b.dataset.itsug] || 1)) sugerirItensFesta(b.dataset.itsug);
       if (a === 'quant-copiar' && S.listaCompras) copiar(S.listaCompras, 'Lista de comida e bebida copiada.');
       if (a === 'modelo-exemplo') {
         const ev = evAtual();
@@ -2254,6 +2265,7 @@
       e.preventDefault();
       const f = e.target; const lista = f.dataset.nova; const ev = evAtual();
       const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+      if (!limiteOk(ev, lista)) return;
       if (lista === 'tarefas') { if (!v('texto')) { f.elements.texto.focus(); return; } ev.tarefas.push({ texto: v('texto'), prazo: v('prazo'), feito: false }); }
       if (lista === 'cronograma') { if (!v('oque')) { f.elements.oque.focus(); return; } ev.cronograma.push({ hora: v('hora'), oque: v('oque') }); }
       salvarEvento(ev);
@@ -2421,6 +2433,53 @@
     <p>Crie uma conta grátis para organizar data, convidados, orçamento, fornecedores e o convite com confirmação de presença. Seus eventos ficam só na sua conta.</p>
     <p><button type="button" class="btn primario" data-acao="abrir-conta" data-modo="criar">${ic('nuvem')}Criar conta</button>
     <button type="button" class="btn" data-acao="abrir-config">Já tenho conta</button></p></div>`;
+  /* ---- Plano grátis: evento em rascunho tem limites até o convite ser publicado ---- */
+  // Os mesmos limites valem na API (LIMITE_GRATIS no Worker), que manda os números em /config.
+  const LIM_PADRAO = { convidados: 5, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
+  const limites = () => ({ ...LIM_PADRAO, ...((S.cfg && S.cfg.limites_gratis) || {}) });
+  const gratis = (ev) => !!(API && S.usuario && S.usuario.papel !== 'admin' && ev && rascunho(ev.id));
+  const nLista = (ev, k) => (ev[k] || []).filter((x) => x && String(k === 'tarefas' ? x.texto : k === 'cronograma' ? x.oque : x.nome || '').trim()).length;
+  const NOME_LISTA = { convidados: ['convidado', 'convidados'], presentes: ['presente', 'presentes'], itens_festa: ['lembrancinha ou item', 'lembrancinhas e itens'], tarefas: ['tarefa', 'tarefas'], cronograma: ['horário', 'horários'] };
+  // Ações que só existem com o convite publicado.
+  const SO_PUBLICADO = { 'rsvp-novo': 'lançar respostas', 'rec-abrir': 'usar a recepção no dia da festa', 'msg-abrir': 'mandar mensagens para a lista',
+    'conv-lembrar': 'lembrar quem não respondeu', 'rsvp-csv': 'baixar a planilha de respostas', 'rsvp-imprimir': 'imprimir a lista de presença',
+    imprimir: 'imprimir o planejamento', 'ev-sugerir': 'usar a lista de tarefas', 'crono-sugerir': 'montar o cronograma do dia',
+    'quant-copiar': 'copiar e mandar a lista de compras', 'crono-copiar': 'mandar o roteiro do dia', 'conv-copiar': 'mandar o link do convite' };
+  function abrirLiberar(oque) {
+    const d = $('#picker'); PK = null;
+    if (d.open) d.close();
+    d.innerHTML = `<div class="folha-corpo liberar">
+      <p class="lib-cad">${ic('estrela')}Disponível ao publicar</p>
+      <h2>Publique o convite para ${esc(oque)}</h2>
+      <p>No plano grátis você planeja o evento à vontade e vê a prévia do convite. Ao publicar este evento${precoTxt() ? ` (${esc(precoTxt())}, uma vez por evento)` : ''}, ele ganha:</p>
+      <ul class="lib-lista">
+        <li>${ic('check')}Convidados sem limite <small>(grátis: até ${limites().convidados})</small></li>
+        <li>${ic('check')}Convite aberto para os convidados, com confirmação de presença e lista de presentes</li>
+        <li>${ic('check')}Lançar respostas, lembretes e mensagens pelo WhatsApp e a recepção no dia</li>
+        <li>${ic('check')}Tarefas com prazo e o cronograma do dia</li>
+        <li>${ic('check')}Lembrancinhas sem limite, planilha, lista de presença e impressão</li>
+      </ul>
+      <div class="acoes"><button type="button" class="btn primario" data-acao="ir-publicar">Ver como publicar</button><button type="button" class="btn ghost" data-fechar>Agora não</button></div></div>`;
+    d.showModal();
+  }
+  // Cabe mais `mais` itens na lista? Se não, mostra o que a publicação libera.
+  function limiteOk(ev, k, mais = 1) {
+    const max = limites()[k];
+    if (!gratis(ev) || max == null || nLista(ev, k) + mais <= max) return true;
+    const [um, varios] = NOME_LISTA[k] || [k, k];
+    abrirLiberar(max ? `ter mais de ${max} ${max === 1 ? um : varios}` : `usar ${varios}`);
+    return false;
+  }
+  function faixaGratisHtml(ev, k) {
+    if (!gratis(ev)) return '';
+    const max = limites()[k]; const n = nLista(ev, k);
+    return `<div class="gratis-faixa" role="status"><p><strong>Plano grátis: ${n} de ${max} ${NOME_LISTA[k][1]}.</strong> Ao publicar o convite, a lista fica sem limite e você recebe as respostas.</p>
+      <button type="button" class="btn" data-acao="ir-publicar">Ver como publicar</button></div>`;
+  }
+  const bloqueioHtml = (titulo, texto) => `<div class="bloqueio">${ic('estrela')}<h3>${titulo}</h3><p>${texto}</p>
+    <p class="meta">Disponível depois de publicar o convite deste evento${precoTxt() ? ` (${esc(precoTxt())})` : ''}. Planejar continua grátis.</p>
+    <button type="button" class="btn primario" data-acao="ir-publicar">Ver como publicar</button></div>`;
+
   /* ---- Sugerir um local novo ou uma correção (vai para o console de admin) ---- */
   function abrirSugestao(localId) {
     if (!API) return;
@@ -2512,6 +2571,14 @@
         });
         if (r.status === 401) { falhaEv = true; toast('Sua sessão acabou. O evento ficou guardado só neste aparelho até você entrar de novo.'); break; }
         if (r.status === 403) { S.evPend.delete(id); toast('Esse evento é de outra conta e não foi salvo.'); continue; }
+        if (r.status === 402) {
+          const j = await r.json().catch(() => ({}));
+          S.evPend.delete(id);
+          if (nuvem[id]) { S.eventos[id] = nuvem[id]; lsSet(LS.eventos, S.eventos); }
+          mesclou = true;
+          abrirLiberar(j.limite && NOME_LISTA[j.limite] ? (j.max ? `ter mais de ${j.max} ${NOME_LISTA[j.limite][1]}` : `usar ${NOME_LISTA[j.limite][1]}`) : 'continuar');
+          continue;
+        }
         if (!r.ok) throw new Error(r.status);
         const j = await r.json().catch(() => ({}));
         if (j.conta) S.contaEv[id] = j.conta;
@@ -2818,6 +2885,7 @@
       const r = await fetch(`${API}/dados/confirmacoes/${encodeURIComponent(id)}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json', ...(S.chave ? { 'X-Chave': S.chave } : {}) }, body: JSON.stringify(dados),
       });
+      if (r.status === 402) { S.rsvp[reg.evento] = lista.filter((x) => x.id !== reg.id); atualizarConvite(); abrirLiberar('lançar respostas'); return; }
       if (!r.ok) throw new Error(r.status);
     } catch { toast('Não consegui salvar a resposta na nuvem. Tente de novo.'); }
   }
@@ -3002,6 +3070,7 @@
   }
   const semLink = (ev) => ev.convidados.filter((c) => (c.nome || '').trim() && !c.enviado_em && !rsvpsDe(ev.id).some((r) => r.convidado === c.id));
   function avisoConvHtml(ev) {
+    if (gratis(ev)) return '';
     const L = lotacao(ev); const n = semLink(ev).length;
     if (!L.semResposta && !n) return '';
     const partes = [L.semResposta ? `${plural(L.semResposta, 'convite ainda sem resposta', 'convites ainda sem resposta')}` : null, n ? `${n} ainda sem o link` : null].filter(Boolean).join(' · ');
@@ -3084,6 +3153,7 @@
         <textarea id="conv-colar" rows="5" placeholder="Família Souza; 63 99999-0000; 4"></textarea>
         <button type="button" class="btn" data-acao="conv-importar">${ic('mais')}Adicionar à lista</button>
       </details>
+      ${faixaGratisHtml(ev, 'convidados')}
       <div class="cnum-grade conv-nums" id="conv-nums">${convNums(ev)}</div>
       <div id="conv-aviso">${avisoConvHtml(ev)}</div>
       <div class="ev-grade">
@@ -3229,8 +3299,10 @@
     const ev = evAtual(); const ta = $('#conv-colar');
     const linhas = (ta ? ta.value : '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
     const tem = new Set(ev.convidados.map((c) => norm(c.nome)));
-    let n = 0, rep = 0;
+    let n = 0, rep = 0, cortou = 0;
+    const cabe = gratis(ev) ? Math.max(0, limites().convidados - nLista(ev, 'convidados')) : Infinity;
     for (const lin of linhas.slice(0, 300)) {
+      if (n >= cabe) { cortou++; continue; }
       let resto = lin;
       const tel = (resto.match(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\s*\d{4}[\s.-]?\d{4}/) || [])[0] || '';
       if (tel) resto = resto.replace(tel, ' ');
@@ -3243,9 +3315,11 @@
       ev.convidados.push({ id: idCurto(), nome, telefone: digitos(tel) ? tel.trim() : '', lugares: lug ? Number(lug) : null });
       n++;
     }
+    if (!n && cortou) { abrirLiberar(`ter mais de ${limites().convidados} convidados`); return; }
     if (!n) { toast(rep ? 'Esses nomes já estão na lista.' : 'Cole um convidado por linha.'); return; }
     salvarEvento(ev);
     toast(`${plural(n, 'convidado adicionado', 'convidados adicionados')}${rep ? ` (${rep} já estavam na lista)` : ''}.`);
+    if (cortou) setTimeout(() => abrirLiberar(`adicionar os outros ${cortou} convidados`), 600);
   }
   function pendentes(ev) {
     const respondeu = new Set(rsvpsDe(ev.id).map((r) => r.convidado).filter(Boolean));
@@ -4144,7 +4218,7 @@
         prog: orc || c.combinado ? [c.combinado, Math.max(orc, c.combinado)] : null, tom: orc && c.combinado > orc ? 'ruim' : 'ouro', aviso: orc && c.combinado > orc ? 'passou do previsto' : '' },
       { k: 'festa', ic: 'buffet', nome: 'Comida e lembrancinhas', curto: '',
         sub: nItens ? plural(nItens, 'item por preparar', 'itens por preparar') : prev ? `Quantidades para ${prev} pessoas` : 'Quantidades de comida e lembrancinhas' },
-      { k: 'dia', ic: 'relogio', nome: 'Tarefas e o dia', curto: tar.length ? `${feitas} de ${tar.length}` : '',
+      gratis(ev) ? { k: 'dia', ic: 'relogio', nome: 'Tarefas e o dia', curto: '', sub: 'Libera ao publicar o convite', aviso: '' } : { k: 'dia', ic: 'relogio', nome: 'Tarefas e o dia', curto: tar.length ? `${feitas} de ${tar.length}` : '',
         sub: tar.length ? `${feitas} de ${tar.length} tarefas feitas` : 'Lista ainda não criada', aviso: atras ? plural(atras, 'atrasada', 'atrasadas') : '' },
     ];
   }
@@ -4320,9 +4394,9 @@
             `<button type="button" data-orc-f="${k}" aria-pressed="${(S.orcF || 'todos') === k}">${r}</button>`).join('')}</div></div>
         <div id="orc-lista" class="orc-f-${S.orcF || 'todos'}">${listaOrc(ev)}</div></section>
         <div class="conv-fixo"><button type="button" class="btn primario grande" data-ev-add="gastos">${ic('mais')}Adicionar gasto</button></div>`)}
-      ${painel('dia', volta + `<div class="aba-cab"><div><h2>Tarefas e o dia</h2></div></div><div class="ev-grade metade dia-grade">
+      ${painel('dia', volta + `<div class="aba-cab"><div><h2>Tarefas e o dia</h2></div></div>${gratis(ev) ? bloqueioHtml('Tarefas e o cronograma do dia', 'Lista de tarefas com prazos sugeridos a partir da data da festa (reservar, mandar convites, encomendar o bolo…), avisos do que está atrasado e o roteiro do dia para mandar ao buffet e aos fornecedores.') : `<div class="ev-grade metade dia-grade">
         <section class="ev-bloco"><h2>Tarefas</h2>${listaTarefas(ev)}</section>
-        <section class="ev-bloco"><h2>Cronograma do dia${horario(ev) ? ` <small class="meta">${esc(horario(ev))}</small>` : ''}</h2>${listaCrono(ev)}</section></div>`)}
+        <section class="ev-bloco"><h2>Cronograma do dia${horario(ev) ? ` <small class="meta">${esc(horario(ev))}</small>` : ''}</h2>${listaCrono(ev)}</section></div>`}`)}
       <p class="meta pg-priv">${privTxt()}</p>
       </div></div>`;
     const sw = document.querySelector('.secoes-wrap');
