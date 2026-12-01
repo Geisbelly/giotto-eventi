@@ -2054,3 +2054,26 @@ body[data-modo="inicio"] .rodape { text-align: center; }
   .esc-escolhida .esc-nome { flex: 1 1 0; min-width: 0; }
   .esc-escolhida .esc-bts { flex: none; }
 }
+
+/* ============ Catálogo no celular: menos coisa antes dos resultados ============ */
+@media (max-width: 760px) {
+  .cab-pagina { padding-top: 12px; }
+  .cab-pagina h1 { font-size: 1.55rem; margin-bottom: 2px; }
+  .cab-resumo { font-size: .82rem; margin-top: 2px; }
+  #secoes.secoes { flex-wrap: nowrap !important; overflow-x: auto !important; gap: 6px; margin-top: 10px; padding-bottom: 2px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  #secoes .secao-link { flex: none !important; }
+  .abas-mob { flex-wrap: nowrap !important; overflow-x: auto !important; margin-top: 8px !important; gap: 6px; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .abas-mob .aba { flex: none !important; min-height: 36px !important; }
+  .busca-linha { gap: 8px !important; }
+  .busca { height: 46px !important; }
+  .ordenar, .busca-linha .btn-filtros { height: 42px !important; }
+  .barra { padding: 8px 0; }
+  .aplicados { margin: 6px 0 8px !important; min-height: 0; }
+}
+/* Meus eventos: situação e próximo passo no cartão */
+.ev-card-selo { margin: 4px 0 2px; align-self: flex-start; }
+.ev-tit { display: flex; flex-direction: column; }
+.ev-prox { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); display: grid; gap: 2px; }
+.ev-prox span { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); font-weight: 600; }
+.ev-prox strong { font-size: .92rem; font-weight: 600; }
+.ev-prox.ok strong { color: var(--verde); }

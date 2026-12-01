@@ -65,6 +65,10 @@ Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, 
 
 Enquanto o evento não é publicado (Pix conferido), ele fica no plano grátis: catálogo, fornecedores, comparar, orçamento, comida e a prévia do convite à vontade, mas com **até 3 convidados, 3 presentes e 2 lembrancinhas/itens**, e sem **tarefas, cronograma, lançar respostas, recepção, mensagens e lembretes, planilha, lista de presença, impressão** nem mandar o link do convite ou a lista de compras. Cada uma dessas ações abre "Publique o convite para…", com o que a publicação libera e o botão **Ver como publicar**. A API aplica os mesmos limites (`LIMITE_GRATIS` em `worker/src/index.js`, também enviado em `/config`): recusa com 402 uma lista que cresça além do limite e respostas lançadas por quem organiza. O que já existia antes do limite continua. Publicado o evento, tudo libera; contas de admin não têm limite.
 
+## Meus eventos e catálogo no celular
+
+Cada cartão em Meus eventos mostra a situação (rascunho no plano grátis, Pix em conferência ou publicado) e o próximo passo do planejamento. No celular, o catálogo mostra categorias e filtros em uma linha cada, com rolagem de lado, para o primeiro resultado aparecer logo na primeira tela.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

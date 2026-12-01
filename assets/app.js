@@ -2780,7 +2780,8 @@
     return `<article class="card ev-card ${passado ? 'passado' : ''}">
       <a class="ev-cab" href="#evento/${ev.id}">
         <span class="ev-data">${d ? `<span class="dia">${d.getDate()}</span><span class="mes">${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}</span>` : '<span class="mes">sem data</span>'}</span>
-        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}${rascunho(ev.id) ? ' · rascunho' : ''}</span>
+        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}</span>
+          ${API && S.usuario ? (() => { const [r, cls] = ESTADO_EV(ev.id); return `<span class="selo-lib selo-${cls} ev-card-selo">${r === 'Rascunho' ? 'Rascunho · plano grátis' : r}</span>`; })() : ''}
           <strong>${esc(ev.nome)}</strong>
           <small>${esc([ev.data ? contagem(ev.data) : null, horario(ev)].filter(Boolean).join(' · '))}</small></span>
       </a>
@@ -2795,7 +2796,9 @@
         <div class="preco"><span class="valor">${brl(c.combinado)} <small>combinado${numV(ev.orcamento) ? ` de ${brl(ev.orcamento)}` : ''}</small></span>
           <span class="cond">${esc([c.pessoas ? `${c.pessoas} convidados` : 'Convidados a definir', ev.para_quem ? `para ${ev.para_quem}` : null].filter(Boolean).join(' · '))}</span></div>
         ${numV(ev.orcamento) ? barraOrc(c.combinado, ev.orcamento) : ''}
-        <div class="rodape-card"><a class="btn" href="#evento/${ev.id}">Abrir planejamento</a></div>
+        ${passado ? '' : (() => { const it = faltaAgora(ev, c); const x = it.find((i) => i.tom === 'ruim') || it[0];
+          return x ? `<p class="ev-prox"><span>Próximo passo</span><strong>${x.txt}</strong></p>` : '<p class="ev-prox ok"><span>Próximo passo</span><strong>Tudo encaminhado</strong></p>'; })()}
+        <div class="rodape-card"><a class="btn primario" href="#evento/${ev.id}">Abrir evento</a></div>
       </div>
     </article>`;
   }
