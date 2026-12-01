@@ -9,7 +9,7 @@
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const dataBR = (iso) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '');
   const diaBR = (d) => { if (!d) return ''; const [a, m, x] = String(d).slice(0, 10).split('-'); return `${x}/${m}/${a}`; };
-  const S = { aba: 'hoje', resumo: null, eventos: [], usuarios: [], pagamentos: [], busca: '' };
+  const S = { aba: 'hoje', resumo: null, eventos: [], usuarios: [], pagamentos: [], sugestoes: [], busca: '' };
 
   let tt;
   function toast(m) { const t = $('#adm-toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { t.style.display = 'none'; }, 3200); }
@@ -26,10 +26,11 @@
     if (!API) return msg('<p>A nuvem não está configurada neste site.</p>');
     if (!CHAVE) return msg('<p>Entre no site com uma conta de administrador para abrir o console.</p><p><a class="btn primario" href="./">Ir para o site</a></p>');
     try {
-      const [conta, resumo, eventos, usuarios, pagamentos] = await Promise.all([
+      const [conta, resumo, eventos, usuarios, pagamentos, sugestoes] = await Promise.all([
         api('/conta'), api('/admin/resumo'), api('/admin/eventos'), api('/admin/usuarios'), api('/admin/pagamentos'),
+        api('/admin/sugestoes').catch(() => []), // API antiga ainda sem sugestões: segue sem elas
       ]);
-      Object.assign(S, { resumo, eventos, usuarios, pagamentos });
+      Object.assign(S, { resumo, eventos, usuarios, pagamentos, sugestoes });
       $('#adm-quem').textContent = conta.usuario.legado ? 'Chave de edição antiga' : `${conta.usuario.nome} · ${conta.usuario.email}`;
       render();
     } catch (e) {
@@ -39,7 +40,24 @@
     }
   }
 
-  const ABAS = [['hoje', 'Hoje'], ['eventos', 'Eventos'], ['usuarios', 'Contas'], ['pagamentos', 'Pagamentos']];
+  const ABAS = [['hoje', 'Hoje'], ['eventos', 'Eventos'], ['usuarios', 'Contas'], ['pagamentos', 'Pagamentos'], ['sugestoes', 'Sugestões']];
+  const sugNovas = () => S.sugestoes.filter((x) => x.status === 'nova');
+  // Uma sugestão: local novo ou correção de um cadastro, com quem mandou e os botões de decidir.
+  function cartaoSug(x) {
+    const site = x.local_id ? `./#local/${encodeURIComponent(x.local_id)}` : '';
+    return `<li class="adm-cartao"><div class="adm-info">
+        <strong>${x.tipo === 'correcao' ? 'Correção' : 'Local novo'}: ${esc(x.nome || '(sem nome)')}</strong>
+        ${x.texto ? `<span class="adm-sug-txt">${esc(x.texto)}</span>` : ''}
+        <span>${esc(x.usuario_nome || '')}${x.email ? ` · ${esc(x.email)}` : ''}${x.contato ? ` · contato: ${esc(x.contato)}` : ''} · ${esc(dataBR(x.criado_em))}${x.status !== 'nova' ? ` · <span class="pill ${x.status === 'resolvida' ? 'ok' : 'nao'}">${esc(x.status)}</span>` : ''}</span></div>
+      <div class="adm-acoes">${site ? `<a class="btn" href="${site}" target="_blank" rel="noopener">Abrir cadastro</a>` : ''}
+        ${x.status === 'nova' ? `<button class="btn verde" data-sug="${esc(x.id)}" data-v="resolvida">Resolvida</button><button class="btn" data-sug="${esc(x.id)}" data-v="descartada">Descartar</button>`
+          : `<button class="btn" data-sug="${esc(x.id)}" data-v="nova">Reabrir</button>`}</div></li>`;
+  }
+  function tabSugestoes() {
+    const ls = S.sugestoes.filter((x) => filtro(`${x.nome} ${x.texto} ${x.email} ${x.usuario_nome}`));
+    if (!ls.length) return '<p class="adm-vazio">Nenhuma sugestão ainda. Elas chegam pelo link "Sugerir um local ou corrigir um dado" e pelo botão de cada cadastro no site.</p>';
+    return `<ul class="adm-cartoes">${ls.map(cartaoSug).join('')}</ul>`;
+  }
   // "há 5 h": quanto tempo um aviso de PIX está esperando.
   const ha = (iso) => {
     const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -55,9 +73,10 @@
 
   function render() {
     const n = pendentes().length;
-    const abas = `<nav class="adm-abas" role="tablist">${ABAS.map(([k, r]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${S.aba === k}">${r}${k === 'hoje' && n ? ` <span class="adm-n">${n}</span>` : ''}</button>`).join('')}</nav>`;
-    const busca = ['eventos', 'usuarios', 'pagamentos'].includes(S.aba) ? `<input class="adm-busca" id="adm-busca" type="search" placeholder="Buscar por nome ou e-mail" value="${esc(S.busca)}">` : '';
-    $('#adm').innerHTML = abas + busca + ({ hoje, eventos: tabEventos, usuarios: tabUsuarios, pagamentos: tabPagamentos }[S.aba])();
+    const ns = sugNovas().length;
+    const abas = `<nav class="adm-abas" role="tablist">${ABAS.map(([k, r]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${S.aba === k}">${r}${k === 'hoje' && n ? ` <span class="adm-n">${n}</span>` : k === 'sugestoes' && ns ? ` <span class="adm-n">${ns}</span>` : ''}</button>`).join('')}</nav>`;
+    const busca = ['eventos', 'usuarios', 'pagamentos', 'sugestoes'].includes(S.aba) ? `<input class="adm-busca" id="adm-busca" type="search" placeholder="Buscar por nome ou e-mail" value="${esc(S.busca)}">` : '';
+    $('#adm').innerHTML = abas + busca + ({ hoje, eventos: tabEventos, usuarios: tabUsuarios, pagamentos: tabPagamentos, sugestoes: tabSugestoes }[S.aba])();
     const b = $('#adm-busca');
     if (b) { b.addEventListener('input', () => { S.busca = b.value; const p = b.selectionStart; render(); const nb = $('#adm-busca'); nb.focus(); nb.setSelectionRange(p, p); }); }
   }
@@ -89,6 +108,8 @@
           <div class="adm-acoes"><button class="btn verde" data-publicar="${esc(p.evento_id)}">Pix chegou: publicar</button><button class="btn" data-recusar="${esc(p.id)}">Não chegou</button></div></li>`; }).join('')}</ul>`
           : '<p class="adm-vazio">Tudo conferido. Quando alguém tocar em “Já paguei”, o aviso aparece aqui.</p>'}
       </section>
+      ${sugNovas().length ? `<section aria-labelledby="sug-tit"><div class="adm-sec-cab"><h2 id="sug-tit">Sugestões novas</h2>${sugNovas().length > 3 ? '<button type="button" class="link-btn" data-aba="sugestoes">Ver todas</button>' : ''}</div>
+        <ul class="adm-cartoes">${sugNovas().slice(0, 3).map(cartaoSug).join('')}</ul></section>` : ''}
       <section aria-labelledby="ult-tit"><div class="adm-sec-cab"><h2 id="ult-tit">Últimos eventos</h2><button type="button" class="link-btn" data-aba="eventos">Ver todos</button></div>
         <div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Dono</th><th>Festa</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
         ${ultimos.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong></td><td>${e.dono ? esc(e.dono.nome) : '<span class="fraco">sem dono</span>'}</td>
@@ -147,6 +168,7 @@
       const email = prompt('E-mail da conta que passa a ser dona deste evento (vazio = sem dono):');
       if (email !== null) acao(() => put(`/admin/eventos/${encodeURIComponent(d.dono)}`, { dono_email: email }), 'Dono atualizado.');
     }
+    if (d.sug) acao(() => put(`/admin/sugestoes/${encodeURIComponent(d.sug)}`, { status: d.v }), d.v === 'resolvida' ? 'Sugestão marcada como resolvida.' : d.v === 'descartada' ? 'Sugestão descartada.' : 'Sugestão reaberta.');
     if (d.bloquear) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.bloquear)}`, { bloqueado: d.v === '1' }), d.v === '1' ? 'Conta bloqueada.' : 'Conta desbloqueada.');
     if (d.papel) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.papel)}`, { papel: d.v }), 'Papel atualizado.');
     if (d.senha) {

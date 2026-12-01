@@ -1021,6 +1021,7 @@
         <dl class="det-fatos">${fatos.map(([r, v, x]) => `<div><dt>${r}</dt><dd>${esc(v)}${x ? ` <small>${esc(x)}</small>` : ''}</dd></div>`).join('')}</dl>
         ${contatos ? `<div class="contatos">${contatos}</div>` : ''}
         ${localHtml(l)}
+        <p class="det-sugerir"><button type="button" class="link-btn" data-acao="sugerir" data-local="${l.id}">${ic('alerta')}Algo errado ou desatualizado? Sugerir correção</button></p>
         ${evs.length ? `<div class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${evs.map(({ ev, esc: e }) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a> <small>(${escRot(e.status)})</small>`).join(', ')}</span></div>` : ''}
         <div class="segmento" role="tablist">
           <button type="button" role="tab" data-daba="sobre" aria-selected="${S.detalheAba === 'sobre'}">Informações</button>
@@ -2134,6 +2135,7 @@
         const ids = [...new Set(ev.escolhas.filter((e) => e.cat === cat && e.status !== 'descartado').map((e) => e.id).filter((id) => S.porId[id]))].slice(0, MAX_CMP);
         if (ids.length < 2) { toast('Adicione pelo menos duas opções para comparar.'); } else { S.cmp = new Set(ids); abrirComparar(); }
       }
+      if (a === 'sugerir') abrirSugestao(b.dataset.local || '');
       if (a === 'ver-falta') { const f = $('#pg-falta'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       if (a === 'gasto-aprovar') {
         const ev = evAtual(); const g = ev.gastos[Number(b.dataset.i)];
@@ -2246,6 +2248,7 @@
 
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'form-editor') { e.preventDefault(); salvarEditor(); return; }
+    if (e.target.id === 'form-sugerir') { e.preventDefault(); enviarSugestao(e.target); return; }
     if (e.target.id === 'form-evento') { e.preventDefault(); salvarEditorEvento(); return; }
     const f = e.target.closest('[data-add]');
     if (!f) return;
@@ -2407,6 +2410,46 @@
     <p>Crie uma conta grátis para organizar data, convidados, orçamento, fornecedores e o convite com confirmação de presença. Seus eventos ficam só na sua conta.</p>
     <p><button type="button" class="btn primario" data-acao="abrir-conta" data-modo="criar">${ic('nuvem')}Criar conta</button>
     <button type="button" class="btn" data-acao="abrir-config">Já tenho conta</button></p></div>`;
+  /* ---- Sugerir um local novo ou uma correção (vai para o console de admin) ---- */
+  function abrirSugestao(localId) {
+    if (!API) return;
+    if (!S.chave) { toast('Entre na sua conta para sugerir. Criar conta é grátis.'); abrirConfig('criar'); return; }
+    const l = localId && S.porId[localId];
+    PK = null;
+    const d = $('#picker');
+    if (d.open) d.close();
+    d.innerHTML = `<form id="form-sugerir" class="folha-corpo form-sug" novalidate>
+      <h2>${l ? 'Sugerir correção' : 'Sugerir um local ou correção'}</h2>
+      <p>${l ? `Conte o que está errado ou mudou em <strong>${esc(l.nome)}</strong>. A administração confere e atualiza o cadastro.` : 'Conhece um espaço ou fornecedor que não está aqui, ou viu um dado errado? Conte para a gente: a administração confere e atualiza o catálogo.'}</p>
+      ${l ? `<input type="hidden" name="tipo" value="correcao"><input type="hidden" name="local_id" value="${esc(l.id)}"><input type="hidden" name="nome" value="${esc(l.nome)}">`
+        : `<fieldset class="tipos"><legend>O que você quer sugerir?</legend>
+          <label class="tipo-chip"><input type="radio" name="tipo" value="novo" checked><span>Local ou fornecedor novo</span></label>
+          <label class="tipo-chip"><input type="radio" name="tipo" value="correcao"><span>Correção de um cadastro</span></label></fieldset>
+        <label class="campo"><span>Nome do local ou fornecedor</span><input name="nome" maxlength="120" placeholder="ex.: Chácara Recanto do Sol"></label>`}
+      <label class="campo"><span>${l ? 'O que está errado ou mudou' : 'Detalhes'}</span><textarea name="texto" rows="4" maxlength="2000" placeholder="${l ? 'ex.: o preço da diária agora é R$ 900; o WhatsApp mudou para…' : 'Onde fica, o que oferece, preço, Instagram ou WhatsApp…'}"></textarea></label>
+      <label class="campo"><span>Seu contato para dúvidas <small>(opcional)</small></span><input name="contato" maxlength="120" placeholder="WhatsApp ou e-mail"></label>
+      <p class="erro-form" id="sug-erro" role="alert"></p>
+      <div class="acoes"><button type="submit" class="btn primario">Enviar sugestão</button><button type="button" class="btn ghost" data-fechar>Cancelar</button></div>
+    </form>`;
+    d.showModal();
+    const t = d.querySelector(l ? 'textarea' : '[name=nome]'); if (t && matchMedia('(pointer: fine)').matches) t.focus();
+  }
+  async function enviarSugestao(f) {
+    const g = (n) => (f.elements[n] ? String(f.elements[n].value || '').trim() : '');
+    const tipo = f.elements.tipo.value || g('tipo');
+    const erro = (t) => { $('#sug-erro').textContent = t; };
+    if (!g('nome') && g('texto').length < 3) return erro('Conte o nome ou o que está errado.');
+    const b = f.querySelector('[type=submit]'); b.disabled = true; erro('');
+    try {
+      const r = await fetch(`${API}/sugestoes`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() },
+        body: JSON.stringify({ tipo, nome: g('nome'), texto: g('texto'), local_id: g('local_id'), contato: g('contato') }) });
+      if (r.status === 401) { b.disabled = false; return erro('Sua sessão acabou. Entre de novo para enviar.'); }
+      if (r.status === 429) { b.disabled = false; return erro('Você já tem muitas sugestões esperando. Aguarde a administração conferir.'); }
+      if (!r.ok) throw new Error(r.status);
+      $('#picker').close();
+      toast('Sugestão enviada. Obrigado!');
+    } catch { b.disabled = false; erro('Não consegui enviar agora. Confira a internet e tente de novo.'); }
+  }
   function pedeChaveParaEventos() {
     if (!eventosTrancados()) return false;
     toast('Para ver e criar eventos, entre na sua conta.');
@@ -4487,7 +4530,6 @@
 
   /* ============ Início ============ */
   async function iniciar() {
-    $('#link-sugerir').href = CFG.repo ? `https://github.com/${CFG.repo}/issues/new?template=sugerir-local.md` : '#';
     try {
       const r = await fetch('data/locais.json', { cache: 'no-cache' });
       const j = await r.json();

@@ -1925,3 +1925,9 @@ body.escolhendo .barra-comparar { display: none !important; }
 @media (max-width: 560px) { .if-st { order: 3; } .if-qtd { margin-left: auto; } .item-festa.aberto .if-topo { grid-template-columns: 1fr; } }
 .base-festa .campo { flex: 1 1 240px; }
 .if-qtd small.if-falta { color: var(--ambar); font-weight: 600; }
+.det-sugerir { margin: 14px 0 0; }
+.det-sugerir .link-btn { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); padding: 6px 0; min-height: 36px; }
+.det-sugerir svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.form-sug { display: grid; gap: 12px; }
+.form-sug h2, .form-sug > p { margin: 0; }
+.rodape .link-btn { padding: 0; font-size: inherit; }

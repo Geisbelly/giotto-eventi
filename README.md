@@ -49,6 +49,10 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Sugestões de local e correções
+
+"Sugerir um local ou corrigir um dado" (no rodapé) e "Algo errado ou desatualizado? Sugerir correção" (na ficha de cada cadastro) abrem um formulário no próprio site, sem GitHub: local novo ou correção, detalhes e um contato opcional. Pede conta (grátis), para evitar spam, e cada conta tem no máximo 20 sugestões esperando. Elas chegam ao console de admin, na aba **Sugestões** e em **Hoje**, com "Abrir cadastro", **Resolvida** e **Descartar**. A API guarda em `registros` (coleção `sugestoes`), que não sai pelas rotas públicas.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

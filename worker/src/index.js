@@ -26,7 +26,11 @@
 //   POST /pagamentos/cancelar  -> { evento } "avisei por engano": cancela o aviso pendente
 //
 // Console de admin (papel admin ou chave antiga)
-//   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos
+// Sugestões de local novo ou correção (no lugar das issues do GitHub)
+//   POST /sugestoes            -> { tipo: novo | correcao, nome, texto, local_id?, contato? } (conta)
+//
+//   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos | /admin/sugestoes
+//   PUT  /admin/sugestoes/:id  -> { status: nova | resolvida | descartada }
 //   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
 //   PUT  /admin/eventos/:id    -> { ativo?, dono_email? } (liberar com aviso pendente aprova o aviso)
 //   PUT  /admin/pagamentos/:id -> { status: recusado | cancelado | reembolsado }
@@ -324,6 +328,27 @@ async function rotasPagamento(req, env, partes, h, quem) {
   return json({ erro: 'não encontrado' }, 404, h);
 }
 
+// Sugestão de local novo ou de correção num cadastro: vai para o console de admin.
+async function rotaSugestao(req, env, h, quem) {
+  if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
+  const { d, erro, status } = await lerJson(req);
+  if (erro) return json({ erro }, status, h);
+  const txt = (v, n) => String(v ?? '').trim().slice(0, n);
+  const tipo = d.tipo === 'correcao' ? 'correcao' : 'novo';
+  const nome = txt(d.nome, 120), texto = txt(d.texto, 2000), contato = txt(d.contato, 120);
+  const local = RE_ID.test(String(d.local_id || '')) ? String(d.local_id) : '';
+  if (texto.length < 3 && !nome) return json({ erro: 'conte o que é' }, 400, h);
+  if (quem.id) {
+    const n = await env.DB.prepare("SELECT count(*) n FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1 AND json_extract(dados, '$.status') = 'nova'").bind(quem.id).first();
+    if (n && n.n >= 20) return json({ erro: 'muitas sugestões esperando' }, 429, h);
+  }
+  const id = crypto.randomUUID();
+  const dados = { tipo, nome, texto, local_id: local, contato, status: 'nova', criado_em: agora(),
+    usuario_id: quem.id || null, email: quem.email || '', usuario_nome: quem.nome || '' };
+  await env.DB.prepare("INSERT INTO registros (colecao, id, dados, atualizado_em) VALUES ('sugestoes', ?1, ?2, ?3)").bind(id, JSON.stringify(dados), agora()).run();
+  return json({ ok: true, id }, 201, h);
+}
+
 async function rotasAdmin(req, env, partes, h, quem) {
   if (!quem || !quem.admin) return json({ erro: 'só para administradores' }, quem ? 403 : 401, h);
   const sem = { ...h, 'Cache-Control': 'no-store' };
@@ -336,10 +361,12 @@ async function rotasAdmin(req, env, partes, h, quem) {
                   WHERE r.colecao = 'eventos' AND coalesce(json_extract(r.dados, '$.removido'), 0) = 0`).first(),
       DB.prepare("SELECT sum(status = 'aprovado') aprovados, sum(status = 'pendente') pendentes, sum(CASE WHEN status = 'aprovado' THEN valor_centavos ELSE 0 END) receita FROM pagamentos").first(),
     ]);
+    const sg = await DB.prepare("SELECT count(*) n FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.status') = 'nova'").first();
     return json({
       usuarios: { total: u.n || 0, admins: u.admins || 0, bloqueados: u.bloqueados || 0 },
       eventos: { total: e.total || 0, ativos: e.ativos || 0, rascunhos: e.rascunhos || 0, legado: e.legado || 0 },
       pagamentos: { aprovados: p.aprovados || 0, pendentes: p.pendentes || 0, receita_centavos: p.receita || 0 },
+      sugestoes: { novas: (sg && sg.n) || 0 },
       ...configPublica(env),
     }, 200, sem);
   }
@@ -430,6 +457,21 @@ async function rotasAdmin(req, env, partes, h, quem) {
       ]);
     }
     return json({ ok: true, conta: situacao(await contaEvento(env, id)) }, 200, h);
+  }
+  if (req.method === 'GET' && partes[1] === 'sugestoes') {
+    const { results } = await DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'sugestoes' ORDER BY atualizado_em DESC LIMIT 300").all();
+    return json(results.map((r) => ({ id: r.id, ...JSON.parse(r.dados), atualizado_em: r.atualizado_em })), 200, sem);
+  }
+  if (req.method === 'PUT' && partes[1] === 'sugestoes' && partes.length === 3) {
+    const id = decodeURIComponent(partes[2]);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    if (!['nova', 'resolvida', 'descartada'].includes(d.status)) return json({ erro: 'status inválido' }, 400, h);
+    const r = await DB.prepare("SELECT dados FROM registros WHERE colecao = 'sugestoes' AND id = ?1").bind(id).first();
+    if (!r) return json({ erro: 'sugestão não encontrada' }, 404, h);
+    const dados = { ...JSON.parse(r.dados), status: d.status, decidido_em: agora() };
+    await DB.prepare("UPDATE registros SET dados = ?1, atualizado_em = ?2 WHERE colecao = 'sugestoes' AND id = ?3").bind(JSON.stringify(dados), agora(), id).run();
+    return json({ ok: true }, 200, h);
   }
   if (req.method === 'GET' && partes[1] === 'pagamentos') {
     const { results } = await DB.prepare(
@@ -612,6 +654,7 @@ export default {
       if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
       if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem);
       if (partes[0] === 'admin') return await rotasAdmin(req, env, partes, h, quem);
+      if (req.method === 'POST' && partes[0] === 'sugestoes' && partes.length === 1) return await rotaSugestao(req, env, h, quem);
       if (partes[0] === 'visitas') return await rotasVisitas(req, env, partes, h, quem);
       if (req.method === 'GET' && partes[0] === 'convite' && partes.length === 2) return await rotaConvite(env, decodeURIComponent(partes[1]), url, h, quem);
       if (partes[0] === 'dados' && COLECOES.includes(partes[1])) return await rotasDados(req, env, partes, h, quem, url);
