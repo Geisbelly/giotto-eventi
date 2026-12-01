@@ -89,7 +89,7 @@ Para quem ainda não entrou, o topo mostra Catálogo, Como funciona, Preços e D
 
 `termos.html` e `privacidade.html` explicam o serviço, o que o site guarda e quem vê. Os links ficam no rodapé, no formulário de criar conta e no convite. Quando o segredo `SUPORTE_WHATSAPP` existe, as duas páginas mostram o link do WhatsApp de suporte. Sem ele, apontam para o formulário de sugestões.
 
-Para atender um pedido de exclusão (LGPD), o console de admin tem **Excluir conta** na aba Contas, com confirmação digitando o e-mail. A exclusão apaga a conta, os eventos, as respostas dos convidados, as avaliações, as sugestões e as sessões (`POST /admin/usuarios/:id/excluir`). Os pagamentos ficam como registro, só com o identificador.
+Em **Sua conta**, a própria pessoa pode **Baixar meus dados** (um JSON com conta, eventos, respostas dos convidados, avaliações, sugestões e pagamentos, via `GET /conta/dados`) e **Excluir minha conta** (confirma com a senha, `POST /conta/excluir`). Para atender um pedido de exclusão feito por fora do site, o console de admin tem **Excluir conta** na aba Contas, com confirmação digitando o e-mail. A exclusão apaga a conta, os eventos, as respostas dos convidados, as avaliações, as sugestões e as sessões (`POST /admin/usuarios/:id/excluir`). Os pagamentos ficam como registro, só com o identificador.
 
 ## Tema claro e escuro
 

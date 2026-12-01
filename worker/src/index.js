@@ -10,6 +10,8 @@
 //   POST /conta/sair           -> encerra a sessão do token enviado
 //   GET  /conta                -> quem está logado
 //   PUT  /conta                -> { nome?, senha_atual?, senha_nova? }
+//   GET  /conta/dados          -> cópia de tudo o que a conta guarda (LGPD: acesso aos dados)
+//   POST /conta/excluir        -> { senha } apaga a própria conta, os eventos e as respostas (LGPD)
 //   GET  /verificar            -> 204 se a credencial vale
 //
 // Catálogo e planejamento
@@ -245,6 +247,22 @@ async function gravarRegistro(env, col, id, dados) {
 }
 
 /* ============ rotas ============ */
+// Apaga a conta e o que é dela: eventos, respostas dos convidados, avaliações, sugestões e sessões.
+// Os pagamentos ficam como registro, só com o id (sem nome nem e-mail). Usado pelo admin e pela própria pessoa.
+async function apagarConta(DB, id) {
+  const evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
+  const r = await DB.batch([
+    DB.prepare(`DELETE FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(id),
+    DB.prepare(`DELETE FROM registros WHERE colecao = 'eventos' AND id IN (${evs})`).bind(id),
+    DB.prepare('DELETE FROM eventos_conta WHERE usuario_id = ?1').bind(id),
+    DB.prepare('DELETE FROM visitas_usuario WHERE usuario_id = ?1').bind(id),
+    DB.prepare("DELETE FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(id),
+    DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1').bind(id),
+    DB.prepare('DELETE FROM usuarios WHERE id = ?1').bind(id),
+  ]);
+  return { eventos: r[1].meta.changes || 0, respostas: r[0].meta.changes || 0 };
+}
+
 async function rotasConta(req, env, partes, h, quem) {
   if (req.method === 'POST' && partes[1] === 'cadastro') {
     const { d, erro, status } = await lerJson(req);
@@ -282,6 +300,32 @@ async function rotasConta(req, env, partes, h, quem) {
   }
   if (!quem) return json({ erro: 'entre na sua conta' }, 401, h);
   if (req.method === 'GET' && partes.length === 1) return json({ usuario: usuarioPublico(quem), ...configPublica(env) }, 200, { ...h, 'Cache-Control': 'no-store' });
+  if (req.method === 'GET' && partes[1] === 'dados' && partes.length === 2) {
+    if (quem.tipo !== 'usuario') return json({ erro: 'a chave antiga não tem conta' }, 400, h);
+    const DB = env.DB, evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
+    const lerDados = (rs) => rs.map((r) => { let d = {}; try { d = JSON.parse(r.dados); } catch { /* registro estragado */ } return { id: r.id, ...d, atualizado_em: r.atualizado_em }; });
+    const [u, eventos, respostas, visitas, sugestoes, pagamentos] = await Promise.all([
+      DB.prepare('SELECT nome, email, papel, criado_em, ultimo_acesso FROM usuarios WHERE id = ?1').bind(quem.id).first(),
+      DB.prepare(`SELECT r.id, r.dados, r.atualizado_em FROM registros r WHERE r.colecao = 'eventos' AND r.id IN (${evs})`).bind(quem.id).all(),
+      DB.prepare(`SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(quem.id).all(),
+      DB.prepare('SELECT local_id id, dados, atualizado_em FROM visitas_usuario WHERE usuario_id = ?1').bind(quem.id).all(),
+      DB.prepare("SELECT id, dados, atualizado_em FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(quem.id).all(),
+      DB.prepare('SELECT evento_id, valor_centavos, status, criado_em, atualizado_em FROM pagamentos WHERE usuario_id = ?1 ORDER BY criado_em').bind(quem.id).all(),
+    ]);
+    return json({
+      gerado_em: agora(), conta: u,
+      eventos: lerDados(eventos.results), respostas_dos_convidados: lerDados(respostas.results),
+      avaliacoes: lerDados(visitas.results), sugestoes: lerDados(sugestoes.results), pagamentos: pagamentos.results,
+    }, 200, { ...h, 'Cache-Control': 'no-store' });
+  }
+  if (req.method === 'POST' && partes[1] === 'excluir' && partes.length === 2) {
+    if (quem.tipo !== 'usuario') return json({ erro: 'a chave antiga não tem conta' }, 400, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    const u = await env.DB.prepare('SELECT senha FROM usuarios WHERE id = ?1').bind(quem.id).first();
+    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) return json({ erro: 'senha incorreta' }, 401, h);
+    return json({ ok: true, ...(await apagarConta(env.DB, quem.id)) }, 200, h);
+  }
   if (req.method === 'PUT' && partes.length === 1) {
     if (quem.tipo !== 'usuario') return json({ erro: 'a chave antiga não tem conta para editar' }, 400, h);
     const { d, erro, status } = await lerJson(req);
@@ -404,17 +448,7 @@ async function rotasAdmin(req, env, partes, h, quem) {
     const { d, erro, status } = await lerJson(req);
     if (erro) return json({ erro }, status, h);
     if (String(d.confirmar || '').trim().toLowerCase() !== u.email) return json({ erro: 'confirme digitando o e-mail da conta' }, 400, h);
-    const evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
-    const r = await DB.batch([
-      DB.prepare(`DELETE FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(id),
-      DB.prepare(`DELETE FROM registros WHERE colecao = 'eventos' AND id IN (${evs})`).bind(id),
-      DB.prepare('DELETE FROM eventos_conta WHERE usuario_id = ?1').bind(id),
-      DB.prepare('DELETE FROM visitas_usuario WHERE usuario_id = ?1').bind(id),
-      DB.prepare("DELETE FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(id),
-      DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1').bind(id),
-      DB.prepare('DELETE FROM usuarios WHERE id = ?1').bind(id),
-    ]);
-    return json({ ok: true, eventos: r[1].meta.changes || 0, respostas: r[0].meta.changes || 0 }, 200, h);
+    return json({ ok: true, ...(await apagarConta(DB, id)) }, 200, h);
   }
   if (req.method === 'PUT' && partes[1] === 'usuarios' && partes.length === 3) {
     const id = decodeURIComponent(partes[2]);

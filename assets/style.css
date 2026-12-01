@@ -2146,3 +2146,10 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .doc-pe { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .9rem; color: var(--suave); }
 /* Menu lateral do evento: selo e aviso legíveis na aba selecionada (fundo escuro) */
 .ev-menu button[aria-current="page"] .selo-lib, .ev-menu button[aria-current="page"] .sec-aviso { background: color-mix(in srgb, var(--bg) 18%, transparent); color: var(--bg); border-color: transparent; opacity: 1; }
+/* Minha conta: baixar dados e excluir conta */
+.conta-menu .perigo { color: var(--vermelho); }
+.conta-menu .perigo svg { stroke: var(--vermelho); }
+.btn.perigo-cheio { background: var(--vermelho); border-color: var(--vermelho); color: var(--bg); }
+.btn.perigo-cheio:hover { filter: brightness(.94); }
+.lista-excluir { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; font-size: .92rem; }
+#form-excluir p { margin: 0 0 8px; }

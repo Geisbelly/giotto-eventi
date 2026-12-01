@@ -48,6 +48,7 @@
     check: '<path d="m5 12 4 4 10-10"/>',
     compartilhar: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 13.3 7.2 4.4M15.6 6.3l-7.2 4.4"/>',
     lixo: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    baixar: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     buffet: '<path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 8V6M10 6h4"/><path d="M4 20h16"/>',
     brinquedos: '<path d="M12 3a5 6 0 0 1 5 6c0 3.5-2.5 6-5 6s-5-2.5-5-6a5 6 0 0 1 5-6z"/><path d="M12 15l-1 2h2l-1-2M12 17c0 2-2 2-2 4"/>',
     servicos: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>',
@@ -1338,7 +1339,7 @@
     const d = $('#config');
     const u = S.usuario;
     if (modo === 'primeiro') { d.innerHTML = primeiroEventoHtml(); if (!d.open) d.showModal(); ligarPrimeiro(); return; }
-    const m = modo === 'criar' ? 'criar' : modo === 'senha' ? 'senha' : 'entrar';
+    const m = ['criar', 'senha', 'excluir'].includes(modo) ? modo : 'entrar';
     const fechar = '<button type="button" class="btn ghost" data-fechar>Fechar</button>';
     let corpo;
     if (!API) corpo = '<h2>Sua conta</h2><p>A nuvem não está configurada neste site.</p>';
@@ -1352,6 +1353,17 @@
             ${campoSenha('senha_nova', 'Senha nova', 'new-password', true)}
             <p class="erro-form" id="conta-erro" role="alert"></p>
             <div class="acoes"><button class="btn primario" type="submit">Trocar senha</button><button type="button" class="btn ghost" data-acao="conta-modo" data-modo="conta">Cancelar</button></div></form>`
+        : m === 'excluir' ? `<form id="form-excluir" class="form-conta" novalidate>
+            <h3 class="conta-sub">Excluir minha conta</h3>
+            <p>Isso não tem volta. Some para sempre:</p>
+            <ul class="lista-excluir"><li>sua conta e o acesso em todos os aparelhos;</li>
+              <li>${evs.length === 1 ? 'seu evento' : evs.length ? `seus ${evs.length} eventos` : 'seus eventos'}, com convidados, orçamento e tarefas;</li>
+              <li>as respostas dos convidados, e os convites param de abrir;</li>
+              <li>favoritos, avaliações e sugestões.</li></ul>
+            <p class="meta">Fica só o registro dos pagamentos feitos, sem nome nem e-mail. Quer guardar uma cópia antes? <button type="button" class="link-btn" data-acao="baixar-dados">Baixar meus dados</button></p>
+            ${campoSenha('senha', 'Sua senha, para confirmar', 'current-password')}
+            <p class="erro-form" id="conta-erro" role="alert"></p>
+            <div class="acoes"><button class="btn perigo-cheio" type="submit">Excluir minha conta</button><button type="button" class="btn ghost" data-acao="conta-modo" data-modo="conta">Cancelar</button></div></form>`
         : `${evs.length ? `<h3 class="conta-sub">Seus eventos</h3><ul class="conta-evs">${evs.map((ev) => { const [r, c] = ESTADO_EV(ev.id); return `<li><a href="#evento/${esc(ev.id)}" data-fechar>
               <span><strong>${esc(ev.nome || 'Sem nome')}</strong><small>${esc([ev.data ? dataBR(ev.data) : 'sem data', !rascunho(ev.id) ? null : `publicar custa ${precoTxt() || 'a taxa do evento'}`].filter(Boolean).join(' · '))}</small></span>
               <span class="selo-lib selo-${c}">${r}</span></a></li>`; }).join('')}</ul>` : ''}
@@ -1362,6 +1374,11 @@
             <div class="conta-tema"><span>Tema</span><div class="seg-f" role="group" aria-label="Tema">
               <button type="button" data-tema-opcao="auto">Automático</button><button type="button" data-tema-opcao="light">Claro</button><button type="button" data-tema-opcao="dark">Escuro</button></div></div>
             ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Preciso de ajuda com o Giotto Eventi.'))}" target="_blank" rel="noopener">${ic('zap')}Ajuda pelo WhatsApp</a>` : ''}
+          </div>
+          <h3 class="conta-sub">Seus dados</h3>
+          <div class="conta-menu">
+            <button type="button" data-acao="baixar-dados">${ic('baixar')}Baixar meus dados</button>
+            <button type="button" class="perigo" data-acao="conta-modo" data-modo="excluir">${ic('lixo')}Excluir minha conta</button>
           </div>
           <div class="acoes"><button type="button" class="btn" data-acao="esquecer-chave">Sair da conta</button>${fechar}</div>`}`;
     } else if (S.chave) {
@@ -1398,8 +1415,38 @@
     }
     const fs = $('#form-senha');
     if (fs) fs.addEventListener('submit', (e) => { e.preventDefault(); trocarSenha(fs); });
-    if (u && !S.cfg) carregarCfg().then(() => { if (d.open && !$('#form-senha') && S.cfg && S.cfg.whatsapp) abrirConfig(); });
+    const fx = $('#form-excluir');
+    if (fx) { fx.addEventListener('submit', (e) => { e.preventDefault(); excluirConta(fx); }); fx.elements.senha.focus(); }
+    if (u && !S.cfg) carregarCfg().then(() => { if (d.open && !$('#form-senha') && !$('#form-excluir') && S.cfg && S.cfg.whatsapp) abrirConfig(); });
     atualizarSync();
+  }
+  // LGPD: cópia de tudo o que a conta guarda, num arquivo JSON.
+  async function baixarDados() {
+    try {
+      const r = await fetch(`${API}/conta/dados`, { headers: auth(), cache: 'no-store' });
+      if (r.status === 401) { toast('Sua sessão acabou. Entre de novo.'); abrirConfig(); return; }
+      if (!r.ok) throw new Error(r.status);
+      const blob = new Blob([JSON.stringify(await r.json(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `giotto-eventi-meus-dados-${isoLocal(new Date())}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      toast('Arquivo com os seus dados baixado.');
+    } catch { toast('Não consegui baixar agora. Confira a internet e tente de novo.'); }
+  }
+  async function excluirConta(f) {
+    const erro = (t) => { $('#conta-erro').textContent = t; };
+    const senha = f.elements.senha.value;
+    if (!senha) return erro('Digite a sua senha para confirmar.');
+    const b = f.querySelector('[type=submit]'); b.disabled = true; erro('');
+    try {
+      const r = await fetch(`${API}/conta/excluir`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ senha }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { b.disabled = false; return erro(r.status === 401 && j.erro === 'senha incorreta' ? 'Senha incorreta.' : 'Não deu certo agora. Tente de novo.'); }
+      sairConta('Conta excluída. Seus dados foram apagados.', false);
+      location.hash = '#inicio';
+    } catch { b.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
   }
   async function trocarSenha(f) {
     const erro = (t) => { $('#conta-erro').textContent = t; };
@@ -1492,14 +1539,14 @@
       else if (S.inicio) location.hash = '#eventos';
     } catch { btn.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
   }
-  async function sairConta() {
-    const t = S.chave;
+  async function sairConta(aviso = 'Você saiu da conta.', avisarNuvem = true) {
+    const t = avisarNuvem ? S.chave : '';
     S.chave = ''; S.usuario = null; S.contaEv = {}; S.plano = {};
     lsSet(LS.chave, ''); lsSet(LS.usuario, null); lsSet(LS.contaEv, {});
     esquecerEventosDaNuvem(true);
     S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
     if (t && API) fetch(`${API}/conta/sair`, { method: 'POST', headers: { 'X-Chave': t } }).catch(() => {});
-    toast('Você saiu da conta.');
+    toast(aviso);
     $('#config').close(); atualizarSync(); renderTudo();
   }
   async function salvarChave() {
@@ -2253,6 +2300,7 @@
       if (a === 'abrir-config') abrirConfig();
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
+      if (a === 'baixar-dados') baixarDados();
       if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
       if (a === 'conta-modo') abrirConfig(b.dataset.modo);
       if (a === 'plano-paguei') { b.disabled = true; consultarPlano(S.paginaEv, 'avisar'); }
