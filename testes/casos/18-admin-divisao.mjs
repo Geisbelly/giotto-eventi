@@ -41,6 +41,20 @@ export default async function () {
   await p.fill('#adm-busca', 'cliente');
   await p.waitForTimeout(300);
   c.verificar(/Nenhum evento da administração com essa busca/.test(await sec('ev-adm')), 'a busca vale para as duas seções');
+  c.verificar(/Contas de clientes/.test(hoje), 'o indicador de contas da aba Hoje conta só clientes');
+
+  // Contas: clientes e administradores separados
+  await p.click('[data-aba="usuarios"]');
+  await p.waitForSelector('#us-cli');
+  const ucli = await sec('us-cli'), uadm = await sec('us-adm');
+  c.verificar(ucli.includes(cliente.email) && !ucli.includes(adm.email), 'a seção "Contas de clientes" tem só clientes');
+  c.verificar(uadm.includes(adm.email) && /\(você\)/.test(uadm) && !uadm.includes(cliente.email), '"Administradores" tem a conta admin, marcada como "(você)"');
+  await p.click(`[data-papel="${cliente.usuario.id}"]`);
+  c.verificar(await p.waitForFunction((e) => (document.querySelector('[aria-labelledby="us-adm"]') || {}).textContent?.includes(e), cliente.email, { timeout: 5000 }).then(() => true, () => false),
+    '"Tornar admin" passa a conta para Administradores');
+  await p.click(`[data-papel="${cliente.usuario.id}"]`);
+  c.verificar(await p.waitForFunction((e) => (document.querySelector('[aria-labelledby="us-cli"]') || {}).textContent?.includes(e), cliente.email, { timeout: 5000 }).then(() => true, () => false),
+    '"Tirar admin" devolve a conta para os clientes');
   c.verificar(!p.erros.length, `sem erros${p.erros.length ? `: ${p.erros[0]}` : ''}`);
   await p.context().close();
   return c;

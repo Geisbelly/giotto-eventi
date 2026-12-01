@@ -112,7 +112,7 @@
         ${k(brl(r.pagamentos.receita_centavos), 'Recebido', `${r.pagamentos.aprovados} ${r.pagamentos.aprovados === 1 ? 'evento pago' : 'eventos pagos'} · ${brl(r.preco_evento_centavos)} cada`)}
         ${k(r.pagamentos.pendentes, 'Pix a conferir', ls.length ? `mais antigo ${ha(ls[0].atualizado_em)}` : 'tudo em dia', r.pagamentos.pendentes ? 'alerta' : '')}
         ${k(cli.rascunhos, 'Rascunhos de clientes', 'possíveis vendas')}
-        ${k(r.usuarios.total, 'Contas', 'cadastro grátis')}
+        ${k(Math.max(0, r.usuarios.total - (r.usuarios.admins || 0)), 'Contas de clientes', `cadastro grátis${r.usuarios.admins ? ` · ${r.usuarios.admins} ${r.usuarios.admins === 1 ? 'admin' : 'admins'} à parte` : ''}`)}
       </div>
       <section aria-labelledby="pix-tit"><div class="adm-sec-cab"><h2 id="pix-tit">Pix a conferir</h2>
         <p class="fraco">Abra o extrato${r.pix && r.pix.banco ? ` do ${esc(r.pix.banco)}` : ''} e procure o valor e o código do evento (GIOTTO…), que vai na descrição do Pix pago pelo QR ou copia e cola. Achou? Publique.</p></div>
@@ -166,17 +166,26 @@
           <a class="btn" href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Convite</a></td></tr>`).join('') || `<tr><td colspan="7">${esc(vazio)}</td></tr>`}
       </tbody></table></div>`;
   }
+  // Contas: clientes de um lado, administradores do outro (como na aba Eventos).
   function tabUsuarios() {
     const ls = S.usuarios.filter((u) => filtro(`${u.nome} ${u.email}`));
+    const cli = ls.filter((u) => u.papel !== 'admin'), adm = ls.filter((u) => u.papel === 'admin');
+    const sec = (id, titulo, sub, lista, vazio) => `<section class="adm-grupo" aria-labelledby="${id}"><div class="adm-sec-cab">
+        <h2 id="${id}">${titulo} <span class="adm-n adm-n-neutro">${lista.length}</span></h2><p class="fraco">${sub}</p></div>
+      ${tabelaUsuarios(lista, vazio)}</section>`;
+    return sec('us-cli', 'Contas de clientes', 'Quem usa o site para planejar e publicar eventos.', cli, S.busca ? 'Nenhuma conta de cliente com essa busca.' : 'Nenhuma conta de cliente ainda.')
+      + sec('us-adm', 'Administradores', 'Entram neste console. "Tirar admin" passa a conta para os clientes.', adm, S.busca ? 'Nenhum administrador com essa busca.' : 'Nenhum administrador com conta (só a chave antiga).');
+  }
+  function tabelaUsuarios(ls, vazio) {
     return `<div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Conta</th><th>Criada</th><th>Último acesso</th><th>Eventos</th><th>Pago</th><th>Papel</th><th></th></tr></thead><tbody>
-      ${ls.map((u) => `<tr><td><strong>${esc(u.nome)}</strong><br><span class="fraco">${esc(u.email)}</span>${u.bloqueado ? ' <span class="pill nao">bloqueada</span>' : ''}</td>
+      ${ls.map((u) => `<tr><td><strong>${esc(u.nome)}</strong>${u.id === S.eu ? ' <span class="fraco">(você)</span>' : ''}<br><span class="fraco">${esc(u.email)}</span>${u.bloqueado ? ' <span class="pill nao">bloqueada</span>' : ''}</td>
         <td>${esc(dataBR(u.criado_em))}</td><td>${esc(dataBR(u.ultimo_acesso))}</td>
         <td>${u.eventos}${u.ativos ? ` <span class="fraco">(${u.ativos} publ.)</span>` : ''}</td><td>${brl(u.pago_centavos)}</td>
         <td>${u.papel === 'admin' ? '<span class="pill ok">admin</span>' : 'cliente'}</td>
         <td class="adm-acoes"><button class="btn" data-bloquear="${esc(u.id)}" data-v="${u.bloqueado ? '0' : '1'}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
           <button class="btn" data-papel="${esc(u.id)}" data-v="${u.papel === 'admin' ? 'cliente' : 'admin'}">${u.papel === 'admin' ? 'Tirar admin' : 'Tornar admin'}</button>
           <button class="btn" data-senha="${esc(u.id)}">Nova senha</button>
-          ${u.id === S.eu ? '' : `<button class="btn perigo" data-excluir="${esc(u.id)}" data-email="${esc(u.email)}">Excluir conta</button>`}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma conta.</td></tr>'}
+          ${u.id === S.eu ? '' : `<button class="btn perigo" data-excluir="${esc(u.id)}" data-email="${esc(u.email)}">Excluir conta</button>`}</td></tr>`).join('') || `<tr><td colspan="7">${esc(vazio)}</td></tr>`}
       </tbody></table></div>`;
   }
   function tabPagamentos() {
