@@ -158,6 +158,20 @@ Um número de 11 dígitos só é tratado como CPF se os dígitos verificadores c
 
 O QR é desenhado pela biblioteca `qrcode-generator` (MIT), copiada em `assets/vendor/qrcode.js` para ser servida pelo próprio site.
 
+## Páginas do catálogo para o Google
+
+`scripts/paginas_catalogo.py` gera uma página estática para cada espaço e fornecedor (`locais/<id>.html`), mais um índice por categoria (`locais/`) e o `sitemap.xml`. Assim, quem busca "espaço para festa em Palmas" pode chegar ao site. Cada página tem:
+- título e descrição próprios;
+- preço "a partir de", capacidade, o que vem incluso, fotos (versão média), valores, taxas, horários e contato;
+- dados estruturados do Google (`EventVenue` para espaços, `LocalBusiness` para fornecedores), com endereço, faixa de preço e coordenadas;
+- o botão **Ver no Giotto Eventi**, que abre o local dentro do app (`#local/<id>`), e links para outros da mesma categoria.
+
+O rodapé do app tem o link "Espaços e fornecedores", e o console de admin tem `noindex`.
+
+**Mudou algo em `data/`?** Na pasta principal, rode `python3 scripts/paginas_catalogo.py` e faça commit das páginas geradas. O teste `24-paginas-catalogo` avisa se alguma página ficou desatualizada.
+
+**Para o Google achar mais rápido:** no [Google Search Console](https://search.google.com/search-console), adicione a propriedade `https://geisbelly.github.io/giotto-eventi/` e envie o sitemap `sitemap.xml`. O `robots.txt` não é usado: ele só valeria na raiz do domínio.
+
 ## Testes
 
 Os testes de ponta a ponta ficam em `testes/`. Um comando sobe a API (`wrangler dev`) numa pasta temporária, com banco e segredos de teste próprios, sem tocar no seu `.dev.vars` nem no seu banco local. Depois serve o site apontando para essa API e roda os casos no Chromium:
@@ -193,6 +207,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `12-modelo` | "Usar como modelo" copia convite e fornecedores para um rascunho novo, sem dados da festa anterior |
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `23-favoritos-atalho` | logado: barra de baixo e atalho "Meus favoritos" na página inicial; link no topo no computador; visitante sem barra |
+| `24-paginas-catalogo` | uma página por local com os dados atuais, sitemap, dados estruturados, acessível, leva ao app |
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
 | `15-precos` | admin muda a taxa geral e a de um evento (API e console); o Pix cobra a do evento; o valor do evento aparece na opção, no catálogo e no comparar |
 | `16-previsao` | previsão do orçamento com a opção mais barata de cada categoria em aberto; o valor digitado atualiza a linha e a previsão |

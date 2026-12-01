@@ -44,7 +44,9 @@ const site = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript' });
     return res.end(`window.LEP_CONFIG = { apiUrl: 'http://127.0.0.1:${PORTA_API}' };`);
   }
-  const arq = normalize(join(RAIZ, caminho === '/' ? 'index.html' : caminho));
+  let arq = normalize(join(RAIZ, caminho === '/' ? 'index.html' : caminho));
+  // Como o GitHub Pages: pasta serve o index.html dela (ex.: /locais/).
+  if (existsSync(arq) && statSync(arq).isDirectory() && existsSync(join(arq, 'index.html'))) arq = join(arq, 'index.html');
   if (!arq.startsWith(RAIZ) || /[\\/](worker|testes|\.git)[\\/]/.test(arq.slice(RAIZ.length)) || !existsSync(arq) || statSync(arq).isDirectory()) {
     res.writeHead(404); return res.end('não encontrado');
   }

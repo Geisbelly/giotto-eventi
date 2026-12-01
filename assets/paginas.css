@@ -1,0 +1,26 @@
+/* Páginas estáticas do catálogo (locais/*.html), geradas por scripts/paginas_catalogo.py */
+.pl h1 { margin-bottom: 6px; }
+.pl h2 { font-size: 1.15rem; margin: 26px 0 8px; }
+.pl h2 small { color: var(--suave); font-family: var(--texto, inherit); font-size: .85rem; font-weight: 500; }
+.pl-trilha { font-size: .85rem; color: var(--suave); margin-bottom: 10px; }
+.pl-trilha a { color: inherit; }
+.pl-meta { color: var(--suave); margin: 0 0 12px; }
+.pl-preco { font-family: var(--titulo); font-size: 1.6rem; font-weight: 650; margin: 4px 0 14px; }
+.pl-preco small { display: block; font-family: Inter, system-ui, sans-serif; font-size: .85rem; color: var(--suave); font-weight: 400; margin-top: 2px; }
+.pl-cta { margin: 0 0 18px; }
+.pl-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 8px; }
+.pl-fotos figure { margin: 0; }
+.pl-fotos img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--bg-2); display: block; }
+.pl-fotos figcaption { font-size: .78rem; color: var(--suave); margin-top: 4px; }
+.pl-itens { columns: 2 180px; padding-left: 18px; }
+.pl-precos { list-style: none; padding: 0; display: grid; gap: 8px; }
+.pl-precos li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--linha); border-radius: 12px; background: var(--card); }
+.pl-precos span { font-size: .9rem; color: var(--suave); }
+.pl-contatos { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-aviso { font-size: .85rem; color: var(--suave); margin-top: 22px; }
+.pl-plano { margin-top: 24px; padding: 16px 18px; border-radius: 16px; background: var(--ouro-fundo); }
+.pl-plano h2 { margin-top: 0; }
+.pl-plano .btn { margin: 4px 6px 0 0; }
+.pl-rel { list-style: none; padding: 0; display: grid; gap: 6px; }
+.pl-rel small { color: var(--suave); }
+.pl section { scroll-margin-top: 16px; }
