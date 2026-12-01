@@ -73,6 +73,21 @@
     .adm-vazio { padding: 22px; border-radius: var(--raio); border: 1px dashed var(--linha); text-align: center; color: var(--suave); margin: 0; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     @media (max-width: 560px) { .adm-cartao .adm-acoes { width: 100%; } .adm-cartao .adm-acoes .btn { flex: 1 1 auto; } }
+    /* Celular: cada linha das tabelas vira um cartão, com o nome da coluna antes do valor e os botões à vista */
+    @media (max-width: 640px) {
+      .adm-rolar { overflow: visible; }
+      .adm-tabela, .adm-tabela tbody, .adm-tabela tr, .adm-tabela td { display: block; width: 100%; }
+      .adm-tabela { border: 0; background: none; border-radius: 0; overflow: visible; }
+      .adm-tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .adm-tabela tr { background: var(--card); border: 1px solid var(--linha); border-radius: var(--raio); margin-bottom: 10px; padding: 6px 0; }
+      .adm-tabela td { border: 0; padding: 5px 14px 5px 116px; display: flow-root; overflow-wrap: anywhere; }
+      .adm-tabela td::before { content: attr(data-rot); float: left; margin: 2px 0 0 -102px; width: 92px; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); overflow-wrap: normal; }
+      .adm-tabela td[data-rot=""] { padding-left: 14px; }
+      .adm-tabela td[data-rot=""]::before, .adm-tabela td:not([data-rot])::before { content: none; }
+      .adm-tabela td.adm-acoes { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 5px; margin-top: 4px; border-top: 1px solid var(--linha); }
+      .adm-tabela td.adm-acoes::before { content: none; }
+      .adm-tabela td.adm-acoes .btn { flex: 1 1 auto; }
+    }
     #adm-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--tinta); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .9rem; display: none; }
   </style>
 </head>
@@ -86,6 +101,6 @@
   </div>
   <div id="adm-toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="assets/admin.js?v=10"></script>
+  <script src="assets/admin.js?v=11"></script>
 </body>
 </html>

@@ -92,8 +92,19 @@
     const abas = `<nav class="adm-abas" role="tablist">${ABAS.map(([k, r]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${S.aba === k}">${r}${k === 'hoje' && n ? ` <span class="adm-n">${n}</span>` : k === 'sugestoes' && ns ? ` <span class="adm-n">${ns}</span>` : ''}</button>`).join('')}</nav>`;
     const busca = ['eventos', 'usuarios', 'pagamentos', 'sugestoes'].includes(S.aba) ? `<input class="adm-busca" id="adm-busca" type="search" placeholder="Buscar por nome ou e-mail" value="${esc(S.busca)}">` : '';
     $('#adm').innerHTML = abas + busca + ({ hoje, eventos: tabEventos, usuarios: tabUsuarios, pagamentos: tabPagamentos, sugestoes: tabSugestoes }[S.aba])();
+    rotularTabelas();
     const b = $('#adm-busca');
     if (b) { b.addEventListener('input', () => { S.busca = b.value; const p = b.selectionStart; render(); const nb = $('#adm-busca'); nb.focus(); nb.setSelectionRange(p, p); }); }
+  }
+  // No celular, cada linha das tabelas vira um cartão: cada célula leva o nome da coluna (data-rot), que o CSS
+  // mostra antes do valor. A coluna de botões (sem título) fica sem rótulo.
+  function rotularTabelas() {
+    document.querySelectorAll('#adm .adm-tabela').forEach((t) => {
+      const cab = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      t.querySelectorAll('tbody tr').forEach((tr) => {
+        [...tr.children].forEach((td, i) => { if (!td.hasAttribute('colspan')) td.dataset.rot = cab[i] || ''; });
+      });
+    });
   }
   // Hoje: o que precisa de você primeiro (PIX a conferir), depois os números e os últimos eventos.
   function hoje() {
