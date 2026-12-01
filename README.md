@@ -53,6 +53,13 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Segurança
+
+- **HTML próprio do convite:** o organizador pode dar a aparência que quiser, mas o HTML é limpo antes de aparecer (sem scripts, `on…`, `javascript:`, iframes e formulários). O conteúdo limpo é **movido** para a página e o CSS entra como texto (`textContent`). Nada volta a ser lido como HTML, porque isso abriria brecha para código escondido, por exemplo num `<style>` dentro de `<svg>`.
+- **Regra de segurança (CSP)** em todas as páginas: `script-src 'self' https://cdnjs.cloudflare.com`. O navegador só roda scripts do próprio site e do Leaflet; código embutido no HTML (`<script>` no meio da página, `onclick=`, `javascript:`) é bloqueado. Por isso o script do convite fica em `assets/convite.js`. **Não use `onclick` nem `<script>` embutido**: use `addEventListener` num arquivo `.js`.
+- **Senhas erradas:** 8 por e-mail ou 40 por endereço de internet em 15 minutos bloqueiam novas tentativas até a janela acabar (resposta 429). Vale para entrar, trocar senha e excluir conta. A tabela `tentativas` é criada sozinha pela API.
+- **Sessões:** token aleatório de 32 bytes, guardado só como SHA-256, com validade de 30 dias; a API só aceita chamadas do endereço do site (`ORIGENS`).
+
 ## Eventos de cada conta no aparelho
 
 O navegador guarda uma cópia dos eventos para funcionar sem internet. Essa cópia é marcada com a conta dona (`lep.dono.v1`: `u:<id>` ou `chave`):

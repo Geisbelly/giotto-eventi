@@ -128,6 +128,44 @@ async function senhaConfere(senha, guardada) {
   const esp = deB64(h);
   return calc.length === esp.length && crypto.subtle.timingSafeEqual(calc, esp);
 }
+// Limite de senhas erradas: por e-mail (8 em 15 min) e por endereço de internet (40 em 15 min).
+// A tabela é criada aqui mesmo na primeira vez, para não depender de rodar o schema.sql de novo.
+const TENTATIVAS = { e: 8, i: 40 };
+const JANELA_MIN = 15;
+let tabelaTentativas = false;
+async function garantirTentativas(DB) {
+  if (tabelaTentativas) return;
+  await DB.prepare('CREATE TABLE IF NOT EXISTS tentativas (chave TEXT PRIMARY KEY, n INTEGER NOT NULL, ate TEXT NOT NULL)').run();
+  tabelaTentativas = true;
+}
+const chavesTentativa = (req, email) => [`e:${email}`, `i:${req.headers.get('CF-Connecting-IP') || 'local'}`];
+// Minutos que faltam se alguma das chaves passou do limite; 0 se pode tentar.
+async function esperaTentativas(env, chaves) {
+  await garantirTentativas(env.DB);
+  let falta = 0;
+  for (const k of chaves) {
+    const r = await env.DB.prepare('SELECT n, ate FROM tentativas WHERE chave = ?1').bind(k).first();
+    if (r && r.ate > agora() && r.n >= TENTATIVAS[k[0]]) falta = Math.max(falta, Math.ceil((Date.parse(r.ate) - Date.now()) / 60000));
+  }
+  return falta;
+}
+async function errouSenha(env, chaves) {
+  await garantirTentativas(env.DB);
+  const ate = new Date(Date.now() + JANELA_MIN * 60000).toISOString();
+  await env.DB.batch(chaves.map((k) => env.DB.prepare(
+    `INSERT INTO tentativas (chave, n, ate) VALUES (?1, 1, ?2)
+     ON CONFLICT(chave) DO UPDATE SET n = CASE WHEN ate < ?3 THEN 1 ELSE n + 1 END, ate = CASE WHEN ate < ?3 THEN ?2 ELSE ate END`,
+  ).bind(k, ate, agora())));
+}
+async function acertouSenha(env, email) {
+  await garantirTentativas(env.DB);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM tentativas WHERE chave = ?1').bind(`e:${email}`),
+    env.DB.prepare('DELETE FROM tentativas WHERE ate < ?1').bind(agora()),
+  ]);
+}
+const muitasTentativas = (min, h) => json({ erro: 'muitas tentativas', minutos: min }, 429, { ...h, 'Retry-After': String(min * 60) });
+
 async function criarSessao(env, usuarioId) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const expira = new Date(Date.now() + SESSAO_DIAS * 864e5).toISOString();
@@ -283,8 +321,12 @@ async function rotasConta(req, env, partes, h, quem) {
     const { d, erro, status } = await lerJson(req);
     if (erro) return json({ erro }, status, h);
     const email = String(d.email || '').trim().toLowerCase();
+    const chaves = chavesTentativa(req, email);
+    const espera = await esperaTentativas(env, chaves);
+    if (espera) return muitasTentativas(espera, h);
     const u = await env.DB.prepare('SELECT * FROM usuarios WHERE email = ?1').bind(email).first();
-    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) return json({ erro: 'e-mail ou senha incorretos' }, 401, h);
+    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) { await errouSenha(env, chaves); return json({ erro: 'e-mail ou senha incorretos' }, 401, h); }
+    await acertouSenha(env, email);
     if (u.bloqueado) return json({ erro: 'conta bloqueada' }, 403, h);
     // E-mail que entrou depois em ADMIN_EMAILS vira admin no próximo login.
     if (u.papel !== 'admin' && adminEmails(env).includes(email)) {
@@ -323,7 +365,10 @@ async function rotasConta(req, env, partes, h, quem) {
     const { d, erro, status } = await lerJson(req);
     if (erro) return json({ erro }, status, h);
     const u = await env.DB.prepare('SELECT senha FROM usuarios WHERE id = ?1').bind(quem.id).first();
-    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) return json({ erro: 'senha incorreta' }, 401, h);
+    const chaves = chavesTentativa(req, quem.email);
+    const espera = await esperaTentativas(env, chaves);
+    if (espera) return muitasTentativas(espera, h);
+    if (!u || !(await senhaConfere(String(d.senha || ''), u.senha))) { await errouSenha(env, chaves); return json({ erro: 'senha incorreta' }, 401, h); }
     return json({ ok: true, ...(await apagarConta(env.DB, quem.id)) }, 200, h);
   }
   if (req.method === 'PUT' && partes.length === 1) {
@@ -337,7 +382,11 @@ async function rotasConta(req, env, partes, h, quem) {
       const nova = String(d.senha_nova);
       if (nova.length < 8 || nova.length > 200) return json({ erro: 'a senha precisa ter pelo menos 8 caracteres' }, 400, h);
       const u = await env.DB.prepare('SELECT senha FROM usuarios WHERE id = ?1').bind(quem.id).first();
-      if (!(await senhaConfere(String(d.senha_atual || ''), u.senha))) return json({ erro: 'senha atual incorreta' }, 401, h);
+      const chaves = chavesTentativa(req, quem.email);
+      const espera = await esperaTentativas(env, chaves);
+      if (espera) return muitasTentativas(espera, h);
+      if (!(await senhaConfere(String(d.senha_atual || ''), u.senha))) { await errouSenha(env, chaves); return json({ erro: 'senha atual incorreta' }, 401, h); }
+      await acertouSenha(env, quem.email);
       // Troca a senha e derruba as outras sessões.
       await env.DB.batch([
         env.DB.prepare('UPDATE usuarios SET senha = ?1 WHERE id = ?2').bind(await hashSenha(nova, env), quem.id),

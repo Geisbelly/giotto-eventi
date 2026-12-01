@@ -1479,6 +1479,7 @@
     try {
       const r = await fetch(`${API}/conta/excluir`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ senha }) });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 429) { b.disabled = false; return erro(esperaTxt(j)); }
       if (!r.ok) { b.disabled = false; return erro(r.status === 401 && j.erro === 'senha incorreta' ? 'Senha incorreta.' : 'Não deu certo agora. Tente de novo.'); }
       sairConta('Conta excluída. Seus dados foram apagados.', false);
       location.hash = '#inicio';
@@ -1492,6 +1493,7 @@
     try {
       const r = await fetch(`${API}/conta`, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ senha_atual: atual, senha_nova: nova }) });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 429) { b.disabled = false; return erro(esperaTxt(j)); }
       if (!r.ok) { b.disabled = false; return erro(j.erro === 'senha atual incorreta' ? 'A senha atual está incorreta.' : 'Não deu certo agora. Tente de novo.'); }
       toast('Senha trocada.'); abrirConfig();
     } catch { b.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
@@ -1551,6 +1553,7 @@
     await Promise.all([carregarRemoto(), carregarEventos()]);
     renderTudo();
   }
+  const esperaTxt = (j) => `Muitas tentativas com senha errada. Espere ${j.minutos || 15} ${Number(j.minutos) === 1 ? 'minuto' : 'minutos'} e tente de novo.`;
   async function entrarConta(f) {
     const modo = f.dataset.modo;
     const g = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
@@ -1565,6 +1568,7 @@
         body: JSON.stringify({ nome: g('nome'), email: g('email'), senha: f.elements.senha.value }),
       });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 429) { btn.disabled = false; return erro(esperaTxt(j)); }
       if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
       S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null };
       lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);

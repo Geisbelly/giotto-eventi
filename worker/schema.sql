@@ -69,3 +69,11 @@ CREATE TABLE IF NOT EXISTS visitas_usuario (
   atualizado_em TEXT NOT NULL,
   PRIMARY KEY (usuario_id, local_id)
 );
+
+-- Senhas erradas por e-mail ('e:...') e por endereço de internet ('i:...'), numa janela de 15 minutos.
+-- A API também cria esta tabela sozinha na primeira vez que precisa.
+CREATE TABLE IF NOT EXISTS tentativas (
+  chave TEXT PRIMARY KEY,
+  n INTEGER NOT NULL,
+  ate TEXT NOT NULL
+);
