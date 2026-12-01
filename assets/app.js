@@ -1553,6 +1553,10 @@
     S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
     await Promise.all([carregarRemoto(), carregarEventos()]);
     renderTudo();
+    // Veio por um link de "organizar junto" antes de entrar: aceita agora e leva direto ao evento.
+    let pend = null; try { pend = sessionStorage.getItem(ORG_PENDENTE); } catch { /* sem armazenamento */ }
+    if (pend) { await aceitarOrg(pend); return true; }
+    return false;
   }
   const esperaTxt = (j) => `Muitas tentativas com senha errada. Espere ${j.minutos || 15} ${Number(j.minutos) === 1 ? 'minuto' : 'minutos'} e tente de novo.`;
   async function entrarConta(f) {
@@ -1575,7 +1579,7 @@
       lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);
       // Eventos guardados neste aparelho por outra conta não vão para esta; os da mesma conta (ainda não enviados) ficam.
       conferirDono();
-      await depoisDeEntrar(modo === 'criar' ? `Conta criada. Bem-vinda(o), ${primeiroNome()}!` : `Olá, ${primeiroNome()}!`);
+      if (await depoisDeEntrar(modo === 'criar' ? `Conta criada. Bem-vinda(o), ${primeiroNome()}!` : `Olá, ${primeiroNome()}!`)) return;
       if (modo === 'criar' && !eventosAtivos().length) abrirConfig('primeiro');
       else if (S.inicio) location.hash = '#eventos';
     } catch { btn.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
@@ -2346,6 +2350,14 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'org-link' && S.paginaEv) orgCriarLink(S.paginaEv);
+      if (a === 'org-link-copiar') { const i = $('[data-org-link-txt]'); if (i) copiar(i.value, 'Link copiado. Mande para quem vai organizar com você.'); }
+      if (a === 'org-link-cancelar' && S.paginaEv) {
+        const id = S.paginaEv;
+        if (confirm('Cancelar todos os links de "organizar junto" que você já mandou? Quem ainda não abriu não consegue mais entrar. Quem já entrou continua.')) {
+          orgPedido(id, '/link/cancelar', {}).then(({ r }) => { if (!r.ok) { toast('Não deu certo agora.'); return; } S.org[id] = { ...S.org[id], link: null }; $('#pg-org').innerHTML = orgHtml(id); toast('Links cancelados.'); });
+        }
+      }
       if (a === 'org-tirar' && S.paginaEv) {
         const id = S.paginaEv; const p = ((S.org || {})[id] || { lista: [] }).lista.find((x) => x.id === b.dataset.uid);
         if (p && confirm(`Tirar ${p.nome || p.email} da organização deste evento? O evento some da conta dessa pessoa.`)) {
@@ -4941,7 +4953,17 @@
           <button class="btn primario" type="submit">${ic('mais')}Adicionar</button>
           <p class="erro-form" role="alert" data-org-erro></p>
           <p class="ajuda">A pessoa precisa ter uma conta no Giotto Eventi (criar conta é grátis). Depois de adicionada, o evento aparece em Meus eventos dela.</p>
-        </form>`
+        </form>
+        <div class="org-link">
+          <p class="org-ou">ou</p>
+          ${o.link ? `<label class="campo"><span>Link para organizar junto (vale ${o.link.dias} dias)</span><input readonly value="${esc(o.link.url)}" data-org-link-txt></label>
+            <div class="acoes-linha"><button type="button" class="btn" data-acao="org-link-copiar">${ic('copiar')}Copiar link</button>
+              <a class="btn zap" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Vamos organizar a festa juntos no Giotto Eventi? Abra este link e entre na sua conta (ou crie uma grátis): ${o.link.url}`)}">${ic('zap')}Mandar no WhatsApp</a></div>
+            <p class="ajuda">Quem abrir o link e entrar na conta passa a organizar o evento. Mande só para quem você quer junto.</p>`
+          : `<button type="button" class="btn" data-acao="org-link">${ic('zap')}Chamar por link</button>
+            <p class="ajuda">Para quem ainda não tem conta: a pessoa abre o link, cria a conta grátis e já entra na organização.</p>`}
+          <button type="button" class="link-btn" data-acao="org-link-cancelar">Cancelar links já enviados</button>
+        </div>`
         : `<button type="button" class="btn" data-acao="org-sair">Sair deste evento</button>`}`;
   }
   async function carregarOrg(id, forcar) {
@@ -4958,6 +4980,39 @@
   async function orgPedido(id, caminho, corpo) {
     const r = await fetch(`${API}/organizadores/${encodeURIComponent(id)}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(corpo) });
     return { r, j: await r.json().catch(() => ({})) };
+  }
+  // Link de "organizar junto": cria, cancela e aceita (quem abre #organizar/<código>).
+  async function orgCriarLink(id) {
+    try {
+      const { r, j } = await orgPedido(id, '/link', {});
+      if (!r.ok) { toast('Não consegui criar o link agora.'); return; }
+      const u = new URL(location.href); u.search = ''; u.hash = `#organizar/${j.token}`;
+      S.org[id] = { ...S.org[id], link: { url: u.toString(), dias: j.dias || 7 } };
+      $('#pg-org').innerHTML = orgHtml(id);
+    } catch { toast('Sem conexão agora.'); }
+  }
+  const ORG_PENDENTE = 'lep.org.pendente';
+  async function aceitarOrg(token) {
+    history.replaceState(null, '', location.pathname + location.search + '#eventos');
+    if (!S.chave || !S.usuario) {
+      try { sessionStorage.setItem(ORG_PENDENTE, token); } catch { /* sem armazenamento: pede de novo o link */ }
+      toast('Para organizar o evento junto, entre na sua conta ou crie uma grátis.');
+      abrirConfig('criar');
+      return;
+    }
+    try { sessionStorage.removeItem(ORG_PENDENTE); } catch { /* ok */ }
+    try {
+      const r = await fetch(`${API}/organizar/aceitar`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ token }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(r.status === 410 || r.status === 404 ? 'Este link expirou ou foi cancelado. Peça um link novo para quem criou o evento.'
+          : j.erro === 'limite de pessoas' ? 'Este evento já tem o máximo de pessoas organizando.' : 'Não consegui aceitar o convite agora.');
+        rota(); return;
+      }
+      await carregarEventos();
+      location.hash = `#evento/${j.evento}`;
+      toast(j.ja ? `Você já organiza "${j.nome}".` : `Pronto! Agora você organiza "${j.nome}" junto.`);
+    } catch { toast('Sem conexão agora. Abra o link de novo.'); }
   }
   async function orgAdicionar(f) {
     const id = f.dataset.orgForm, email = f.elements.email.value.trim();
@@ -5197,6 +5252,8 @@
     const antes = `${S.secao}|${S.paginaEv}|${S.inicio}`;
     let m;
     // Visitante sem conta, sem endereço: abre a página inicial. Com conta, o catálogo.
+    const conviteOrg = h.match(/^organizar\/([A-Za-z0-9_-]{16,64})$/);
+    if (conviteOrg && API) { aceitarOrg(conviteOrg[1]); return; }
     S.inicio = h === 'inicio' || (!h && !S.chave && !!API);
     if (S.inicio) S.paginaEv = null;
     else if ((m = h.match(/^evento\/(.+)$/))) { mudarSecao('eventos'); S.paginaEv = m[1]; }

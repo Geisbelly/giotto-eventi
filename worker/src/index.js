@@ -26,6 +26,9 @@
 //   GET  /organizadores/:evento          -> quem organiza (dono e convidados a organizar); só para quem organiza
 //   POST /organizadores/:evento          -> { email } o dono adiciona outra conta (até 5)
 //   POST /organizadores/:evento/remover  -> { usuario_id } o dono tira alguém; quem foi adicionado pode sair
+//   POST /organizadores/:evento/link     -> o dono cria um link de convite (vale 7 dias; guarda só o SHA-256 do código)
+//   POST /organizadores/:evento/link/cancelar -> o dono invalida todos os links do evento
+//   POST /organizar/aceitar              -> { token } quem abriu o link (com conta) passa a organizar junto
 //
 // Pagamento por evento (PIX manual: o organizador paga e avisa, o admin confere e libera)
 //   POST /pagamentos/aviso     -> { evento, nota? } "já paguei" (fica pendente no console)
@@ -228,6 +231,14 @@ async function garantirOrganizadores(DB) {
   tabelaOrganizadores = true;
 }
 const MAX_ORGANIZADORES = 5;
+const LINK_ORG_DIAS = 7;
+let tabelaConvitesOrg = false;
+async function garantirConvitesOrg(DB) {
+  if (tabelaConvitesOrg) return;
+  await DB.prepare('CREATE TABLE IF NOT EXISTS convites_org (token TEXT PRIMARY KEY, evento_id TEXT NOT NULL, criado_em TEXT NOT NULL, expira_em TEXT NOT NULL)').run();
+  await DB.prepare('CREATE INDEX IF NOT EXISTS convites_org_evento ON convites_org (evento_id)').run();
+  tabelaConvitesOrg = true;
+}
 async function contaEvento(env, id) {
   const c = await env.DB.prepare('SELECT * FROM eventos_conta WHERE evento_id = ?1').bind(id).first();
   if (c) {
@@ -312,10 +323,12 @@ async function gravarRegistro(env, col, id, dados) {
 async function apagarConta(DB, id) {
   const evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
   await garantirOrganizadores(DB);
+  await garantirConvitesOrg(DB);
   const r = await DB.batch([
     DB.prepare(`DELETE FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(id),
     DB.prepare(`DELETE FROM registros WHERE colecao = 'eventos' AND id IN (${evs})`).bind(id),
     DB.prepare(`DELETE FROM organizadores WHERE evento_id IN (${evs}) OR usuario_id = ?1`).bind(id),
+    DB.prepare(`DELETE FROM convites_org WHERE evento_id IN (${evs})`).bind(id),
     DB.prepare('DELETE FROM eventos_conta WHERE usuario_id = ?1').bind(id),
     DB.prepare('DELETE FROM visitas_usuario WHERE usuario_id = ?1').bind(id),
     DB.prepare("DELETE FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(id),
@@ -452,6 +465,23 @@ async function rotasOrganizadores(req, env, partes, h, quem) {
     await DB.prepare('INSERT OR IGNORE INTO organizadores (evento_id, usuario_id, criado_em) VALUES (?1, ?2, ?3)').bind(evId, u.id, agora()).run();
     return json({ ok: true, organizadores: await lista() }, 201, h);
   }
+  if (req.method === 'POST' && partes.length === 3 && partes[2] === 'link') {
+    if (!dono) return json({ erro: 'só quem criou o evento chama pessoas' }, 403, h);
+    await garantirConvitesOrg(DB);
+    const token = b64url(crypto.getRandomValues(new Uint8Array(18)));
+    const expira = new Date(Date.now() + LINK_ORG_DIAS * 864e5).toISOString();
+    await DB.batch([
+      DB.prepare('DELETE FROM convites_org WHERE expira_em < ?1').bind(agora()),
+      DB.prepare('INSERT INTO convites_org (token, evento_id, criado_em, expira_em) VALUES (?1, ?2, ?3, ?4)').bind(hex(await sha256(token)), evId, agora(), expira),
+    ]);
+    return json({ token, expira_em: expira, dias: LINK_ORG_DIAS }, 201, h);
+  }
+  if (req.method === 'POST' && partes.length === 4 && partes[2] === 'link' && partes[3] === 'cancelar') {
+    if (!dono) return json({ erro: 'só quem criou o evento cancela os links' }, 403, h);
+    await garantirConvitesOrg(DB);
+    await DB.prepare('DELETE FROM convites_org WHERE evento_id = ?1').bind(evId).run();
+    return json({ ok: true }, 200, h);
+  }
   if (req.method === 'POST' && partes.length === 3 && partes[2] === 'remover') {
     const alvo = String(d.usuario_id || '');
     if (!dono && alvo !== quem.id) return json({ erro: 'só quem criou o evento tira outras pessoas' }, 403, h);
@@ -460,6 +490,26 @@ async function rotasOrganizadores(req, env, partes, h, quem) {
     return json({ ok: true, organizadores: alvo === quem.id ? [] : await lista() }, 200, h);
   }
   return json({ erro: 'não encontrado' }, 404, h);
+}
+
+// Aceitar o link de "organizar junto": quem abriu, já com conta, entra na organização do evento.
+async function rotaAceitarOrg(req, env, h, quem) {
+  if (!quem || quem.tipo !== 'usuario') return json({ erro: 'entre na sua conta' }, 401, h);
+  const { d, erro, status } = await lerJson(req);
+  if (erro) return json({ erro }, status, h);
+  const token = String(d.token || '');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return json({ erro: 'link inválido' }, 400, h);
+  await garantirConvitesOrg(env.DB);
+  const c = await env.DB.prepare('SELECT evento_id, expira_em FROM convites_org WHERE token = ?1').bind(hex(await sha256(token))).first();
+  if (!c || c.expira_em < agora()) return json({ erro: 'link expirado' }, 410, h);
+  const conta = await contaEvento(env, c.evento_id);
+  const ev = await registro(env, 'eventos', c.evento_id);
+  if (!conta || !ev || ev.removido) return json({ erro: 'evento não encontrado' }, 404, h);
+  const nome = String(ev.nome || 'Evento');
+  if (conta.usuario_id === quem.id || (conta.colabs || []).includes(quem.id)) return json({ ok: true, evento: c.evento_id, nome, ja: true }, 200, h);
+  if ((conta.colabs || []).length >= MAX_ORGANIZADORES) return json({ erro: 'limite de pessoas', max: MAX_ORGANIZADORES }, 409, h);
+  await env.DB.prepare('INSERT OR IGNORE INTO organizadores (evento_id, usuario_id, criado_em) VALUES (?1, ?2, ?3)').bind(c.evento_id, quem.id, agora()).run();
+  return json({ ok: true, evento: c.evento_id, nome }, 201, h);
 }
 
 // PIX manual: o organizador paga pela chave PIX e avisa; o admin confere no banco e libera no console.
@@ -846,6 +896,7 @@ export default {
       if (partes[0] === 'conta') return await rotasConta(req, env, partes, h, quem);
       if (partes[0] === 'pagamentos') return await rotasPagamento(req, env, partes, h, quem);
       if (partes[0] === 'organizadores') return await rotasOrganizadores(req, env, partes, h, quem);
+      if (req.method === 'POST' && partes[0] === 'organizar' && partes[1] === 'aceitar' && partes.length === 2) return await rotaAceitarOrg(req, env, h, quem);
       if (partes[0] === 'admin') return await rotasAdmin(req, env, partes, h, quem);
       if (req.method === 'POST' && partes[0] === 'sugestoes' && partes.length === 1) return await rotaSugestao(req, env, h, quem);
       if (partes[0] === 'visitas') return await rotasVisitas(req, env, partes, h, quem);

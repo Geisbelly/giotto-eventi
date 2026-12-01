@@ -86,3 +86,12 @@ CREATE TABLE IF NOT EXISTS organizadores (
   PRIMARY KEY (evento_id, usuario_id)
 );
 CREATE INDEX IF NOT EXISTS organizadores_usuario ON organizadores (usuario_id);
+
+-- Links de "organizar junto" (só o SHA-256 do código, vale 7 dias). A API também cria esta tabela sozinha.
+CREATE TABLE IF NOT EXISTS convites_org (
+  token TEXT PRIMARY KEY,
+  evento_id TEXT NOT NULL,
+  criado_em TEXT NOT NULL,
+  expira_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS convites_org_evento ON convites_org (evento_id);

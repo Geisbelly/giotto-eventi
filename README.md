@@ -103,6 +103,11 @@ No Resumo do evento, a seção **Quem organiza** permite que quem criou o evento
 - Na API, a tabela `organizadores` (criada sozinha) entra em `gereEvento`. Todas as regras de acesso valem para quem organiza junto, e só para essa pessoa.
 - Rotas: `GET/POST /organizadores/:evento` e `POST /organizadores/:evento/remover`.
 - Ao excluir uma conta, as participações dela também somem.
+- **Por link:** em vez do e-mail, quem criou pode tocar em **Chamar por link** e mandar pelo WhatsApp. Quem abre `#organizar/<código>` entra na conta (ou cria uma na hora) e já cai no evento.
+  - O link vale 7 dias e pode ser usado por mais de uma pessoa, até o limite de 5.
+  - **Cancelar links já enviados** invalida todos os links do evento; quem já entrou continua.
+  - A API guarda só o SHA-256 do código (tabela `convites_org`, criada sozinha).
+  - Rotas: `POST /organizadores/:evento/link`, `POST /organizadores/:evento/link/cancelar` e `POST /organizar/aceitar`.
 
 ## Presentes: desmarcar e liberar
 
@@ -169,6 +174,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `10-presentes` | convidado desmarca o presente antes e depois de confirmar; quem organiza libera uma reserva |
 | `11-organizar-junto` | dono adiciona e tira quem organiza junto; quem não foi adicionado não lê nem grava; sair; excluir conta |
 | `12-modelo` | "Usar como modelo" copia convite e fornecedores para um rascunho novo, sem dados da festa anterior |
+| `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 
