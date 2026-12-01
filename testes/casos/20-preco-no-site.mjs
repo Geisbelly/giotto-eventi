@@ -1,5 +1,6 @@
 // A taxa que o admin muda aparece em todo o site, inclusive na página inicial (que antes tinha R$ 29,90 fixo
-// e só buscava o preço ao abrir o formulário de conta). E o rodapé fica centralizado em todas as telas.
+// e só buscava o preço ao abrir o formulário de conta). E o rodapé fica centralizado em todas as telas,
+// inclusive nas páginas de Termos e Privacidade.
 import { caso, pagina, entrar, admin, novaConta, novoEvento, ate, SITE } from '../lib.mjs';
 
 const precos = (p) => p.evaluate(() => [...document.querySelectorAll('[data-preco]')].map((el) => el.textContent.replace(/\s+/g, ' ').trim()));
@@ -30,6 +31,10 @@ export default async function () {
   c.verificar(await alinh() === 'center', 'rodapé centralizado no catálogo');
   const centro = await v.evaluate(() => { const p = document.querySelector('.rodape-links'); const r = p.getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - document.documentElement.clientWidth / 2); });
   c.verificar(centro < 4, 'a linha dos links do rodapé fica no meio da tela');
+  for (const pg of ['termos.html', 'privacidade.html']) {
+    await v.goto(SITE + pg); await v.waitForTimeout(300);
+    c.verificar(await v.evaluate(() => getComputedStyle(document.querySelector('.doc-pe')).textAlign) === 'center', `rodapé centralizado em ${pg}`);
+  }
   await v.context().close();
 
   // Logado: lista de eventos e tela de publicar usam a taxa atual
