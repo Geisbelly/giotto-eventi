@@ -67,3 +67,14 @@ export function caso(nome) {
   r.verificar = (cond, msg) => { if (cond) r.ok++; else r.falhas.push(msg); console.log(`   ${cond ? '✓' : '✗'} ${msg}`); };
   return r;
 }
+
+// Espera uma condição (assíncrona) ficar verdadeira, consultando a cada meio segundo. Evita esperas fixas,
+// que passam numa máquina rápida e falham numa lenta (como a do GitHub).
+export async function ate(cond, ms = 15000) {
+  const fim = Date.now() + ms;
+  for (;;) {
+    if (await cond()) return true;
+    if (Date.now() > fim) return false;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+}

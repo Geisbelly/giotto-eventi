@@ -1,5 +1,5 @@
 // Eventos de uma conta não podem aparecer para outra no mesmo aparelho (cópia guardada no navegador).
-import { caso, pagina, entrar, api, admin, novaConta, novoEvento, browser, SITE, SENHA } from '../lib.mjs';
+import { caso, pagina, entrar, api, admin, novaConta, novoEvento, browser, ate, SITE, SENHA } from '../lib.mjs';
 
 const nomes = (p) => p.evaluate(() => [...document.querySelectorAll('#lista .ev-card .ev-tit strong')].map((h) => h.textContent.trim()));
 const SEGREDO = 'Festa secreta da Ana';
@@ -72,7 +72,8 @@ export default async function () {
       localStorage.setItem('lep.chave', JSON.stringify(b.token)); localStorage.setItem('lep.usuario', JSON.stringify(b.usuario));
     }, [bia, ev]);
     await p.goto(SITE + '#eventos'); await p.reload(); await p.waitForTimeout(2500);
-    c.verificar((await api('/dados/eventos', { chave: bia.token })).j.some((x) => x.id === ev), 'evento criado sem internet pela própria Bia sobe para a conta dela');
+    const subiu = await ate(async () => (await api('/dados/eventos', { chave: bia.token })).j.some((x) => x.id === ev));
+    c.verificar(subiu, 'evento criado sem internet pela própria Bia sobe para a conta dela');
     await p.context().close();
   }
 
