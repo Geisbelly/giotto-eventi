@@ -2422,11 +2422,17 @@
         v = numDe(v);
         if (v == null && t.value.trim()) { toast('Não entendi o valor. Use números, ex.: 1.500'); t.value = ''; }
       }
+      if (t.dataset.evc === 'convite.cor') {
+        const h = hexCor(v);
+        if (!h) { toast('Não entendi a cor. Use o código hexadecimal, ex.: #357d31'); t.value = hexCor(ev.convite.cor) || COR_PADRAO; return; }
+        v = h;
+      }
+      if (t.dataset.evc === 'convite.estilo' && v === 'personalizada' && !hexCor(ev.convite.cor)) ev.convite.cor = COR_PADRAO;
       if (t.dataset.evc === 'convite.abertura.html' && String(v).length > 60000) { toast('O HTML da abertura passou de 60.000 caracteres. Use links para as imagens.'); return; }
       if (t.dataset.evc === 'convite.modelo_html' && String(v).length > 200000) { toast('O HTML passou de 200.000 caracteres. Tire imagens embutidas e use links.'); return; }
       setCaminho(ev, t.dataset.evc, v);
       // Mudar a categoria muda o agrupamento do orçamento: redesenha a página.
-      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || t.dataset.evc === 'convite.abertura.tipo' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
+      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || t.dataset.evc === 'convite.abertura.tipo' || t.dataset.evc === 'convite.cor' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
       salvarEvento(ev, { render: estrutura });
       if (!estrutura && /^(itens_festa\.|mesas$|pessoas_mesa$)/.test(t.dataset.evc)) { const it = $('#itens-corpo'); if (it) it.innerHTML = itensHtml(ev); }
       if (!estrutura) {
@@ -3169,7 +3175,14 @@
     return rota;
   }
   const linhasAviso = (t) => String(t || '').split('\n').map((x) => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
-  const ESTILOS_CONV = [['ouro', 'Dourado'], ['rosa', 'Rosa'], ['azul', 'Azul'], ['verde', 'Verde'], ['lilas', 'Lilás'], ['sol', 'Laranja']];
+  const ESTILOS_CONV = [['ouro', 'Dourado'], ['rosa', 'Rosa'], ['azul', 'Azul'], ['verde', 'Verde'], ['lilas', 'Lilás'], ['sol', 'Laranja'], ['personalizada', 'Escolher a cor…']];
+  // Cor livre do convite: #rgb ou #rrggbb (com ou sem #). Devolve #rrggbb em minúsculas, ou '' se não for uma cor.
+  const COR_PADRAO = '#357d31';
+  function hexCor(v) {
+    let h = String(v || '').trim().replace(/^#/, '').toLowerCase();
+    if (/^[0-9a-f]{3}$/.test(h)) h = h.replace(/./g, '$&$&');
+    return /^[0-9a-f]{6}$/.test(h) ? `#${h}` : '';
+  }
   const RESP = [['sim', 'Confirmado'], ['talvez', 'Talvez'], ['nao', 'Não vai']];
   const respRot = (k) => (RESP.find((x) => x[0] === k) || [, 'Sem resposta'])[1];
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -3594,6 +3607,10 @@
           <label class="campo"><span>Nome do local</span><input data-evc="convite.local_nome" maxlength="120" value="${esc(cv.local_nome || '')}" placeholder="${esc((auto && auto.nome) || 'Espaço escolhido')}"></label>
           <label class="campo"><span>Endereço</span><input data-evc="convite.endereco" maxlength="200" value="${esc(cv.endereco || '')}" placeholder="${esc((auto && auto.endereco) || 'Quadra, alameda, lote')}"></label>
           <label class="campo"><span>Cores</span><select data-evc="convite.estilo">${ESTILOS_CONV.map(([k, r]) => `<option value="${k}" ${k === (cv.estilo || 'ouro') ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+          ${cv.estilo === 'personalizada' ? `<div class="campo cor-livre"><span id="cor-livre-rot">Cor do convite</span><div class="cor-linha" role="group" aria-labelledby="cor-livre-rot">
+            <input type="color" data-evc="convite.cor" value="${esc(hexCor(cv.cor) || COR_PADRAO)}" aria-label="Escolher a cor no seletor">
+            <input data-evc="convite.cor" maxlength="7" value="${esc(hexCor(cv.cor) || COR_PADRAO)}" placeholder="${COR_PADRAO}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Código da cor (hexadecimal, ex.: ${COR_PADRAO})"></div>
+            <small class="meta">Botões, detalhes e a abertura do convite usam esta cor; os tons claros e escuros saem dela.</small></div>` : ''}
         </div>
         <p class="ajuda">Data, horário e tema vêm do evento (botão Editar). O local vem do espaço escolhido em Fornecedores, se você não preencher aqui. O prazo de confirmação fica na aba Convidados.</p>
       </details>

@@ -2245,3 +2245,9 @@ body[data-modo="inicio"] { padding-bottom: 0; }
   .ed-rodape .perigo, .ed-rodape .ev-dup { padding-left: 10px; padding-right: 10px; }
   .ed-rodape .btn { padding-left: 12px; padding-right: 12px; }
 }
+
+/* Cor livre do convite: seletor + código hexadecimal */
+.cor-livre { display: grid; gap: 6px; }
+.cor-linha { display: flex; gap: 8px; align-items: center; }
+.cor-linha input[type="color"] { flex: none; width: 52px; height: 42px; padding: 3px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); cursor: pointer; }
+.cor-linha input:not([type="color"]) { width: 9.5em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: lowercase; }

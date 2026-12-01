@@ -10,7 +10,26 @@
   const app = document.getElementById('app');
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-  const ESTILOS = ['ouro', 'rosa', 'azul', 'verde', 'lilas', 'sol'];
+  const ESTILOS = ['ouro', 'rosa', 'azul', 'verde', 'lilas', 'sol', 'personalizada'];
+  /* Cor livre do convite (convite.estilo = 'personalizada', convite.cor = '#rrggbb'): a partir de uma cor só, monta
+     os tons do convite. O tom escuro (títulos) e o do botão (texto branco) escurecem até ter contraste de leitura. */
+  function paletaCor(hex) {
+    let h = String(hex || '').trim().replace(/^#/, '').toLowerCase();
+    if (/^[0-9a-f]{3}$/.test(h)) h = h.replace(/./g, '$&$&');
+    if (!/^[0-9a-f]{6}$/.test(h)) return null;
+    const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (c, alvo, t) => c.map((x) => Math.round(x + (alvo - x) * t));
+    const hx = (c) => '#' + c.map((x) => x.toString(16).padStart(2, '0')).join('');
+    const lum = (c) => { const l = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+    const contraste = (c) => 1.05 / (lum(c) + .05);
+    const escurecer = (c, min, t0) => { let t = t0; while (t < .92 && contraste(mix(c, 0, t)) < min) t += .04; return mix(c, 0, t); };
+    return { '--cor': hx(rgb), '--cor-escura': hx(escurecer(rgb, 5.5, .22)), '--cor-botao': hx(escurecer(rgb, 4.6, .06)),
+      '--cor-fundo': hx(mix(rgb, 255, .86)), '--bg': hx(mix(rgb, 255, .92)) };
+  }
+  function aplicarCor(cv) {
+    const p = cv.estilo === 'personalizada' ? paletaCor(cv.cor) : null;
+    ['--cor', '--cor-escura', '--cor-botao', '--cor-fundo', '--bg'].forEach((k) => (p ? document.body.style.setProperty(k, p[k]) : document.body.style.removeProperty(k)));
+  }
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const urlOk = (u) => /^https?:\/\//i.test(String(u || ''));
   const dataLocal = (iso) => { const [a, m, d] = String(iso).split('-').map(Number); return new Date(a, m - 1, d); };
@@ -958,17 +977,17 @@
         .abrindo .festa-alvo .placa { animation: none; transform: scale(1.12); transition: transform .5s ease; }`;
     } else if (tipo === 'gol') {
       // Gol: a bola é chutada, entra na rede (GOL! e confete), o envelope sai do gol e o toque abre o convite.
-      // Envelope sempre verde, como o gramado (o cartão de dentro usa as cores do convite).
+      // Tudo segue a cor do convite: gramado, trave, envelope, frases, cartão e confete.
       // Tudo em CSS; o palco tem proporção de celular (9:16) e as medidas são relativas a ele (cqw/cqh).
       dur = 1700;
       const confGol = Array.from({ length: 22 }, (_, i) => {
-        const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = ['#2f7a2f', '#8fc25a', '#ffffff', '#f6c945', '#4f9d3e'];
+        const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = [cor, escura, '#ffffff', fundo, `color-mix(in srgb, ${cor} 55%, white)`];
         return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}cqw;--y:${(Math.sin(a * Math.PI / 180) * r * .8 - 10).toFixed(1)}cqw;--r:${(i * 47) % 360 - 180}deg;--d:${(i % 4) * 30}ms;background:${cores[i % cores.length]}"></i>`;
       }).join('');
       corpo = `<div class="gol-campo"><div class="gol-palco">
         <div class="gol-faixas"></div>
         <svg class="gol-linhas" viewBox="0 0 360 640" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fbfdf1" stroke-linecap="round" opacity=".75"><path d="M-2000 332H2400" stroke-width="2.5"/><path d="M52 332 18 452H342L308 332" stroke-width="2.5"/><path d="M114 332 104 372H256L246 332" stroke-width="2"/><path d="M124 452Q180 486 236 452" stroke-width="2"/></g><circle cx="180" cy="560" r="3.5" fill="#fbfdf1" opacity=".8"/><path class="gol-rastro" pathLength="100" d="M180 530Q196 330 212 250" fill="none" stroke="#fffef4" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="4 7"/><path class="gol-chute" d="M138 566 122 574M142 584 124 594M222 566 238 574M218 584 236 594" stroke="#fffef4" stroke-width="3.5" stroke-linecap="round"/></svg>
-        <svg class="gol-trave" viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="golRede" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M0 0H11V11" fill="none" stroke="#8fa87b" stroke-width="1.1"/></pattern></defs><ellipse cx="150" cy="170" rx="150" ry="8" fill="#2c5520" opacity=".2"/><g class="gol-rede"><path d="M22 22H278V168H22Z" fill="#eef3e2" opacity=".75"/><path d="M22 22H278V168H22Z" fill="url(#golRede)"/><path d="M22 22 46 44H254L278 22M46 44V160L22 168M254 44V160L278 168M46 160H254" fill="none" stroke="#9db28a" stroke-width="2"/></g><path d="M22 168V22H278V168" fill="none" stroke="#5f804b" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 168V22H278V168" fill="none" stroke="#fffdf5" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <svg class="gol-trave" viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="golRede" width="11" height="11" patternUnits="userSpaceOnUse"><path class="rede-fio" d="M0 0H11V11" fill="none" stroke="#8fa87b" stroke-width="1.1"/></pattern></defs><ellipse class="chao" cx="150" cy="170" rx="150" ry="8" fill="#2c5520" opacity=".2"/><g class="gol-rede"><path class="rede-fundo" d="M22 22H278V168H22Z" fill="#eef3e2" opacity=".75"/><path d="M22 22H278V168H22Z" fill="url(#golRede)"/><path class="rede-linha" d="M22 22 46 44H254L278 22M46 44V160L22 168M254 44V160L278 168M46 160H254" fill="none" stroke="#9db28a" stroke-width="2"/></g><path class="poste-fora" d="M22 168V22H278V168" fill="none" stroke="#5f804b" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 168V22H278V168" fill="none" stroke="#fffdf5" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
         <p class="gol-intro">Tem convite chegando…</p>
         <div class="gol-sombra"></div>
         <div class="gol-bola"><span>${BOLA}</span></div>
@@ -984,7 +1003,11 @@
         </div></div>
       </div></div>`;
       css = `.gol-campo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
-          background: radial-gradient(120% 60% at 50% 0, #fffef8, transparent 70%), linear-gradient(#fdfcf3 0, #f1f5e3 47%, #cfe4ab 50%, #9cc66a 63%, #5e9b3e 100%); }
+          background: radial-gradient(120% 60% at 50% 0, #fffefa, transparent 70%),
+            linear-gradient(color-mix(in srgb, ${fundo} 25%, white) 0, color-mix(in srgb, ${fundo} 70%, white) 47%, color-mix(in srgb, ${cor} 38%, white) 50%,
+              color-mix(in srgb, ${cor} 68%, white) 63%, color-mix(in srgb, ${cor} 88%, black) 100%); }
+        .gol-trave .poste-fora { stroke: color-mix(in srgb, ${escura} 75%, #888); } .gol-trave .rede-fundo { fill: color-mix(in srgb, ${fundo} 55%, white); }
+        .gol-trave .rede-fio, .gol-trave .rede-linha { stroke: color-mix(in srgb, ${cor} 45%, #999); } .gol-trave .chao { fill: color-mix(in srgb, ${escura} 70%, black); }
         .gol-palco { position: relative; flex: none; width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
           width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); container-type: size; }
         .gol-palco > * { position: absolute; margin: 0; }
@@ -1009,20 +1032,20 @@
         .gol-envwrap { left: 50cqw; top: 69cqh; width: 74cqw; translate: -50% -50%; z-index: 5; cursor: pointer; animation: golEnvVem .85s 2.7s cubic-bezier(.2,.9,.3,1.12) both; }
         .gol-env { position: relative; width: 100%; aspect-ratio: 3 / 2; perspective: 1000px; animation: golFlutua 2.8s 3.6s ease-in-out infinite; }
         .gol-env > span { position: absolute; }
-        .gol-fundo { inset: 0; border-radius: 3cqw; background: #24602a; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
+        .gol-fundo { inset: 0; border-radius: 3cqw; background: ${escura}; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
         .gol-carta { left: 5%; right: 5%; top: 5%; height: 90%; z-index: 2; display: grid; transition: transform .75s cubic-bezier(.2,.8,.25,1) .62s; }
-        .gol-carta .placa { min-width: 0; padding: 4cqw 3cqw; gap: .6cqw; justify-content: flex-start; border-radius: 2cqw; box-shadow: none; overflow: hidden; }
+        .gol-carta .placa { background: linear-gradient(#fff, ${fundo}); box-shadow: inset 0 0 0 .6cqw color-mix(in srgb, ${cor} 35%, white); min-width: 0; padding: 4cqw 3cqw; gap: .6cqw; justify-content: flex-start; border-radius: 2cqw; overflow: hidden; }
         .gol-carta .placa svg { width: 7cqw; height: 7cqw; flex: none; }
         .gol-carta .placa small { font-size: 2.6cqw; }
         .gol-carta .placa strong { font-size: 6.4cqw; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .gol-carta .placa span { font-size: 3.2cqw; }
         .gol-frentew { inset: 0; z-index: 3; filter: drop-shadow(0 -.5cqw .5cqw rgba(0,0,0,.15)); }
         .gol-frente { position: absolute; inset: 0; border-radius: 3cqw; clip-path: polygon(0 0, 50% 57%, 100% 0, 100% 100%, 0 100%);
-          background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, #4f9d3e, #357d31); }
+          background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, color-mix(in srgb, ${cor} 82%, white), ${cor}); }
         .gol-frentew .para { position: absolute; left: 4%; right: 4%; bottom: 8%; color: #fff; font-size: 5cqw; text-shadow: 0 .4cqw .8cqw rgba(0,0,0,.3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .gol-abaw { left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; filter: drop-shadow(0 .9cqw .8cqw rgba(0,0,0,.23));
           transition: transform .55s cubic-bezier(.45,0,.2,1) .18s, z-index 0s .46s; }
-        .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(#2c742d, #3f8f37); }
+        .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(color-mix(in srgb, ${escura} 80%, ${cor}), ${cor}); }
         .gol-selo { left: 50%; top: 60%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
           transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
         .gol-cena .dica { animation-delay: 3.5s; }
@@ -1228,6 +1251,8 @@
       </article>
       <div class="rodape"><button type="button" data-imprimir>Imprimir ou salvar em PDF</button><p class="priv">Sua resposta vai só para quem organizou a festa. <a href="privacidade.html">Privacidade</a></p></div>`;
     }
+    // Depois do modelo: no HTML próprio a cor escolhida também vale para os blocos (confirmação, agenda…) e a abertura.
+    aplicarCor(cv);
     if (dest && $id('mapa')) mapaConvite(dest, rota);
     const ics = $id('ics');
     if (ics) ics.onclick = () => baixarIcs(ev, titulo, [local, endereco].filter(Boolean).join(', '));

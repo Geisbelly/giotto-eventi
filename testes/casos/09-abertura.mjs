@@ -73,6 +73,49 @@ export default async function () {
     await p.context().close();
   }
 
+  // Cor livre: o convite e a abertura usam a cor escolhida, com tons escuros legíveis
+  {
+    const ev = await novoEvento(dono, { nome: 'Cor', data: '2031-01-10', convite: { titulo: 'Cor', estilo: 'personalizada', cor: '#f6c945', abertura: { tipo: 'gol' } } });
+    await publicar(ev);
+    const p = await pagina({ reducedMotion: 'no-preference' });
+    await p.goto(`${SITE}convite.html?e=${ev}&abertura=1`); await p.waitForTimeout(1200);
+    const r = await p.evaluate(() => {
+      const b = getComputedStyle(document.body), g = (k) => b.getPropertyValue(k).trim();
+      const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+      const h = [...document.body.children].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.cena'));
+      const css = h ? [...h.shadowRoot.querySelectorAll('style')].map((s) => s.textContent).join('') : '';
+      return { cor: g('--cor'), contraste: 1.05 / (lum(g('--cor-escura')) + .05), gol: !!(h && h.shadowRoot.querySelector('.gol-campo')), usaCor: css.includes('#f6c945') && !css.includes('#b4781f') };
+    });
+    c.verificar(r.cor === '#f6c945', `cor livre aplicada ao convite (${r.cor})`);
+    c.verificar(r.contraste >= 4.5, `tom escuro da cor livre é legível (contraste ${r.contraste.toFixed(1)})`);
+    c.verificar(r.gol && r.usaCor, 'abertura Gol usa a cor escolhida');
+    c.verificar(!p.erros.length, `cor livre: sem erros${p.erros.length ? `: ${p.erros[0]}` : ''}`);
+    await p.context().close();
+  }
+
+  // Editor: "Escolher a cor…" mostra o seletor e salva o código hexadecimal
+  {
+    const ev = await novoEvento(dono, { nome: 'Editor cor', data: '2031-01-10', convite: { titulo: 'Editor cor' } });
+    await publicar(ev);
+    const p = await pagina({ reducedMotion: 'no-preference' });
+    await entrar(p, dono, `#evento/${ev}`);
+    await p.evaluate(() => document.querySelector('[data-ev-aba="convite"]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('[data-conv-sub="personalizar"]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => { const d = document.querySelector('select[data-evc="convite.estilo"]').closest('details'); if (d) d.open = true; });
+    await p.selectOption('select[data-evc="convite.estilo"]', 'personalizada'); await p.waitForTimeout(800);
+    const temSeletor = !!(await p.$('input[type="color"][data-evc="convite.cor"]'));
+    const txt = 'input[data-evc="convite.cor"]:not([type="color"])';
+    await p.fill(txt, 'zz'); await p.press(txt, 'Tab'); await p.waitForTimeout(400);
+    await p.fill(txt, 'C0F'); await p.press(txt, 'Tab'); await p.waitForTimeout(2500);
+    if (process.env.TESTE_FOTOS) { await p.evaluate(() => document.querySelector('.cor-livre').scrollIntoView({ block: 'center' })); await p.screenshot({ path: `${process.env.TESTE_FOTOS}/cor-editor.png` }); }
+    const salvo = (await api('/dados/eventos', { chave: dono.token })).j.find((x) => x.id === ev);
+    const cv = salvo && salvo.dados.convite;
+    c.verificar(temSeletor, 'editor mostra o seletor de cor');
+    c.verificar(cv && cv.estilo === 'personalizada' && cv.cor === '#cc00ff', `editor salva a cor em hexadecimal (${cv && cv.cor})`);
+    c.verificar(await p.$eval('input[type="color"][data-evc="convite.cor"]', (i) => i.value) === '#cc00ff', 'seletor e código ficam iguais');
+    await p.context().close();
+  }
+
   // Editor: escolher "Cortina" salva no evento
   {
     const ev = await novoEvento(dono, { nome: 'Editor', data: '2031-01-10', convite: { titulo: 'Editor' } });
