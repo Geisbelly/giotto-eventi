@@ -53,6 +53,16 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Fotos leves
+
+Cada foto em `fotos/…/nome.jpg` tem duas versões menores, geradas por `scripts/miniaturas.py`:
+- `nome.m.jpg`, com até 720 px, para cartões e detalhe;
+- `nome.p.jpg`, com até 240 px, para miniaturas e as bolinhas dos eventos.
+
+O site escolhe a versão certa (`fotoAttr` em `assets/app.js`) e, se faltar alguma, mostra a original. Com isso, a primeira tela do catálogo no celular caiu de cerca de 780 KB para cerca de 300 KB.
+
+**Entrou foto nova na pasta `fotos/`?** Rode `python3 scripts/miniaturas.py` (precisa do Pillow: `pip install Pillow`) e faça commit das versões geradas. Fotos coladas como link externo continuam como estão.
+
 ## Acessibilidade
 
 As telas principais passam no axe-core (WCAG 2.1 AA), a 375px e a 1280px, nos temas claro e escuro. As telas verificadas são página inicial, catálogo, detalhe, Meus eventos, as 7 abas do evento, Sua conta, convite, termos e console. Ao mexer em cores, mantenha contraste de pelo menos 4,5:1:

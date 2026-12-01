@@ -687,13 +687,28 @@
     if (fontes.length === 1) return `<a class="foto-credito" href="${esc(fontes[0].url)}" target="_blank" rel="noopener">${rot}: ${esc(fontes[0].nome || 'fonte')}</a>`;
     return `<span class="foto-credito">${rot}: ${fontes.map(link).join(' · ')}</span>`;
   }
+  // Fotos locais (fotos/…jpg) têm versões menores geradas por scripts/miniaturas.py: .m.jpg (720 px) e .p.jpg (240 px).
+  // 'm' para cartões e detalhe (a janela do detalhe tem até ~640 px), 'p' para miniaturas e bolinhas.
+  // Se a versão menor faltar (foto nova ainda sem script), o listener de erro abaixo troca pela original.
+  const FOTO_LOCAL = /^(\.\/)?fotos\/.+\.jpe?g$/i;
+  function fotoAttr(url, tam) {
+    const u = String(url || '');
+    if (!FOTO_LOCAL.test(u) || /\.[mp]\.jpe?g$/i.test(u)) return `src="${esc(u)}"`;
+    const v = (x) => u.replace(/\.(jpe?g)$/i, `.${x}.$1`);
+    return `src="${esc(v(tam === 'p' ? 'p' : 'm'))}" data-orig="${esc(u)}"`;
+  }
+  document.addEventListener('error', (e) => {
+    const i = e.target;
+    if (!i || i.tagName !== 'IMG' || !i.dataset.orig || i.dataset.caiu) return;
+    i.dataset.caiu = '1'; i.src = i.dataset.orig;
+  }, true);
   function capaHtml(l, grande = false) {
     const fotos = (l.fotos || []).filter((f) => urlSegura(f.url || f));
     if (fotos.length) {
       const cred = grande ? creditoHtml(fotos) : '';
-      if (grande && fotos.length > 1) return `<div class="galeria" tabindex="0" aria-label="Fotos, role para o lado">${fotos.map((f) => `<img src="${esc(f.url || f)}" alt="${esc(f.legenda || 'Foto de ' + l.nome)}" loading="lazy">`).join('')}</div><span class="galeria-n">${fotos.length} fotos</span>${cred}`;
+      if (grande && fotos.length > 1) return `<div class="galeria" tabindex="0" aria-label="Fotos, role para o lado">${fotos.map((f) => `<img ${fotoAttr(f.url || f, 'm')} alt="${esc(f.legenda || 'Foto de ' + l.nome)}" loading="lazy">`).join('')}</div><span class="galeria-n">${fotos.length} fotos</span>${cred}`;
       const f = fotos[0];
-      return `<img src="${esc(f.url || f)}" alt="${esc(f.legenda || 'Foto de ' + l.nome)}" loading="lazy">${cred}`;
+      return `<img ${fotoAttr(f.url || f, 'm')} alt="${esc(f.legenda || 'Foto de ' + l.nome)}" loading="lazy">${cred}`;
     }
     const a = ehEspaco(l) ? artePorTipo(l.tipo) : l.cat;
     return `<div class="capa-arte arte-${a}">${ic(a)}<span class="ini">${esc(iniciais(l.nome))}</span></div>`;
@@ -701,7 +716,7 @@
   const numHash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   function miniCapa(l) {
     const f = (l.fotos || []).find((x) => urlSegura(x.url || x)) || (l.objetos || []).map((o) => o && o.foto).find((x) => x && urlSegura(x.url || x));
-    if (f) return `<img class="mini-capa" src="${esc(f.url || f)}" alt="" loading="lazy">`;
+    if (f) return `<img class="mini-capa" ${fotoAttr(f.url || f, 'p')} alt="" loading="lazy">`;
     const sig = iniciais(l.nome.replace(/^espa[çc]o\s+/i, '')) || l.nome.slice(0, 1).toUpperCase();
     return `<span class="mini-capa mono mono-${numHash(l.id) % 5}" aria-hidden="true">${esc(sig.slice(0, 2))}</span>`;
   }
@@ -761,7 +776,7 @@
     const foto = (l.fotos || []).find((x) => urlSegura(x.url || x));
     const km = distKm(l);
     return `<article class="card com-capa ${v.status === 'descartado' ? 'descartado' : ''} ${cmp ? 'comparando' : ''}">
-      <button type="button" class="card-capa ${foto ? '' : 'sem-foto'}" data-abrir="${l.id}" tabindex="-1" aria-hidden="true">${foto ? `<img src="${esc(foto.url || foto)}" alt="" loading="lazy">` : capaHtml(l)}${km != null ? `<span class="capa-dist">${ic('pin')}${distTxt(km)}</span>` : ''}${foto ? '' : '<span class="capa-sem">Sem foto ainda</span>'}</button>
+      <button type="button" class="card-capa ${foto ? '' : 'sem-foto'}" data-abrir="${l.id}" tabindex="-1" aria-hidden="true">${foto ? `<img ${fotoAttr(foto.url || foto, 'm')} alt="" loading="lazy">` : capaHtml(l)}${km != null ? `<span class="capa-dist">${ic('pin')}${distTxt(km)}</span>` : ''}${foto ? '' : '<span class="capa-sem">Sem foto ainda</span>'}</button>
       <div class="card-cab">
         <div class="card-tit">
           <h2><button type="button" data-abrir="${l.id}">${esc(l.nome)}</button></h2>
@@ -848,7 +863,7 @@
     const num = Number.isFinite(g.min);
     const nOf = g.ofertas.length;
     return `<article class="card obj-card grupo-card ${f ? 'com-capa' : ''}">
-      ${f ? `<button type="button" class="card-capa" data-abrir-obj="${comFoto.l.id}" data-obj="${esc(objNome(comFoto.o))}" tabindex="-1" aria-hidden="true"><img src="${esc(f.url)}" alt="" loading="lazy"><span class="capa-cred">Foto: ${esc(comFoto.l.nome)}</span></button>` : ''}
+      ${f ? `<button type="button" class="card-capa" data-abrir-obj="${comFoto.l.id}" data-obj="${esc(objNome(comFoto.o))}" tabindex="-1" aria-hidden="true"><img ${fotoAttr(f.url, 'm')} alt="" loading="lazy"><span class="capa-cred">Foto: ${esc(comFoto.l.nome)}</span></button>` : ''}
       <div class="card-cab">
         ${f ? '' : `<span class="mini-capa mono mono-${numHash(g.k) % 5}" aria-hidden="true">${ic(CATS[S.secao].icone)}</span>`}
         <div class="card-tit">
@@ -959,7 +974,7 @@
         <h2 id="objeto-titulo">${esc(nome)}</h2>
       </div>
       <div class="folha-corpo ficha-obj">
-        ${f ? `<figure class="fo-foto"><img src="${esc(f.url)}" alt="${esc(nome)}">${f.credito ? `<figcaption>Foto: <a href="${esc(f.credito.url)}" target="_blank" rel="noopener">${esc(f.credito.nome || 'fonte')}</a></figcaption>` : ''}</figure>` : ''}
+        ${f ? `<figure class="fo-foto"><img ${fotoAttr(f.url, 'm')} alt="${esc(nome)}">${f.credito ? `<figcaption>Foto: <a href="${esc(f.credito.url)}" target="_blank" rel="noopener">${esc(f.credito.nome || 'fonte')}</a></figcaption>` : ''}</figure>` : ''}
         <div class="fo-cab">
           <p class="sobretitulo">${esc(o.tipo || P.um || '')}</p>
           <p class="fo-preco ${num ? '' : 'consulta'}"><strong>${num ? brl(o.valor) : esc(o.valor || 'Sob consulta')}</strong>${num ? ` <small>${esc(porUn(o.unidade))}</small>` : ''}</p>
@@ -974,7 +989,7 @@
         </div>
         ${outras.length ? `<h3 class="fo-sub">Também em outras lojas</h3><ul class="fo-outras">${outras.map((x) => {
           const fx = fotoObj(x.o);
-          return `<li><button type="button" data-abrir-obj="${x.l.id}" data-obj="${esc(objNome(x.o))}">${fx ? `<img class="mini-capa" src="${esc(fx.url)}" alt="" loading="lazy">` : miniCapa(x.l)}
+          return `<li><button type="button" data-abrir-obj="${x.l.id}" data-obj="${esc(objNome(x.o))}">${fx ? `<img class="mini-capa" ${fotoAttr(fx.url, 'p')} alt="" loading="lazy">` : miniCapa(x.l)}
             <span><strong>${esc(x.l.nome)}</strong><small>${esc(objNome(x.o))}</small></span>
             <span class="fo-v">${typeof x.o.valor === 'number' ? brl(x.o.valor) : esc(x.o.valor || 'Sob consulta')}</span></button></li>`;
         }).join('')}</ul>` : ''}
@@ -1067,7 +1082,7 @@
         const num = typeof o.valor === 'number';
         const f = fotoObj(o);
         return `<li class="${num && o.valor === mpObj && objs.length > 1 ? 'menor' : ''} ${f ? 'com-foto' : ''}">
-          ${f ? `<figure class="obj-foto"><button type="button" class="obj-foto-btn" data-abrir-obj="${l.id}" data-obj="${esc(objNome(o))}" aria-label="Ver ${esc(objNome(o))}"><img src="${esc(f.url)}" alt="${esc(o.nome || o.tipo)}" loading="lazy"></button>${f.credito ? `<figcaption><a href="${esc(f.credito.url)}" target="_blank" rel="noopener" title="Foto: ${esc(f.credito.nome || 'fonte')}">${esc(String(f.credito.nome || 'fonte').replace(/^Instagram\s+/, ''))}</a></figcaption>` : ''}</figure>` : ''}
+          ${f ? `<figure class="obj-foto"><button type="button" class="obj-foto-btn" data-abrir-obj="${l.id}" data-obj="${esc(objNome(o))}" aria-label="Ver ${esc(objNome(o))}"><img ${fotoAttr(f.url, 'p')} alt=""${esc(o.nome || o.tipo)}" loading="lazy"></button>${f.credito ? `<figcaption><a href="${esc(f.credito.url)}" target="_blank" rel="noopener" title="Foto: ${esc(f.credito.nome || 'fonte')}">${esc(String(f.credito.nome || 'fonte').replace(/^Instagram\s+/, ''))}</a></figcaption>` : ''}</figure>` : ''}
           <div><button type="button" class="obj-nome" data-abrir-obj="${l.id}" data-obj="${esc(objNome(o))}">${esc(o.nome || o.tipo)}</button>${o.tipo && o.tipo !== o.nome ? `<span class="obj-tipo">${esc(o.tipo)}</span>` : ''}
             ${mostraTempo(l) ? `<span class="obj-tempo ${tempoObj(l, o) ? '' : 'sem'}">${ic('relogio')}${esc(tempoObj(l, o) || 'Tempo de uso não informado')}</span>` : ''}
             ${o.qtd || o.obs || (!mostraTempo(l) && o.duracao) ? `<small>${[!mostraTempo(l) && o.duracao ? `${P.tempoRot || 'Duração'}: ${o.duracao}` : null, o.qtd ? qtdTxt(l, o) : null, o.obs].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</div>
@@ -3986,7 +4001,7 @@
     const SIT = [['escolhido', 'Escolhido'], ['reservado', 'Reservado'], ['contratado', 'Contratado'], ['opcao', 'Voltar para opções'], ['descartado', 'Descartar']];
     return `<div class="esc st-${e.status} ${fech ? 'esc-escolhida' : 'esc-opcao'} ${aberto ? 'aberta' : ''}" data-esc-k="${esc(k)}">
       <div class="esc-topo">
-        ${o ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}" aria-label="Ver ${esc(e.obj)}">${fo ? `<img class="mini-capa" src="${esc(fo.url)}" alt="" loading="lazy">` : miniCapa(l)}</button>`
+        ${o ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}" aria-label="Ver ${esc(e.obj)}">${fo ? `<img class="mini-capa" ${fotoAttr(fo.url, 'p')} alt="" loading="lazy">` : miniCapa(l)}</button>`
           : l ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir="${l.id}" aria-label="Ver ${esc(l.nome)}">${miniCapa(l)}</button>` : ''}
         <div class="esc-nome">${e.obj ? (o ? `<button type="button" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}">${esc(e.obj)}</button>` : `<span>${esc(e.obj)}</span>`)
           : l ? `<button type="button" data-abrir="${l.id}">${esc(l.nome)}</button>` : `<span>${esc(e.nome || 'Sem nome')}</span>`}
@@ -4676,7 +4691,7 @@
       const tem = temEscolha(ev, l.id, nome);
       const f = o && fotoObj(o);
       const val = o ? (typeof o.valor === 'number' ? `${brl(o.valor)} ${porUn(o.unidade)}` : (o.valor || 'sob consulta')) : `a empresa (sem lista de ${P.varios})`;
-      return `<button type="button" class="pick-item ${tem ? 'ok' : ''}" data-pick="${l.id}" data-pick-obj="${esc(nome)}" ${tem ? 'disabled' : ''}>${ic(tem ? 'check' : 'mais')}${f ? `<img class="mini-capa" src="${esc(f.url)}" alt="" loading="lazy">` : miniCapa(l)}
+      return `<button type="button" class="pick-item ${tem ? 'ok' : ''}" data-pick="${l.id}" data-pick-obj="${esc(nome)}" ${tem ? 'disabled' : ''}>${ic(tem ? 'check' : 'mais')}${f ? `<img class="mini-capa" ${fotoAttr(f.url, 'p')} alt="" loading="lazy">` : miniCapa(l)}
         <span><strong>${esc(nome || l.nome)}</strong><small>${esc([o ? l.nome : null, val, tem ? 'já está no evento' : null].filter(Boolean).join(' · '))}</small></span></button>`;
     }).join('') + (its.length > 200 ? `<p class="meta">Mostrando 200 de ${its.length}. Busque pelo nome para achar os outros.</p>` : '');
   }
