@@ -40,6 +40,7 @@
 //   POST /sugestoes            -> { tipo: novo | correcao, nome, texto, local_id?, contato? } (conta)
 //
 //   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos | /admin/sugestoes
+//        (eventos trazem grupo: cliente | admin; o resumo conta os de clientes em eventos.clientes)
 //   PUT  /admin/sugestoes/:id  -> { status: nova | resolvida | descartada }
 //   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
 //   POST /admin/usuarios/:id/excluir -> { confirmar: e-mail da conta } apaga a conta, os eventos e as respostas (LGPD)
@@ -609,15 +610,18 @@ async function rotasAdmin(req, env, partes, h, quem) {
   if (req.method === 'GET' && partes[1] === 'resumo') {
     const [u, e, p] = await Promise.all([
       DB.prepare("SELECT count(*) n, sum(papel = 'admin') admins, sum(bloqueado) bloqueados FROM usuarios").first(),
-      DB.prepare(`SELECT count(*) total, sum(c.evento_id IS NULL) legado, sum(c.ativo = 1) ativos, sum(c.ativo = 0) rascunhos
-                  FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id
+      // Eventos de clientes (dono com papel cliente) contados à parte: os da administração não são vendas.
+      DB.prepare(`SELECT count(*) total, sum(c.evento_id IS NULL) legado, sum(c.ativo = 1) ativos, sum(c.ativo = 0) rascunhos,
+                    sum(u.papel = 'cliente') cli, sum(u.papel = 'cliente' AND c.ativo = 1) cli_ativos, sum(u.papel = 'cliente' AND c.ativo = 0) cli_rascunhos
+                  FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id LEFT JOIN usuarios u ON u.id = c.usuario_id
                   WHERE r.colecao = 'eventos' AND coalesce(json_extract(r.dados, '$.removido'), 0) = 0`).first(),
       DB.prepare("SELECT sum(status = 'aprovado') aprovados, sum(status = 'pendente') pendentes, sum(CASE WHEN status = 'aprovado' THEN valor_centavos ELSE 0 END) receita FROM pagamentos").first(),
     ]);
     const sg = await DB.prepare("SELECT count(*) n FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.status') = 'nova'").first();
     return json({
       usuarios: { total: u.n || 0, admins: u.admins || 0, bloqueados: u.bloqueados || 0 },
-      eventos: { total: e.total || 0, ativos: e.ativos || 0, rascunhos: e.rascunhos || 0, legado: e.legado || 0 },
+      eventos: { total: e.total || 0, ativos: e.ativos || 0, rascunhos: e.rascunhos || 0, legado: e.legado || 0,
+        clientes: { total: e.cli || 0, ativos: e.cli_ativos || 0, rascunhos: e.cli_rascunhos || 0 } },
       pagamentos: { aprovados: p.aprovados || 0, pendentes: p.pendentes || 0, receita_centavos: p.receita || 0 },
       sugestoes: { novas: (sg && sg.n) || 0 },
       ...(await configPublica(env)),
@@ -680,7 +684,7 @@ async function rotasAdmin(req, env, partes, h, quem) {
     const { results } = await DB.prepare(
       `SELECT r.id, json_extract(r.dados, '$.nome') nome, json_extract(r.dados, '$.data') data, json_extract(r.dados, '$.tipo') tipo,
         coalesce(json_extract(r.dados, '$.removido'), 0) removido, r.atualizado_em,
-        c.evento_id conta_id, c.ativo, c.origem, c.ativado_em, c.criado_em, c.preco_centavos, u.id dono_id, u.email dono_email, u.nome dono_nome,
+        c.evento_id conta_id, c.ativo, c.origem, c.ativado_em, c.criado_em, c.preco_centavos, u.id dono_id, u.email dono_email, u.nome dono_nome, u.papel dono_papel,
         (SELECT count(*) FROM registros x WHERE x.colecao = 'confirmacoes' AND json_extract(x.dados, '$.evento') = r.id
           AND coalesce(json_extract(x.dados, '$.removido'), 0) = 0) respostas
        FROM registros r LEFT JOIN eventos_conta c ON c.evento_id = r.id LEFT JOIN usuarios u ON u.id = c.usuario_id
@@ -691,7 +695,9 @@ async function rotasAdmin(req, env, partes, h, quem) {
       return {
         id: r.id, nome: r.nome || '', data: r.data || '', tipo: r.tipo || '', removido: !!r.removido, atualizado_em: r.atualizado_em,
         respostas: r.respostas, criado_em: r.criado_em || null, ativado_em: r.ativado_em || null, preco_centavos: r.preco_centavos ?? null,
-        dono: r.dono_id ? { id: r.dono_id, email: r.dono_email, nome: r.dono_nome } : null, ...situacao(conta),
+        dono: r.dono_id ? { id: r.dono_id, email: r.dono_email, nome: r.dono_nome, papel: r.dono_papel } : null, ...situacao(conta),
+        // De quem é: cliente (dono com conta de cliente) ou da administração (dono admin, ou antigo/sem dono).
+        grupo: r.dono_id && r.dono_papel === 'cliente' ? 'cliente' : 'admin',
       };
     }), 200, sem);
   }

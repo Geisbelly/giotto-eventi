@@ -80,6 +80,10 @@
   const pillEv = (e) => (e.removido ? '<span class="pill nao">excluído</span>'
     : e.origem === 'legado' ? '<span class="pill ok">publicado · legado</span>'
       : e.ativo ? `<span class="pill ok">publicado${e.origem === 'admin' ? ' · liberado' : ''}</span>` : '<span class="pill pend">rascunho</span>');
+  // De quem é o evento: clientes de um lado, administração (contas admin e os antigos, sem dono) do outro.
+  // API antiga sem "grupo": decide pelo papel do dono.
+  const daAdmin = (e) => (e.grupo ? e.grupo === 'admin' : !e.dono || e.dono.papel === 'admin');
+  const evClientes = () => S.eventos.filter((e) => !daAdmin(e));
   const PILL_PG = { pendente: 'pend', aprovado: 'ok', recusado: 'nao', cancelado: 'nao', reembolsado: 'nao' };
 
   function render() {
@@ -99,14 +103,15 @@
     const h = new Date().getHours();
     const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
     const k = (v, t, sub, cls = '') => `<div class="adm-kpi ${cls}"><span>${t}</span><strong>${v}</strong>${sub ? `<small>${sub}</small>` : ''}</div>`;
-    const ultimos = S.eventos.filter((e) => !e.removido).slice(0, 5);
+    const ultimos = evClientes().filter((e) => !e.removido).slice(0, 5);
+    const cli = r.eventos.clientes || { rascunhos: r.eventos.rascunhos };
     return `<div class="adm-hoje">
       <div><h2 class="adm-ola">${ola}</h2>
         <p class="fraco adm-lead">${ls.length ? `${ls.length} ${ls.length === 1 ? 'Pix esperando' : 'Pix esperando'} você. Cada um é um convite parado.` : 'Nenhum Pix esperando conferência agora.'}</p></div>
       <div class="adm-kpis">
         ${k(brl(r.pagamentos.receita_centavos), 'Recebido', `${r.pagamentos.aprovados} ${r.pagamentos.aprovados === 1 ? 'evento pago' : 'eventos pagos'} · ${brl(r.preco_evento_centavos)} cada`)}
         ${k(r.pagamentos.pendentes, 'Pix a conferir', ls.length ? `mais antigo ${ha(ls[0].atualizado_em)}` : 'tudo em dia', r.pagamentos.pendentes ? 'alerta' : '')}
-        ${k(r.eventos.rascunhos, 'Eventos em rascunho', 'possíveis vendas')}
+        ${k(cli.rascunhos, 'Rascunhos de clientes', 'possíveis vendas')}
         ${k(r.usuarios.total, 'Contas', 'cadastro grátis')}
       </div>
       <section aria-labelledby="pix-tit"><div class="adm-sec-cab"><h2 id="pix-tit">Pix a conferir</h2>
@@ -121,10 +126,10 @@
       </section>
       ${sugNovas().length ? `<section aria-labelledby="sug-tit"><div class="adm-sec-cab"><h2 id="sug-tit">Sugestões novas</h2>${sugNovas().length > 3 ? '<button type="button" class="link-btn" data-aba="sugestoes">Ver todas</button>' : ''}</div>
         <ul class="adm-cartoes">${sugNovas().slice(0, 3).map(cartaoSug).join('')}</ul></section>` : ''}
-      <section aria-labelledby="ult-tit"><div class="adm-sec-cab"><h2 id="ult-tit">Últimos eventos</h2><button type="button" class="link-btn" data-aba="eventos">Ver todos</button></div>
+      <section aria-labelledby="ult-tit"><div class="adm-sec-cab"><h2 id="ult-tit">Últimos eventos de clientes</h2><button type="button" class="link-btn" data-aba="eventos">Ver todos</button></div>
         <div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Dono</th><th>Festa</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
         ${ultimos.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong></td><td>${e.dono ? esc(e.dono.nome) : '<span class="fraco">sem dono</span>'}</td>
-          <td>${esc(diaBR(e.data))}</td><td>${pillEv(e)}</td><td><a href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir convite</a></td></tr>`).join('') || '<tr><td colspan="5">Nenhum evento.</td></tr>'}
+          <td>${esc(diaBR(e.data))}</td><td>${pillEv(e)}</td><td><a href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Abrir convite</a></td></tr>`).join('') || '<tr><td colspan="5">Nenhum evento de cliente ainda.</td></tr>'}
         </tbody></table></div></section>
       <section aria-labelledby="taxa-tit"><div class="adm-sec-cab"><h2 id="taxa-tit">Taxa para publicar</h2>
         <p class="fraco">Vale para os eventos que ainda vão ser pagos. Para um evento só, mude na aba Eventos.</p></div>
@@ -139,10 +144,18 @@
   }
   function tabEventos() {
     const ls = S.eventos.filter((e) => filtro(`${e.nome} ${e.dono ? `${e.dono.email} ${e.dono.nome}` : ''}`));
+    const cli = ls.filter((e) => !daAdmin(e)), adm = ls.filter(daAdmin);
+    const sec = (id, titulo, sub, lista, vazio) => `<section class="adm-grupo" aria-labelledby="${id}"><div class="adm-sec-cab">
+        <h2 id="${id}">${titulo} <span class="adm-n adm-n-neutro">${lista.length}</span></h2><p class="fraco">${sub}</p></div>
+      ${tabelaEventos(lista, vazio)}</section>`;
+    return sec('ev-cli', 'Eventos dos clientes', 'Contas de clientes: rascunhos são possíveis vendas.', cli, S.busca ? 'Nenhum evento de cliente com essa busca.' : 'Nenhum evento de cliente ainda.')
+      + sec('ev-adm', 'Eventos da administração', 'Das contas de admin e os antigos, sem dono. Não entram como vendas.', adm, S.busca ? 'Nenhum evento da administração com essa busca.' : 'Nenhum evento da administração.');
+  }
+  function tabelaEventos(ls, vazio) {
     return `<div class="adm-rolar"><table class="adm-tabela"><thead><tr><th>Evento</th><th>Data</th><th>Dono</th><th>Situação</th><th>Taxa</th><th>Respostas</th><th></th></tr></thead><tbody>
       ${ls.map((e) => `<tr><td><strong>${esc(e.nome || '(sem nome)')}</strong><br><span class="fraco">${esc(e.tipo || '')} · ${esc(e.id)}</span></td>
         <td>${esc(diaBR(e.data))}</td>
-        <td>${e.dono ? `${esc(e.dono.nome)}<br><span class="fraco">${esc(e.dono.email)}</span>` : '<span class="fraco">sem dono</span>'}</td>
+        <td>${e.dono ? `${esc(e.dono.nome)}${e.dono.papel === 'admin' ? ' <span class="pill ok">admin</span>' : ''}<br><span class="fraco">${esc(e.dono.email)}</span>` : `<span class="fraco">${e.origem === 'legado' ? 'antigo, sem dono' : 'sem dono'}</span>`}</td>
         <td>${pillEv(e)}</td>
         <td>${e.preco_centavos != null ? `<strong>${brl(e.preco_centavos)}</strong><br><span class="fraco">só deste evento</span>` : `${brl(S.resumo.preco_evento_centavos)}<br><span class="fraco">geral</span>`}</td><td>${e.respostas}</td>
         <td class="adm-acoes">${e.removido ? '' : e.ativo
@@ -150,7 +163,7 @@
           : `<button class="btn ouro" data-publicar="${esc(e.id)}">Publicar</button>`}
           ${e.removido || e.origem === 'legado' ? '' : `<button class="btn" data-taxa-ev="${esc(e.id)}">Taxa</button>`}
           <button class="btn" data-dono="${esc(e.id)}">Trocar dono</button>
-          <a class="btn" href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Convite</a></td></tr>`).join('') || '<tr><td colspan="7">Nenhum evento.</td></tr>'}
+          <a class="btn" href="convite.html?e=${encodeURIComponent(e.id)}" target="_blank" rel="noopener">Convite</a></td></tr>`).join('') || `<tr><td colspan="7">${esc(vazio)}</td></tr>`}
       </tbody></table></div>`;
   }
   function tabUsuarios() {

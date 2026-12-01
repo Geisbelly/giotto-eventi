@@ -43,7 +43,9 @@
     .adm-busca { width: 100%; max-width: 360px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; margin-bottom: 12px; }
     .adm-msg { padding: 40px 0; text-align: center; }
     .adm-topo-acoes { display: flex; align-items: center; gap: 8px; }
+    .adm-grupo + .adm-grupo { margin-top: 28px; padding-top: 20px; border-top: 2px solid var(--linha); }
     .adm-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--ouro); color: #fff; font-size: .74rem; margin-left: 4px; }
+    .adm-n-neutro { background: var(--linha); color: var(--tinta); }
     .adm-hoje { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-bottom: 40px; }
     .adm-hoje .adm-kpis { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
     .adm-hoje > *, .adm-hoje section { min-width: 0; }
@@ -84,6 +86,6 @@
   </div>
   <div id="adm-toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
-  <script src="assets/admin.js?v=8"></script>
+  <script src="assets/admin.js?v=9"></script>
 </body>
 </html>
