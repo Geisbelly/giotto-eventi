@@ -41,6 +41,10 @@ Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por 
 - **Console de admin:** abre em **Hoje**, com os números e os Pix a conferir em cartões (valor, há quanto tempo, quem avisou, data da festa), com "Pix chegou: publicar" e "Não chegou".
 - Opcionais no Worker: `SUPORTE_WHATSAPP` (mostra os botões de WhatsApp) e `PRAZO_CONFERENCIA` (ex.: "1 dia útil"). Sem eles, esses trechos não aparecem.
 
+## Tema claro e escuro
+
+O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.
+
 ## Onde ficam os dados
 
 | O quê | Onde | Custo |

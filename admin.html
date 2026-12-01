@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="assets/style.css?v=71">
+  <script src="assets/tema.js?v=1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=75">
   <style>
     body { background: var(--bg); color: var(--tinta); font-family: var(--fonte); margin: 0; }
     .adm-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--linha); flex-wrap: wrap; }
@@ -35,6 +36,7 @@
     .fraco { color: var(--suave); font-size: .82rem; }
     .adm-busca { width: 100%; max-width: 360px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; margin-bottom: 12px; }
     .adm-msg { padding: 40px 0; text-align: center; }
+    .adm-topo-acoes { display: flex; align-items: center; gap: 8px; }
     .adm-n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 999px; background: var(--ouro); color: #fff; font-size: .74rem; margin-left: 4px; }
     .adm-hoje { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-bottom: 40px; }
     .adm-hoje .adm-kpis { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
@@ -70,7 +72,7 @@
   <div class="wrap">
     <header class="adm-topo">
       <div><h1>Console de admin</h1><span class="quem" id="adm-quem"></span></div>
-      <a class="btn" href="./">Voltar ao site</a>
+      <div class="adm-topo-acoes"><button class="btn-tema" type="button" data-tema-alternar aria-label="Mudar o tema"></button><a class="btn" href="./">Voltar ao site</a></div>
     </header>
     <main id="adm"></main>
   </div>

@@ -1290,6 +1290,8 @@
           <div class="conta-menu">
             ${u.papel === 'admin' ? `<a href="admin.html">${ic('estrela')}Console de admin</a>` : ''}
             <button type="button" data-acao="conta-modo" data-modo="senha">${ic('editar')}Trocar senha</button>
+            <div class="conta-tema"><span>Tema</span><div class="seg-f" role="group" aria-label="Tema">
+              <button type="button" data-tema-opcao="auto">Automático</button><button type="button" data-tema-opcao="light">Claro</button><button type="button" data-tema-opcao="dark">Escuro</button></div></div>
             ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Preciso de ajuda com o Giotto Eventi.'))}" target="_blank" rel="noopener">${ic('zap')}Ajuda pelo WhatsApp</a>` : ''}
           </div>
           <div class="acoes"><button type="button" class="btn" data-acao="esquecer-chave">Sair da conta</button>${fechar}</div>`}`;
@@ -1317,6 +1319,7 @@
         </details>`;
     }
     d.innerHTML = `<div class="folha-corpo">${corpo}</div>`;
+    if (window.GiottoTema) window.GiottoTema.pintar();
     if (!d.open) d.showModal();
     const f = $('#form-conta');
     if (f) {

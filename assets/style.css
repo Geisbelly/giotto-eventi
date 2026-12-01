@@ -1832,3 +1832,14 @@ body[data-modo="inicio"] .barra-comparar, body[data-modo="inicio"] .btn-perto, b
 .pesquisando .bloco-cab, .orc-itens .bloco-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .pesquisando .bloco-cab h2, .orc-itens .bloco-cab h2 { margin: 0; }
 .para-pagar, .pesquisando { max-width: 760px; }
+
+/* ============ Botão de tema claro / escuro ============ */
+.btn-tema { flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--borda-campo, var(--linha)); background: var(--card); color: var(--tinta); border-radius: 999px; cursor: pointer; }
+.btn-tema:hover { border-color: var(--ouro); }
+.btn-tema svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.btn-tema .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.conta-menu .conta-tema { justify-content: space-between; cursor: default; flex-wrap: wrap; gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+.conta-tema .seg-f button { min-height: 36px; }
+@media (max-width: 400px) { .topo-acoes { gap: 6px; } .btn-tema { width: 40px; height: 40px; } }
+@media print { .btn-tema { display: none !important; } }
+@media (max-width: 360px) { .topo .btn-perto { display: none; } }
