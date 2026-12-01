@@ -958,10 +958,11 @@
         .abrindo .festa-alvo .placa { animation: none; transform: scale(1.12); transition: transform .5s ease; }`;
     } else if (tipo === 'gol') {
       // Gol: a bola é chutada, entra na rede (GOL! e confete), o envelope sai do gol e o toque abre o convite.
+      // Envelope sempre verde, como o gramado (o cartão de dentro usa as cores do convite).
       // Tudo em CSS; o palco tem proporção de celular (9:16) e as medidas são relativas a ele (cqw/cqh).
       dur = 1700;
       const confGol = Array.from({ length: 22 }, (_, i) => {
-        const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = ['#2f7a2f', '#8fc25a', '#ffffff', '#f6c945', cor];
+        const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = ['#2f7a2f', '#8fc25a', '#ffffff', '#f6c945', '#4f9d3e'];
         return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}cqw;--y:${(Math.sin(a * Math.PI / 180) * r * .8 - 10).toFixed(1)}cqw;--r:${(i * 47) % 360 - 180}deg;--d:${(i % 4) * 30}ms;background:${cores[i % cores.length]}"></i>`;
       }).join('');
       corpo = `<div class="gol-campo"><div class="gol-palco">
@@ -1008,7 +1009,7 @@
         .gol-envwrap { left: 50cqw; top: 69cqh; width: 74cqw; translate: -50% -50%; z-index: 5; cursor: pointer; animation: golEnvVem .85s 2.7s cubic-bezier(.2,.9,.3,1.12) both; }
         .gol-env { position: relative; width: 100%; aspect-ratio: 3 / 2; perspective: 1000px; animation: golFlutua 2.8s 3.6s ease-in-out infinite; }
         .gol-env > span { position: absolute; }
-        .gol-fundo { inset: 0; border-radius: 3cqw; background: ${escura}; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
+        .gol-fundo { inset: 0; border-radius: 3cqw; background: #24602a; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
         .gol-carta { left: 5%; right: 5%; top: 5%; height: 90%; z-index: 2; display: grid; transition: transform .75s cubic-bezier(.2,.8,.25,1) .62s; }
         .gol-carta .placa { min-width: 0; padding: 4cqw 3cqw; gap: .6cqw; justify-content: flex-start; border-radius: 2cqw; box-shadow: none; overflow: hidden; }
         .gol-carta .placa svg { width: 7cqw; height: 7cqw; flex: none; }
@@ -1017,11 +1018,11 @@
         .gol-carta .placa span { font-size: 3.2cqw; }
         .gol-frentew { inset: 0; z-index: 3; filter: drop-shadow(0 -.5cqw .5cqw rgba(0,0,0,.15)); }
         .gol-frente { position: absolute; inset: 0; border-radius: 3cqw; clip-path: polygon(0 0, 50% 57%, 100% 0, 100% 100%, 0 100%);
-          background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, color-mix(in srgb, ${cor} 85%, white), ${cor}); }
+          background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, #4f9d3e, #357d31); }
         .gol-frentew .para { position: absolute; left: 4%; right: 4%; bottom: 8%; color: #fff; font-size: 5cqw; text-shadow: 0 .4cqw .8cqw rgba(0,0,0,.3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .gol-abaw { left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; filter: drop-shadow(0 .9cqw .8cqw rgba(0,0,0,.23));
           transition: transform .55s cubic-bezier(.45,0,.2,1) .18s, z-index 0s .46s; }
-        .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(color-mix(in srgb, ${escura} 85%, ${cor}), ${cor}); }
+        .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(#2c742d, #3f8f37); }
         .gol-selo { left: 50%; top: 60%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
           transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
         .gol-cena .dica { animation-delay: 3.5s; }
