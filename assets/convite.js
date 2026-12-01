@@ -736,6 +736,7 @@
   function simboloSelo(ab, padrao, fonte) {
     const S = window.GIOTTO_SELOS;
     const k = ab && S && S.existe(ab.selo) ? ab.selo : padrao;
+    if (!k) return null;
     if (!S) return { chave: k, svg: '' };
     return { chave: k, svg: S.desenho(k, ab && ab.selo_texto, fonte) };
   }
@@ -940,9 +941,12 @@
       return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}vmin;--y:${(Math.sin(a * Math.PI / 180) * r - 8).toFixed(1)}vmin;--r:${(i * 47) % 360}deg;--d:${(i % 5) * 40}ms;background:${cores[i % cores.length]}"></i>`;
     }).join('');
     let corpo = '', css = '', dur = 1300;
+    // Carimbo opcional nas outras aberturas prontas (sem escolha, não aparece: fica como sempre foi).
+    const simbCarimbo = ['cortina', 'presente', 'livro', 'confete'].includes(tipo) ? simboloSelo(ab, null, tit) : null;
+    const carimbo = simbCarimbo && simbCarimbo.svg ? `<span class="carimbo" aria-hidden="true">${seloCera(cor, escura, simbCarimbo.svg)}</span>` : '';
     if (tipo === 'cortina') {
       dur = 1500;
-      corpo = `<div class="alvo palco">${cartao}<div class="pano esq"></div><div class="pano dir"></div><div class="bambinela"></div><p class="para">${para}</p></div>`;
+      corpo = `<div class="alvo palco">${cartao}<div class="pano esq"></div><div class="pano dir"></div><div class="bambinela"></div>${carimbo}<p class="para">${para}</p></div>`;
       css = `.palco { position: absolute; inset: 0; cursor: pointer; overflow: hidden; }
         .palco .placa { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 1; }
         .pano { position: absolute; top: 0; bottom: 0; width: 51%; z-index: 2; transition: transform 1.3s cubic-bezier(.6,0,.2,1);
@@ -956,7 +960,7 @@
         .abrindo .palco .para { opacity: 0; }`;
     } else if (tipo === 'presente') {
       dur = 1400;
-      corpo = `<div class="alvo pres"><div class="caixa"><div class="tampa"><span class="laco"></span></div><div class="base"></div></div><p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(28)}</div></div>`;
+      corpo = `<div class="alvo pres"><div class="caixa"><div class="tampa"><span class="laco"></span></div><div class="base">${carimbo}</div></div><p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(28)}</div></div>`;
       css = `.pres { position: relative; display: grid; justify-items: center; gap: 22px; cursor: pointer; }
         .caixa { --w: min(62vw, 240px); position: relative; width: var(--w); height: calc(var(--w) * .82); animation: chega .7s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 18px 22px color-mix(in srgb, ${escura} 25%, transparent)); }
         .base { position: absolute; left: 4%; right: 4%; bottom: 0; height: 74%; border-radius: 6px; background: linear-gradient(90deg, transparent 43%, ${fundo} 43% 57%, transparent 57%), ${cor}; }
@@ -970,7 +974,7 @@
         @keyframes balanca { 30% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }`;
     } else if (tipo === 'livro') {
       dur = 1700;
-      corpo = `<div class="alvo livro"><div class="miolo">${cartao}</div><div class="capa"><span class="capa-ic">${estrela}</span><p class="para">${para}</p></div></div>`;
+      corpo = `<div class="alvo livro"><div class="miolo">${cartao}</div><div class="capa">${carimbo || `<span class="capa-ic">${estrela}</span>`}<p class="para">${para}</p></div></div>`;
       css = `.livro { --w: min(78vw, 320px); position: relative; width: var(--w); height: calc(var(--w) * 1.3); perspective: 1400px; cursor: pointer; animation: chega .7s cubic-bezier(.2,.8,.2,1) both; }
         .miolo, .capa { position: absolute; inset: 0; border-radius: 4px 12px 12px 4px; }
         .miolo { background: linear-gradient(#fffefc, color-mix(in srgb, ${fundo} 75%, white)); display: grid; place-items: center; box-shadow: 0 18px 30px -10px color-mix(in srgb, ${escura} 35%, transparent); }
@@ -981,7 +985,7 @@
         .abrindo .capa { transform: rotateY(-165deg); }`;
     } else if (tipo === 'confete') {
       dur = 1500;
-      corpo = `<div class="alvo festa-alvo">${cartao}<p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(60)}</div></div>`;
+      corpo = `<div class="alvo festa-alvo">${carimbo}${cartao}<p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(60)}</div></div>`;
       css = `.festa-alvo { position: relative; display: grid; justify-items: center; gap: 18px; cursor: pointer; }
         .festa-alvo .placa { animation: chega .7s cubic-bezier(.2,.8,.2,1) both, pulsa 2.4s ease-in-out 1s infinite; }
         @keyframes pulsa { 50% { transform: scale(1.03); } }
@@ -1141,6 +1145,19 @@
         box-shadow: 0 3px 10px color-mix(in srgb, ${escura} 22%, transparent); font-family: inherit; font-size: .85rem; font-weight: 600; line-height: 1; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
       .abrindo .dica, .abrindo .pular { opacity: 0 !important; transition: opacity .3s; animation: none; pointer-events: none; }
       .revela { opacity: 0; pointer-events: none; }
+      .carimbo { display: block; aspect-ratio: 1; filter: drop-shadow(0 3px 4px color-mix(in srgb, ${escura} 35%, transparent));
+        transition: scale .35s ease-in, rotate .35s ease-in, opacity .35s; }
+      .carimbo svg { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+      .abrindo .carimbo { scale: 0; rotate: 200deg; opacity: 0; }
+      .palco .carimbo { position: absolute; left: 50%; top: 50%; width: min(32vw, 128px); translate: -50% -50%; z-index: 4; }
+      .base .carimbo { position: absolute; left: 50%; top: 50%; width: 36%; translate: -50% -50%; }
+      .capa .carimbo { width: min(30vw, 120px); }
+      .abrindo .capa .carimbo { scale: 1; rotate: 0deg; opacity: 1; }
+      .festa-alvo .carimbo { position: absolute; left: 50%; top: 0; width: min(20vw, 82px); translate: -50% -55%; z-index: 2; }
+      .carimbo + .placa .enfeite { visibility: hidden; }
+      /* Sobre fundo da mesma cor (cortina, caixa, capa), o carimbo vai num medalhão claro para aparecer. */
+      .palco .carimbo, .base .carimbo, .capa .carimbo { border-radius: 50%; padding: 5%; background: radial-gradient(circle at 40% 35%, #fff, color-mix(in srgb, ${fundo} 80%, white));
+        box-shadow: 0 0 0 2px color-mix(in srgb, ${cor} 35%, white), 0 8px 18px color-mix(in srgb, ${escura} 40%, transparent); filter: none; }
       ${css}`;
     const cena = sr.querySelector('.cena');
     const caixa = sr.querySelector('.conteudo');

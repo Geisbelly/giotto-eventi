@@ -4905,10 +4905,14 @@
   function seloCfgHtml(ab, tipo) {
     const S = window.GIOTTO_SELOS;
     if (!S) return '';
-    const atual = S.existe(ab.selo) ? ab.selo : tipo === 'gol' ? 'bola' : 'sol';
-    return `<div class="selo-cfg"><p class="selo-rot" id="selo-rot">Símbolo do carimbo${tipo === 'gol' ? ' <small>(Bola deixa a bola de futebol de verdade)</small>' : ''}</p>
-      <div class="selo-opcoes" role="radiogroup" aria-labelledby="selo-rot">${S.LISTA.map(([k, r]) => `<label class="selo-op" title="${esc(r)}"><input type="radio" name="ab-selo" value="${k}" data-evc="convite.abertura.selo" ${atual === k ? 'checked' : ''}>
-        <span>${k === 'texto' ? '<b aria-hidden="true">Aa</b>' : `<svg viewBox="18 18 64 64" aria-hidden="true">${S.desenho(k)}</svg>`}<small>${esc(r)}</small></span></label>`).join('')}</div>
+    // Envelope e Gol sempre têm carimbo (é nele que se toca); nas outras, ele é opcional e começa sem.
+    const opcional = !['envelope', 'gol'].includes(tipo);
+    const lista = opcional ? [['nenhum', 'Sem carimbo'], ...S.LISTA] : S.LISTA;
+    const atual = S.existe(ab.selo) ? ab.selo : tipo === 'gol' ? 'bola' : opcional ? 'nenhum' : 'sol';
+    const onde = { cortina: 'no meio da cortina', presente: 'na frente da caixa', livro: 'na capa', confete: 'em cima do cartão' }[tipo];
+    return `<div class="selo-cfg"><p class="selo-rot" id="selo-rot">Símbolo do carimbo${tipo === 'gol' ? ' <small>(Bola deixa a bola de futebol de verdade)</small>' : onde ? ` <small>(aparece ${onde})</small>` : ''}</p>
+      <div class="selo-opcoes" role="radiogroup" aria-labelledby="selo-rot">${lista.map(([k, r]) => `<label class="selo-op" title="${esc(r)}"><input type="radio" name="ab-selo" value="${k}" data-evc="convite.abertura.selo" ${atual === k ? 'checked' : ''}>
+        <span>${k === 'texto' ? '<b aria-hidden="true">Aa</b>' : k === 'nenhum' ? '<b aria-hidden="true">–</b>' : `<svg viewBox="18 18 64 64" aria-hidden="true">${S.desenho(k)}</svg>`}<small>${esc(r)}</small></span></label>`).join('')}</div>
       ${atual === 'texto' ? `<label class="campo selo-texto"><span>Letras ou emoji no carimbo (até 3)</span><input data-evc="convite.abertura.selo_texto" maxlength="16" value="${esc(ab.selo_texto || '')}" placeholder="ex.: R, AB ou ⚽" autocomplete="off"></label>` : ''}
     </div>`;
   }
@@ -4920,7 +4924,7 @@
       <p class="ajuda">O que o convidado vê antes do convite, ao abrir o link. Usa as cores e a fonte do convite. Quem prefere menos movimento no celular vai direto ao convite.</p>
       <div class="ab-opcoes">${ABERTURAS.map(([k, r, d]) => `<label class="ab-op"><input type="radio" name="ab-tipo" value="${k}" data-evc="convite.abertura.tipo" ${tipo === k ? 'checked' : ''}>
         <span><strong>${r}</strong><small>${d}</small></span></label>`).join('')}</div>
-      ${tipo === 'envelope' || tipo === 'gol' ? seloCfgHtml(ab, tipo) : ''}
+      ${['envelope', 'gol', 'cortina', 'presente', 'livro', 'confete'].includes(tipo) ? seloCfgHtml(ab, tipo) : ''}
       ${tipo === 'html' ? `<div class="ab-campos">
         <p class="ajuda">Escreva a abertura em HTML e CSS (pode usar <code>@keyframes</code>). Campos: <code>{{titulo}}</code> <code>{{convidado}}</code> <code>{{quando}}</code> <code>{{data}}</code> <code>{{hora}}</code> <code>{{local}}</code>.
           Marque com <code>data-abrir</code> o que o convidado toca para abrir (sem isso, a tela toda abre). Quando ele toca, a tela ganha a classe <code>abrindo</code>: use <code>.abrindo .seu-elemento { … }</code> para animar a saída.

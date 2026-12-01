@@ -131,6 +131,20 @@ export default async function () {
     await p.context().close();
   }
 
+  // Carimbo opcional nas outras aberturas: aparece só quando escolhido
+  for (const tipo of ['cortina', 'presente', 'livro', 'confete']) {
+    for (const selo of ['coracao', undefined]) {
+      const ev = await novoEvento(dono, { nome: `Carimbo ${tipo}`, data: '2031-01-10', convite: { titulo: `Carimbo ${tipo}`, abertura: { tipo, ...(selo ? { selo } : {}) } } });
+      await publicar(ev);
+      const p = await pagina({ reducedMotion: 'no-preference' });
+      await p.goto(`${SITE}convite.html?e=${ev}&abertura=1`); await p.waitForTimeout(1200);
+      const html = await p.evaluate(() => { const h = [...document.body.children].find((x) => x.shadowRoot && x.shadowRoot.querySelector('.cena')); const e = h && h.shadowRoot.querySelector('.carimbo'); return e ? e.innerHTML : null; });
+      c.verificar(selo ? !!html && html.includes('M50 70C31') : html === null, `${tipo}: ${selo ? 'carimbo de coração aparece' : 'sem escolha, fica sem carimbo'}`);
+      c.verificar(!p.erros.length, `${tipo} carimbo: sem erros${p.erros.length ? `: ${p.erros[0]}` : ''}`);
+      await p.context().close();
+    }
+  }
+
   // Editor: o símbolo do carimbo aparece no Envelope e salva a escolha
   {
     const ev = await novoEvento(dono, { nome: 'Editor selo', data: '2031-01-10', convite: { titulo: 'Editor selo', abertura: { tipo: 'envelope' } } });
