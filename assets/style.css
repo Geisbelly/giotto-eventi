@@ -2119,8 +2119,9 @@ body[data-modo="inicio"] .sync-btn.entrar + .btn-criar-topo { display: inline-fl
 .sync-btn.entrar { border: 1px solid var(--linha); background: var(--card); color: var(--tinta); font-weight: 600; font-size: .9rem; height: 40px; padding: 0 16px; }
 .sync-btn.entrar .ponto-sync { display: none; }
 #como-funciona, #precos, #duvidas { scroll-margin-top: 80px; }
-body[data-modo="inicio"] .nav-baixo { display: none !important; }
-body[data-modo="inicio"] { padding-bottom: 0; }
+/* Barra de baixo escondida na página inicial só para visitantes: logado, ela leva a Favoritos, Comparar e Eventos. */
+body[data-modo="inicio"]:not(.logado) .nav-baixo { display: none !important; }
+body[data-modo="inicio"]:not(.logado) { padding-bottom: 0; }
 @media (max-width: 760px) {
   body[data-modo="inicio"] .sync-btn.entrar + .btn-criar-topo { display: none; }
 }

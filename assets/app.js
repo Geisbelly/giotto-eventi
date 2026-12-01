@@ -587,6 +587,10 @@
   const rotuloConta = () => (!API ? SYNC_CURTO.local : !S.chave ? 'Entrar' : S.sync === 'ok' ? primeiroNome() : SYNC_CURTO[S.sync] || primeiroNome());
   function renderNav() {
     const nEv = eventosAtivos().length;
+    // Favoritos de todas as categorias: atalhos na página inicial (logado) e no topo.
+    const nFav = Object.values(S.visitas || {}).filter((v) => v && v.favorito).length;
+    document.body.classList.toggle('logado', !!S.chave);
+    document.querySelectorAll('[data-n-fav]').forEach((el) => { el.textContent = nFav ? `(${nFav})` : ''; });
     const cat = CATS[S.secao] ? S.secao : S.ultCat;
     const emCat = !S.inicio && !S.paginaEv && !!CATS[S.secao];
     const emEv = !S.inicio && !emCat;
@@ -599,7 +603,7 @@
       <a href="#inicio" data-rolar="como-funciona">Como funciona</a>
       <a href="#inicio" data-rolar="precos">Preços</a>
       <a href="#inicio" data-rolar="duvidas">Dúvidas</a>
-      ${S.chave ? `<a href="#eventos">Meus eventos${badge(nEv, 'ouro')}</a>` : ''}` : `
+      ${S.chave ? `<a href="#eventos">Meus eventos${badge(nEv, 'ouro')}</a><a href="#${cat}" data-acao="ver-favoritos">Favoritos${badge(nFav)}</a>` : ''}` : `
       <a href="#${cat}" ${emCat ? 'aria-current="page"' : ''}>Catálogo</a>
       <a href="#eventos" ${emEv ? 'aria-current="page"' : ''}>Meus eventos${badge(nEv, 'ouro')}</a>`;
     $('#nav-baixo').innerHTML = `
