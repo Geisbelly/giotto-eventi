@@ -154,7 +154,7 @@ const usuarioPublico = (u) => ({ id: u.id, email: u.email, nome: u.nome, papel: 
 const preco = (env) => Math.max(100, Math.round(Number(env.PRECO_EVENTO_CENTAVOS) || PRECO_PADRAO));
 // Plano grátis (evento em rascunho, ainda não pago): o que dá para usar antes de publicar.
 // Vale aqui também, para não depender só da tela. 0 = só depois de publicar.
-const LIMITE_GRATIS = { convidados: 5, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
+const LIMITE_GRATIS = { convidados: 3, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
 const contaLista = (o, k) => (Array.isArray(o && o[k]) ? o[k].filter((x) => x && String(k === 'tarefas' ? x.texto : k === 'cronograma' ? x.oque : x.nome || '').trim()).length : 0);
 // Devolve a lista que passou do limite (só barra quando cresce: o que já existia antes continua).
 function passaLimite(novo, antes) {

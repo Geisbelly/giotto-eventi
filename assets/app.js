@@ -2436,7 +2436,7 @@
     <button type="button" class="btn" data-acao="abrir-config">Já tenho conta</button></p></div>`;
   /* ---- Plano grátis: evento em rascunho tem limites até o convite ser publicado ---- */
   // Os mesmos limites valem na API (LIMITE_GRATIS no Worker), que manda os números em /config.
-  const LIM_PADRAO = { convidados: 5, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
+  const LIM_PADRAO = { convidados: 3, presentes: 3, itens_festa: 2, tarefas: 0, cronograma: 0 };
   const limites = () => ({ ...LIM_PADRAO, ...((S.cfg && S.cfg.limites_gratis) || {}) });
   const gratis = (ev) => !!(API && S.usuario && S.usuario.papel !== 'admin' && ev && rascunho(ev.id));
   const nLista = (ev, k) => (ev[k] || []).filter((x) => x && String(k === 'tarefas' ? x.texto : k === 'cronograma' ? x.oque : x.nome || '').trim()).length;
