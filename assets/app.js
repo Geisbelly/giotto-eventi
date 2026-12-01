@@ -981,6 +981,7 @@
           <p class="fo-preco ${num ? '' : 'consulta'}"><strong>${num ? brl(o.valor) : esc(o.valor || 'Sob consulta')}</strong>${num ? ` <small>${esc(porUn(o.unidade))}</small>` : ''}</p>
           ${precoParaEv(l, nome)}
         </div>
+        ${valorEvCampo(l, nome)}
         ${o.obs ? `<p class="fo-desc">${esc(o.obs)}</p>` : ''}
         ${dados.length ? `<dl class="fo-dados">${dados.map(([a, v]) => `<div><dt>${esc(a)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <div class="fo-loja">${miniCapa(l)}<span><small>Quem aluga</small><button type="button" class="link-btn" data-abrir="${l.id}">${esc(l.nome)}</button>${l.atende_em ? `<small>${esc(l.atende_em)}</small>` : ''}</span></div>
@@ -1060,6 +1061,7 @@
         <p class="meta">${meta}</p>
         <dl class="det-fatos">${fatos.map(([r, v, x]) => `<div><dt>${r}</dt><dd>${esc(v)}${x ? ` <small>${esc(x)}</small>` : ''}</dd></div>`).join('')}</dl>
         ${contatos ? `<div class="contatos">${contatos}</div>` : ''}
+        ${valorEvCampo(l, null)}
         ${evs.length ? `<div class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${evs.map(({ ev, esc: e }) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a> <small>(${escRot(e.status)}${numV(e.valor) ? ` · ${brl(e.valor)}` : ''})</small>`).join(', ')}</span></div>` : ''}
         <div class="segmento" role="tablist">
           <button type="button" role="tab" data-daba="sobre" aria-selected="${S.detalheAba === 'sobre'}">Informações</button>
@@ -1327,6 +1329,17 @@
     document.body.classList.toggle('escolhendo', !!h);
   }
   // Botão do cartão / ficha no modo escolha.
+  // Escolhendo para um evento: o valor que a loja passou para ele, digitado ali mesmo no catálogo
+  // (sem voltar ao evento). Se o item ainda não está no evento, digitar o valor já o adiciona como opção.
+  function valorEvCampo(l, obj) {
+    const ev = evEscolha();
+    if (!ev) return '';
+    const e = ev.escolhas.find((x) => x.id === l.id && (x.obj || '') === (obj || ''));
+    const idc = `valor-ev-${obj ? 'obj' : 'loja'}`;
+    return `<div class="valor-ev"><label for="${idc}">${e && fechado(e.status) ? 'Valor combinado' : 'Valor'} para <strong>${esc(ev.nome)}</strong></label>
+      <input id="${idc}" data-valor-ev="${esc(l.id)}" data-obj="${esc(obj || '')}" inputmode="decimal" autocomplete="off" value="${e && e.valor != null ? esc(valorTxt(e.valor)) : ''}" placeholder="R$ que a loja passou" aria-describedby="${idc}-dica">
+      <small id="${idc}-dica">${e ? 'Vale só para este evento; o preço da loja não muda.' : 'Ao digitar, entra no evento como opção.'}</small></div>`;
+  }
   function botaoEscolha(l, obj, cls = 'acao') {
     const ev = evEscolha();
     if (!ev) return '';
@@ -2440,6 +2453,18 @@
 
   document.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.matches('[data-valor-ev]')) {
+      const ev = evEscolha(); const l = S.porId[t.dataset.valorEv]; const obj = t.dataset.obj || '';
+      if (!ev || !l) return;
+      const v = numDe(t.value);
+      if (t.value.trim() && v == null) { toast('Não entendi o valor. Use, por exemplo, 1.200 ou 950,50.'); return; }
+      let es = ev.escolhas.find((x) => x.id === l.id && (x.obj || '') === obj);
+      if (!es) { if (v == null) return; es = novaEscolha(l, obj); ev.escolhas.push(es); }
+      es.valor = v;
+      salvarEvento(ev);
+      toast(v == null ? `Valor tirado de ${ev.nome}.` : `${brl(v)} para ${ev.nome}.`);
+      return;
+    }
     if (t.matches('[data-rapido]')) {
       const k = t.dataset.rapido; t.checked ? S.f.rapidos.add(k) : S.f.rapidos.delete(k);
       renderLista(); return;

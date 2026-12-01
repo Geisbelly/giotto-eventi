@@ -2285,3 +2285,9 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .orc-prev span { color: var(--verde); font-weight: 600; }
 .orc-prev.ruim span { color: var(--vermelho); }
 .orc-prev small { display: block; margin-top: 4px; color: var(--suave); }
+
+/* Escolhendo para um evento: valor que a loja passou, digitado no detalhe do catálogo */
+.valor-ev { display: grid; gap: 4px; margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--verde) 10%, transparent); }
+.valor-ev label { font-size: .9rem; color: var(--tinta); }
+.valor-ev input { width: 100%; max-width: 220px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; }
+.valor-ev small { color: var(--suave); font-size: .8rem; }

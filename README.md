@@ -134,6 +134,8 @@ Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N
 - no item da loja e em "Nos seus eventos", no detalhe de cada local;
 - no Comparar, numa linha "Para <evento>", com o menor em verde.
 
+Também dá para digitar esse valor no próprio catálogo: escolhendo para um evento ("Ver opções" na página dele), o detalhe de cada loja e de cada item tem o campo **Valor para <evento>**. Ele grava no evento; se a loja ou o item ainda não está nele, entra como opção com aquele valor. Apagar o campo tira só o valor.
+
 Opção ainda não escolhida não entra no combinado do orçamento; só conta depois de escolhida. Mas o orçamento mostra uma **previsão**: o combinado mais a opção mais barata de cada categoria que ainda não tem fornecedor escolhido (só opções com valor; descartadas ficam de fora), dizendo se cabe no previsto ou quanto passa e quais opções entraram na conta. Some quando todas as categorias com opções estão escolhidas. O valor digitado numa opção já aparece na linha dela e na previsão, sem recarregar.
 
 ## Pagamento por Pix (QR Code e copia e cola)
@@ -191,6 +193,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
 | `15-precos` | admin muda a taxa geral e a de um evento (API e console); o Pix cobra a do evento; o valor do evento aparece na opção, no catálogo e no comparar |
 | `16-previsao` | previsão do orçamento com a opção mais barata de cada categoria em aberto; o valor digitado atualiza a linha e a previsão |
+| `17-valor-catalogo` | escolhendo para um evento, o valor digitado no detalhe da loja ou do item vai para o evento (e adiciona como opção se faltar) |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 
