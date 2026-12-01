@@ -127,7 +127,7 @@ Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N
 
 **Eventos de clientes e da administração.** No console, a aba Eventos tem duas partes: **Eventos dos clientes** (dono com conta de cliente) e **Eventos da administração** (dono com conta de admin, com a etiqueta "admin", e os antigos sem dono). Na aba Hoje, "Últimos eventos de clientes", "Rascunhos de clientes · possíveis vendas" e "Contas de clientes" contam só clientes. A aba Contas também separa **Contas de clientes** e **Administradores** (a sua conta aparece como "(você)"); "Tornar admin" e "Tirar admin" passam a conta de um lado para o outro. A API manda `grupo: cliente | admin` em `/admin/eventos` e `eventos.clientes` em `/admin/resumo`.
 
-**Taxa para publicar.** O admin muda no console, na aba Hoje, em "Taxa para publicar" (de R$ 1,00 a R$ 10.000,00). Vale na hora para os eventos que ainda vão ser pagos; "Voltar para R$ …" tira o ajuste e volta ao `PRECO_EVENTO_CENTAVOS` do `wrangler.toml`. Na aba Eventos, o botão **Taxa** dá um valor só para um evento (desconto, por exemplo); vazio volta para a taxa geral. Se já houver um aviso de "Já paguei" pendente, ele passa a valer o valor novo. Para liberar de graça, use Publicar.
+**Taxa para publicar.** O admin muda no console, na aba Hoje, em "Taxa para publicar" (de R$ 1,00 a R$ 10.000,00). Vale na hora para os eventos que ainda vão ser pagos, e aparece em todo o site: ele busca a taxa ao abrir (inclusive na página inicial), de novo ao voltar para a aba, e guarda a última no aparelho para já abrir com o valor certo; "Voltar para R$ …" tira o ajuste e volta ao `PRECO_EVENTO_CENTAVOS` do `wrangler.toml`. Na aba Eventos, o botão **Taxa** dá um valor só para um evento (desconto, por exemplo); vazio volta para a taxa geral. Se já houver um aviso de "Já paguei" pendente, ele passa a valer o valor novo. Para liberar de graça, use Publicar.
 - O ajuste geral fica na tabela `ajustes` e o de cada evento em `eventos_conta.preco_centavos`. A API cria os dois sozinha na primeira vez, sem precisar rodar o `schema.sql`.
 
 **Preço do catálogo em cada evento.** Cada evento tem o seu orçamento, então o valor que uma loja passou para uma festa fica no evento, não no catálogo. No lápis de cada opção, "Valor para este evento" (depois de escolhida, "Valor combinado") guarda esse valor, com o preço da loja de dica no campo. Ele aparece no lugar do preço da loja:
@@ -198,6 +198,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `17-valor-catalogo` | escolhendo para um evento, o valor digitado no detalhe da loja ou do item vai para o evento (e adiciona como opção se faltar) |
 | `18-admin-divisao` | console separa clientes e administração: eventos (API, aba Hoje, aba Eventos e busca) e contas (aba Contas, tornar e tirar admin) |
 | `19-inicio-logado` | página inicial também para quem está logado: logo, menu com "Meus eventos" e atalhos no lugar dos convites de cadastro |
+| `20-preco-no-site` | a taxa que o admin muda aparece em todo o site (página inicial, conta, publicar), ao abrir e ao voltar para a aba; rodapé centralizado |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

@@ -4,7 +4,7 @@
   /* ============ Config e utilidades ============ */
   const CFG = Object.assign({ apiUrl: '', repo: '' }, window.LEP_CONFIG || {});
   const API = (CFG.apiUrl || '').replace(/\/+$/, '');
-  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1', dono: 'lep.dono.v1', vistas: 'lep.rsvp.vistas.v1' };
+  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1', dono: 'lep.dono.v1', vistas: 'lep.rsvp.vistas.v1', cfg: 'lep.cfg.v1' };
   const MAX_CMP = 4;
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -1360,7 +1360,7 @@
     pintarPreco();
   }
   function pintarPreco() {
-    if (precoTxt()) document.querySelectorAll('[data-preco]').forEach((el) => { el.textContent = precoTxt(); });
+    if (precoTxt()) { document.querySelectorAll('[data-preco]').forEach((el) => { el.textContent = precoTxt(); }); document.documentElement.classList.add('preco-ok'); }
     const pz = S.cfg && S.cfg.prazo;
     document.querySelectorAll('[data-prazo]').forEach((el) => { el.textContent = pz ? ` em até ${pz}` : ''; });
     const lim = limites();
@@ -1368,10 +1368,24 @@
   }
 
   /* ============ Conta ============ */
-  async function carregarCfg() {
-    if (!API || S.cfg) return S.cfg;
-    try { const r = await fetch(`${API}/config`); if (r.ok) { S.cfg = await r.json(); pintarPreco(); } } catch { /* sem conexão */ }
-    return S.cfg;
+  // Preço e configuração pública. O site busca ao abrir (para todos, inclusive na página inicial), de novo ao
+  // voltar para a aba, e guarda a última no aparelho para já mostrar o valor certo na próxima visita.
+  // Se o admin mudou a taxa, tudo que mostra preço é redesenhado.
+  let cfgPedido = null;
+  function usarCfg(j) {
+    const antes = S.cfg ? JSON.stringify(S.cfg) : '';
+    S.cfg = j; S.cfgFresco = true; lsSet(LS.cfg, j);
+    pintarPreco();
+    if (antes && antes !== JSON.stringify(j) && S.locais.length) { renderTudo(); atualizarFaixaSync(); }
+  }
+  function carregarCfg(forcar = false) {
+    if (!API) return Promise.resolve(S.cfg);
+    if (S.cfgFresco && !forcar) return Promise.resolve(S.cfg);
+    if (cfgPedido) return cfgPedido;
+    cfgPedido = fetch(`${API}/config`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) usarCfg(j); })
+      .catch(() => { /* sem conexão: fica a última conhecida */ })
+      .then(() => { cfgPedido = null; document.documentElement.classList.add('preco-ok'); return S.cfg; });
+    return cfgPedido;
   }
   const precoTxt = () => (S.cfg ? brl(S.cfg.preco_evento_centavos / 100) : '');
   // Taxa deste evento: o admin pode dar um valor só para ele (vem em /pagamentos/situacao); sem isso, a geral.
@@ -1619,7 +1633,8 @@
       const j = await r.json().catch(() => ({}));
       if (r.status === 429) { btn.disabled = false; return erro(esperaTxt(j)); }
       if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
-      S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null };
+      S.chave = j.token; S.usuario = j.usuario;
+      usarCfg({ ...(S.cfg || {}), limites_gratis: j.limites_gratis || (S.cfg && S.cfg.limites_gratis), preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null });
       lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);
       // Eventos guardados neste aparelho por outra conta não vão para esta; os da mesma conta (ainda não enviados) ficam.
       conferirDono();
@@ -3134,7 +3149,7 @@
     await carregarEventos();
     if (JSON.stringify(S.eventos) !== antes && !digitando()) renderTudo();
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizarDaNuvem(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { atualizarDaNuvem(); carregarCfg(true); } });
   setInterval(atualizarDaNuvem, 120000);
   // Junta duas versões do evento a partir da que as duas tinham em comum (base): o que mudou aqui ganha; o resto vem da nuvem.
   function mesclarEvento(base, local, nuvem) {
@@ -5365,6 +5380,9 @@
   /* ============ Início ============ */
   async function iniciar() {
     conferirDono();
+    // Preço: a última taxa conhecida na hora, e a atual da API logo em seguida.
+    { const c = lsGet(LS.cfg, null); if (c && typeof c.preco_evento_centavos === 'number') { S.cfg = c; pintarPreco(); } }
+    carregarCfg(true);
     try {
       const r = await fetch('data/locais.json', { cache: 'no-cache' });
       const j = await r.json();

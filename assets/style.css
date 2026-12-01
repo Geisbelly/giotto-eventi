@@ -272,8 +272,8 @@ textarea { resize: vertical; min-height: 96px; }
 .toast { position: fixed; left: 50%; top: 16px; transform: translate(-50%, calc(-100% - 24px)); visibility: hidden; background: var(--tinta); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: .9rem; z-index: 100; transition: transform .25s ease; pointer-events: none; max-width: calc(100% - 32px); }
 .toast.on { transform: translate(-50%, 0); visibility: visible; }
 
-.rodape { border-top: 1px solid var(--linha); padding: 22px 0 110px; color: var(--suave); font-size: .85rem; }
-.rodape p { margin: 0 0 6px; max-width: 80ch; }
+.rodape { border-top: 1px solid var(--linha); padding: 22px 0 110px; color: var(--suave); font-size: .85rem; text-align: center; }
+.rodape p { margin: 0 auto 6px; max-width: 80ch; }
 
 /* ===== Responsivo ===== */
 
@@ -1942,7 +1942,6 @@ body.escolhendo .barra-comparar { display: none !important; }
 .ini-cats { flex: none; justify-content: center; }
 #duvidas { margin-left: auto; margin-right: auto; }
 .ini-hero-in { justify-content: center; }
-body[data-modo="inicio"] .rodape { text-align: center; }
 @media (max-width: 760px) {
   .ini-txt { text-align: center; }
   .ini-sub { margin-left: auto; margin-right: auto; }
@@ -2294,3 +2293,6 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 
 /* Página inicial: partes só para quem não tem conta (data-visitante) ou para quem está logado (data-logado) */
 [data-visitante][hidden], [data-logado][hidden] { display: none !important; }
+
+/* Preço fixo do HTML escondido até chegar a taxa atual (ou a última conhecida), para não mostrar um valor velho */
+html:not(.preco-ok) [data-preco] { visibility: hidden; }

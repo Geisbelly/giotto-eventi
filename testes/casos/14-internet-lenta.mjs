@@ -1,4 +1,5 @@
-// Internet lenta: o preço do evento (/config) chega depois de a pessoa começar a preencher "Criar conta".
+// Internet lenta: o preço do evento (/config, pedido quando o site abre) chega depois de a pessoa começar a
+// preencher "Criar conta".
 // Antes, a chegada do preço redesenhava o formulário e apagava o nome já digitado; a falha aparecia de vez
 // em quando no fluxo principal, conforme a API respondia antes ou depois da digitação.
 import { caso, pagina, entrar, SITE, SENHA } from '../lib.mjs';
@@ -6,17 +7,16 @@ import { caso, pagina, entrar, SITE, SENHA } from '../lib.mjs';
 export default async function () {
   const c = caso('internet lenta');
   const v = await pagina();
-  await entrar(v, null, '#inicio');
-
-  // Segura a resposta do /config até a pessoa já ter digitado o nome.
+  // Segura a resposta do /config (pedida quando o site abre) até a pessoa já ter digitado o nome.
   let soltar;
   const liberado = new Promise((ok) => { soltar = ok; });
   let pedido = false;
   await v.route(/\/config$/, async (rota) => { pedido = true; await liberado; await rota.continue(); });
+  await entrar(v, null, '#inicio');
 
   await v.click('#inicio .btn.grande[data-modo="criar"] >> nth=0');
   await v.fill('#form-conta [name=nome]', 'Pessoa Devagar');
-  c.verificar(pedido, 'o formulário pede o preço à API');
+  c.verificar(pedido, 'o site pede o preço à API');
   c.verificar(!/R\$/.test(await v.textContent('#config')), 'sem resposta ainda, o texto aparece sem o preço');
 
   soltar();
