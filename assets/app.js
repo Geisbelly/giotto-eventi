@@ -2096,6 +2096,7 @@
       if (a === 'imprimir') window.print();
       if (a === 'ev-sugerir') sugerirTarefas();
       if (a === 'crono-sugerir') sugerirCrono();
+      if (a === 'crono-copiar' && S.roteiro) copiar(S.roteiro, 'Roteiro do dia copiado.');
       if (a === 'ev-sugerir-itens') sugerirItens();
       if (a === 'conv-copiar') copiar(linkConvite(evAtual()), 'Link do convite copiado.');
       if (a === 'rsvp-atualizar') carregarRsvp(S.paginaEv, { avisar: true });
@@ -2222,7 +2223,7 @@
       if (t.dataset.evc === 'convite.modelo_html' && String(v).length > 200000) { toast('O HTML passou de 200.000 caracteres. Tire imagens embutidas e use links.'); return; }
       setCaminho(ev, t.dataset.evc, v);
       // Mudar a categoria muda o agrupamento do orçamento: redesenha a página.
-      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
+      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
       salvarEvento(ev, { render: estrutura });
       if (!estrutura && /^(itens_festa\.|mesas$|pessoas_mesa$)/.test(t.dataset.evc)) { const it = $('#itens-corpo'); if (it) it.innerHTML = itensHtml(ev); }
       if (!estrutura) {
@@ -2249,6 +2250,16 @@
   document.addEventListener('submit', (e) => {
     if (e.target.id === 'form-editor') { e.preventDefault(); salvarEditor(); return; }
     if (e.target.id === 'form-sugerir') { e.preventDefault(); enviarSugestao(e.target); return; }
+    if (e.target.matches('[data-nova]') && S.paginaEv) {
+      e.preventDefault();
+      const f = e.target; const lista = f.dataset.nova; const ev = evAtual();
+      const v = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+      if (lista === 'tarefas') { if (!v('texto')) { f.elements.texto.focus(); return; } ev.tarefas.push({ texto: v('texto'), prazo: v('prazo'), feito: false }); }
+      if (lista === 'cronograma') { if (!v('oque')) { f.elements.oque.focus(); return; } ev.cronograma.push({ hora: v('hora'), oque: v('oque') }); }
+      salvarEvento(ev);
+      const nf = document.querySelector(`[data-nova="${lista}"] input:not([type=date]):not([type=time])`); if (nf) nf.focus();
+      return;
+    }
     if (e.target.id === 'form-evento') { e.preventDefault(); salvarEditorEvento(); return; }
     const f = e.target.closest('[data-add]');
     if (!f) return;
@@ -3901,20 +3912,48 @@
     salvarEvento(ev);
     toast(n ? `${n} itens em rascunho. Preencha quantidade e valor de cada um.` : 'Os itens sugeridos já estão no orçamento.');
   }
+  // Prazo em palavras: "hoje", "amanhã", "em 5 dias", "atrasada há 2 dias".
+  function quandoTxt(iso) {
+    const d = diasAte(iso);
+    if (d == null) return '';
+    if (d === 0) return 'hoje';
+    if (d === 1) return 'amanhã';
+    if (d > 1) return `em ${d} dias`;
+    return d === -1 ? 'atrasada desde ontem' : `atrasada há ${-d} dias`;
+  }
+  function linhaTarefa(t, i) {
+    const atr = !t.feito && t.prazo && diasAte(t.prazo) < 0;
+    return `<div class="tar-linha ${t.feito ? 'feita' : ''} ${atr ? 'atrasada' : ''}">
+      <label class="tar-chk"><input type="checkbox" data-evc="tarefas.${i}.feito" data-tipo="bool" ${t.feito ? 'checked' : ''}><span class="sr">Feita: ${esc(t.texto || 'tarefa')}</span></label>
+      <div class="tar-corpo"><input class="tar-txt" data-evc="tarefas.${i}.texto" maxlength="200" value="${esc(t.texto || '')}" placeholder="O que fazer" aria-label="Tarefa">
+        ${t.prazo && !t.feito ? `<small class="tar-quando">${quandoTxt(t.prazo)}</small>` : ''}</div>
+      <input type="date" class="tar-data" data-evc="tarefas.${i}.prazo" value="${esc(t.prazo || '')}" aria-label="Prazo de ${esc(t.texto || 'tarefa')}">
+      <button type="button" class="tirar-linha" data-ev-tirar="tarefas:${i}" aria-label="Tirar ${esc(t.texto || 'tarefa')}">×</button></div>`;
+  }
+  const novaTarefaHtml = () => `<form class="nova-linha" data-nova="tarefas">
+      <label class="campo"><span class="sr">Nova tarefa</span><input name="texto" maxlength="200" placeholder="Nova tarefa, ex.: encomendar o bolo" autocomplete="off"></label>
+      <label class="campo nl-curto"><span class="sr">Prazo</span><input name="prazo" type="date"></label>
+      <button type="submit" class="btn primario">${ic('mais')}Adicionar</button></form>`;
   function listaTarefas(ev) {
-    const ordem = ev.tarefas.map((t, i) => [t, i]).sort((a, b) => (a[0].feito ? 1 : 0) - (b[0].feito ? 1 : 0) || (a[0].prazo || '9999').localeCompare(b[0].prazo || '9999'));
-    const feitas = ev.tarefas.filter((t) => t.feito).length;
-    if (!ev.tarefas.length) return `<div class="conv-vazio">${ic('check')}<p><strong>Nenhuma tarefa ainda.</strong>${ev.data ? 'Posso sugerir a lista com os prazos contados a partir da data da festa: reservar o espaço, mandar os convites, encomendar o bolo, confirmar o buffet…' : 'Defina a data da festa (botão Editar) para eu sugerir as tarefas com prazos.'}</p>
-      <div class="acoes-linha">${ev.data ? `<button type="button" class="btn ouro" data-acao="ev-sugerir">${ic('check')}Sugerir tarefas pela data</button>` : ''}
-      <button type="button" class="btn" data-ev-add="tarefas">${ic('mais')}Adicionar tarefa</button></div></div>`;
-    return `${ev.tarefas.length ? `<p class="meta">${feitas} de ${ev.tarefas.length} feitas</p>` : ''}
-      <div class="linhas-ev">${ordem.map(([t, i]) => `<div class="linha-ev tarefa ${t.feito ? 'feita' : ''} ${!t.feito && t.prazo && diasAte(t.prazo) < 0 ? 'atrasada' : ''}">
-        <label class="chk"><input type="checkbox" data-evc="tarefas.${i}.feito" data-tipo="bool" ${t.feito ? 'checked' : ''}><span class="sr">Feita</span></label>
-        <input data-evc="tarefas.${i}.texto" maxlength="200" value="${esc(t.texto || '')}" placeholder="O que fazer" aria-label="Tarefa">
-        <input type="date" class="curto" data-evc="tarefas.${i}.prazo" value="${esc(t.prazo || '')}" aria-label="Prazo">
-        <button type="button" class="tirar-linha" data-ev-tirar="tarefas:${i}" aria-label="Remover">×</button></div>`).join('')}</div>
-      <div class="acoes-linha"><button type="button" class="btn ghost add-linha" data-ev-add="tarefas">${ic('mais')}Adicionar tarefa</button>
-        <button type="button" class="btn ghost add-linha" data-acao="ev-sugerir">${ic('check')}Sugerir tarefas${ev.data ? ' pela data' : ''}</button></div>`;
+    const todas = ev.tarefas.map((t, i) => [t, i]).filter(([t]) => (t.texto || '').trim() || !t.feito);
+    if (!todas.length) return `<div class="conv-vazio">${ic('check')}<p><strong>Nenhuma tarefa ainda.</strong>${ev.data ? 'Posso sugerir a lista com os prazos contados a partir da data da festa: reservar o espaço, mandar os convites, encomendar o bolo, confirmar o buffet…' : 'Anote o que precisa ser feito até a festa.'}</p>
+      ${ev.data ? `<div class="acoes-linha"><button type="button" class="btn ouro" data-acao="ev-sugerir">${ic('check')}Sugerir tarefas pela data</button></div>` : ''}</div>${novaTarefaHtml()}`;
+    const abertas = todas.filter(([t]) => !t.feito).sort((a, b) => (a[0].prazo || '9999').localeCompare(b[0].prazo || '9999'));
+    const feitas = todas.filter(([t]) => t.feito);
+    const grupos = [
+      ['Atrasadas', abertas.filter(([t]) => t.prazo && diasAte(t.prazo) < 0), 'ruim'],
+      ['Próximos 7 dias', abertas.filter(([t]) => t.prazo && diasAte(t.prazo) >= 0 && diasAte(t.prazo) <= 7), ''],
+      ['Mais adiante', abertas.filter(([t]) => t.prazo && diasAte(t.prazo) > 7), ''],
+      ['Sem prazo', abertas.filter(([t]) => !t.prazo), ''],
+    ].filter(([, l]) => l.length);
+    const nAtr = grupos[0] && grupos[0][0] === 'Atrasadas' ? grupos[0][1].length : 0;
+    const pct = Math.round((feitas.length / todas.length) * 100);
+    return `<div class="tar-cab"><p><strong>${feitas.length} de ${todas.length} feitas</strong>${nAtr ? ` · <b class="sec-aviso">${plural(nAtr, 'atrasada', 'atrasadas')}</b>` : ''}</p>
+        <i class="sec-barra" aria-hidden="true"><b style="width:${pct}%"></b></i></div>
+      ${novaTarefaHtml()}
+      ${grupos.map(([rot, l, cls]) => `<div class="tar-grupo ${cls}"><h3>${rot} <span>${l.length}</span></h3>${l.map(([t, i]) => linhaTarefa(t, i)).join('')}</div>`).join('')}
+      ${feitas.length ? `<details class="tar-grupo feitas"><summary>Feitas <span>${feitas.length}</span></summary>${feitas.map(([t, i]) => linhaTarefa(t, i)).join('')}</details>` : ''}
+      ${ev.data ? '<button type="button" class="btn ghost add-linha" data-acao="ev-sugerir">' + ic('check') + 'Sugerir mais tarefas pela data</button>' : ''}`;
   }
   function sugerirCrono() {
     const ev = evAtual();
@@ -3934,16 +3973,23 @@
     ev.cronograma.push(...novos); salvarEvento(ev);
     toast(novos.length ? `${plural(novos.length, 'horário sugerido', 'horários sugeridos')}. Ajuste ao que combinou com os fornecedores.` : 'Os horários sugeridos já estão no cronograma.');
   }
+  const novoHorarioHtml = () => `<form class="nova-linha" data-nova="cronograma">
+      <label class="campo nl-hora"><span class="sr">Horário</span><input name="hora" type="time"></label>
+      <label class="campo"><span class="sr">O que acontece</span><input name="oque" maxlength="200" placeholder="O que acontece, ex.: parabéns" autocomplete="off"></label>
+      <button type="submit" class="btn primario">${ic('mais')}Adicionar</button></form>`;
   function listaCrono(ev) {
-    if (!ev.cronograma.length) return `<div class="conv-vazio">${ic('relogio')}<p><strong>O roteiro do dia ainda está vazio.</strong>Montagem, chegada do buffet, parabéns, entrega das lembrancinhas. ${ev.hora_inicio ? `Posso sugerir os horários a partir de ${esc(horario(ev))}.` : 'Defina o horário da festa para eu sugerir.'}</p>
-      <div class="acoes-linha">${ev.hora_inicio ? `<button type="button" class="btn ouro" data-acao="crono-sugerir">${ic('relogio')}Sugerir horários</button>` : ''}
-      <button type="button" class="btn" data-ev-add="cronograma">${ic('mais')}Adicionar horário</button></div></div>`;
+    if (!ev.cronograma.length) return `<div class="conv-vazio">${ic('relogio')}<p><strong>O roteiro do dia ainda está vazio.</strong>Montagem, chegada do buffet, parabéns, entrega das lembrancinhas. ${ev.hora_inicio ? `Posso sugerir os horários a partir de ${esc(horario(ev))}.` : 'Defina o horário da festa (botão Editar) para eu sugerir os horários.'}</p>
+      ${ev.hora_inicio ? `<div class="acoes-linha"><button type="button" class="btn ouro" data-acao="crono-sugerir">${ic('relogio')}Sugerir horários</button></div>` : ''}</div>${novoHorarioHtml()}`;
     const ordem = ev.cronograma.map((x, i) => [x, i]).sort((a, b) => (a[0].hora || '99').localeCompare(b[0].hora || '99'));
-    return `<p class="meta">Horários do dia: montagem, chegada dos convidados, parabéns, fim do buffet.</p>
-      <div class="linhas-ev">${ordem.map(([x, i]) => linhasEv('cronograma', i, `
-        <input type="time" class="curto" data-evc="cronograma.${i}.hora" value="${esc(x.hora || '')}" aria-label="Horário">
-        <input data-evc="cronograma.${i}.oque" maxlength="200" value="${esc(x.oque || '')}" placeholder="ex.: chegada do buffet" aria-label="O que acontece">`)).join('')}</div>
-      <button type="button" class="btn ghost add-linha" data-ev-add="cronograma">${ic('mais')}Adicionar horário</button>`;
+    S.roteiro = `Roteiro do dia: ${ev.nome}${ev.data ? ` (${dataBR(ev.data)})` : ''}\n` + ordem.filter(([x]) => (x.oque || '').trim()).map(([x]) => `${x.hora || '--:--'}  ${x.oque}`).join('\n');
+    return `<ol class="crono">${ordem.map(([x, i]) => `<li>
+        <input type="time" class="cr-hora" data-evc="cronograma.${i}.hora" value="${esc(x.hora || '')}" aria-label="Horário">
+        <span class="cr-ponto" aria-hidden="true"></span>
+        <input class="cr-txt" data-evc="cronograma.${i}.oque" maxlength="200" value="${esc(x.oque || '')}" placeholder="O que acontece" aria-label="O que acontece às ${esc(x.hora || '')}">
+        <button type="button" class="tirar-linha" data-ev-tirar="cronograma:${i}" aria-label="Tirar ${esc(x.oque || 'horário')}">×</button></li>`).join('')}</ol>
+      ${novoHorarioHtml()}
+      <div class="acoes-linha"><button type="button" class="btn" data-acao="crono-copiar">Copiar roteiro</button>
+        <a class="btn zap" href="https://wa.me/?text=${encodeURIComponent(S.roteiro)}" target="_blank" rel="noopener">${ic('zap')}Mandar no WhatsApp</a></div>`;
   }
   /* ---- Painel do evento: cabeçalho, cartões, abas ---- */
   const ABAS_EV = [['geral', 'Resumo'], ['fornecedores', 'Fornecedores'], ['convidados', 'Convidados'], ['convite', 'Convite'],
@@ -4274,9 +4320,9 @@
             `<button type="button" data-orc-f="${k}" aria-pressed="${(S.orcF || 'todos') === k}">${r}</button>`).join('')}</div></div>
         <div id="orc-lista" class="orc-f-${S.orcF || 'todos'}">${listaOrc(ev)}</div></section>
         <div class="conv-fixo"><button type="button" class="btn primario grande" data-ev-add="gastos">${ic('mais')}Adicionar gasto</button></div>`)}
-      ${painel('dia', volta + `<div class="ev-grade metade">
+      ${painel('dia', volta + `<div class="aba-cab"><div><h2>Tarefas e o dia</h2></div></div><div class="ev-grade metade dia-grade">
         <section class="ev-bloco"><h2>Tarefas</h2>${listaTarefas(ev)}</section>
-        <section class="ev-bloco"><h2>Cronograma do dia</h2>${listaCrono(ev)}</section></div>`)}
+        <section class="ev-bloco"><h2>Cronograma do dia${horario(ev) ? ` <small class="meta">${esc(horario(ev))}</small>` : ''}</h2>${listaCrono(ev)}</section></div>`)}
       <p class="meta pg-priv">${privTxt()}</p>
       </div></div>`;
     const sw = document.querySelector('.secoes-wrap');

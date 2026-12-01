@@ -1949,3 +1949,57 @@ body[data-modo="inicio"] .rodape { text-align: center; }
   .ini-ctas, .ini-checks { justify-content: center; }
   .ini-mock { margin: 0 auto; }
 }
+
+/* ============ Tarefas e o dia ============ */
+.tar-cab { display: grid; gap: 6px; margin-bottom: 12px; }
+.tar-cab p { margin: 0; }
+.nova-linha { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; padding: 8px; background: var(--card); border: 1px solid var(--linha); border-radius: 14px; }
+.nova-linha .campo { flex: 1 1 auto; min-width: 0; }
+.nova-linha .campo input { border: 0; background: none; box-shadow: none !important; padding: 8px 6px; min-height: 40px; }
+.nova-linha .nl-curto { flex: 0 0 150px; }
+.nova-linha .nl-hora { flex: 0 0 110px; }
+.nova-linha .btn { flex: none; min-height: 40px; }
+.nova-linha:focus-within { border-color: var(--ouro); }
+.tar-grupo { margin: 0 0 14px; }
+.tar-grupo h3, .tar-grupo summary { margin: 0 0 6px; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); font-family: var(--fonte); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.tar-grupo h3 span, .tar-grupo summary span { background: var(--bg-2); border-radius: 999px; padding: 1px 8px; letter-spacing: 0; }
+.tar-grupo.ruim h3 { color: var(--ambar); }
+.tar-grupo.ruim h3 span { background: var(--ambar-fundo); }
+.tar-grupo.feitas summary { cursor: pointer; min-height: 36px; }
+.tar-linha { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--card); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: 6px; }
+.tar-linha.atrasada { border-color: color-mix(in srgb, var(--ambar) 45%, transparent); }
+.tar-chk { flex: none; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; }
+.tar-chk input { width: 22px; height: 22px; accent-color: var(--verde); cursor: pointer; }
+.tar-corpo { flex: 1 1 auto; min-width: 0; display: grid; }
+.tar-txt { border: 0; background: none; font: inherit; font-size: .95rem; color: var(--tinta); padding: 4px 2px; min-width: 0; width: 100%; }
+.tar-txt:focus { outline: 2px solid var(--ouro-fundo); border-radius: 6px; }
+.tar-quando { font-size: .78rem; color: var(--suave); padding-left: 2px; }
+.tar-linha.atrasada .tar-quando { color: var(--ambar); font-weight: 600; }
+.tar-linha.feita .tar-txt { text-decoration: line-through; color: var(--suave); }
+.tar-data { flex: none; width: 140px; border: 1px solid var(--linha); border-radius: 8px; background: var(--bg); color: var(--tinta); font: inherit; font-size: .84rem; padding: 6px 8px; }
+.crono { list-style: none; margin: 0 0 14px; padding: 0; position: relative; }
+.crono li { display: flex; align-items: center; gap: 10px; position: relative; padding: 4px 0; }
+.cr-hora { flex: none; min-width: 84px; border: 1px solid var(--linha); border-radius: 8px; background: var(--card); color: var(--tinta); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; padding: 6px 8px; }
+.cr-ponto { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ouro); border: 2px solid var(--bg); position: relative; z-index: 1; }
+.cr-txt { flex: 1 1 auto; min-width: 0; border: 1px solid transparent; border-radius: 8px; background: var(--card); color: var(--tinta); font: inherit; padding: 8px 10px; }
+.cr-txt:focus { border-color: var(--ouro); outline: none; }
+.dia-grade h2 small { font-family: var(--fonte); font-weight: 400; }
+@media (max-width: 560px) {
+  .tar-linha { flex-wrap: wrap; }
+  .tar-corpo { flex-basis: calc(100% - 90px); }
+  .tar-data { margin-left: 46px; width: auto; flex: 1 1 auto; }
+  .nova-linha { flex-wrap: wrap; }
+  .nova-linha[data-nova="tarefas"] .campo:first-of-type { flex-basis: 100%; }
+  .nova-linha .nl-curto { flex: 1 1 auto; }
+  .nova-linha .nl-hora { flex: 0 0 96px; }
+  .nova-linha[data-nova="cronograma"] .btn { flex-basis: 100%; }
+  .cr-hora { padding: 6px 4px; }
+}
+@media print { .nova-linha, .tar-chk input, .crono .tirar-linha { display: none !important; } }
+/* Linha do tempo: a linha passa pelo ponto, qualquer que seja a largura do horário */
+.cr-ponto::before { content: ''; position: absolute; left: 50%; top: -22px; bottom: -22px; width: 2px; transform: translateX(-50%); background: var(--linha); z-index: -1; }
+.crono li:first-child .cr-ponto::before { top: 50%; }
+.crono li:last-child .cr-ponto::before { bottom: 50%; }
+.crono .tirar-linha, .tar-linha .tirar-linha { position: static; flex: none; }
+@media (max-width: 560px) { .tar-linha .tirar-linha { order: 5; } }
+@media (max-width: 560px) { .nova-linha[data-nova="cronograma"] .campo:not(.nl-hora) { flex: 1 1 0; } }

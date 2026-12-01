@@ -53,6 +53,10 @@ Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, 
 
 "Sugerir um local ou corrigir um dado" (no rodapé) e "Algo errado ou desatualizado? Sugerir correção" (na ficha de cada cadastro) abrem um formulário no próprio site, sem GitHub: local novo ou correção, detalhes e um contato opcional. Pede conta (grátis), para evitar spam, e cada conta tem no máximo 20 sugestões esperando. Elas chegam ao console de admin, na aba **Sugestões** e em **Hoje**, com "Abrir cadastro", **Resolvida** e **Descartar**. A API guarda em `registros` (coleção `sugestoes`), que não sai pelas rotas públicas.
 
+## Tarefas e o dia
+
+**Tarefas**: andamento no topo ("2 de 6 feitas · 1 atrasada", com barra), campo para adicionar rápido (texto, prazo, Enter) e as tarefas em grupos por urgência: Atrasadas, Próximos 7 dias, Mais adiante, Sem prazo e Feitas (recolhidas). Cada uma mostra o prazo em palavras ("amanhã", "em 3 dias", "atrasada há 2 dias"). **Cronograma do dia**: linha do tempo em ordem de horário, adicionar rápido (horário e o que acontece), **Sugerir horários**, **Copiar roteiro** e **Mandar no WhatsApp** para passar ao buffet e aos fornecedores.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.
