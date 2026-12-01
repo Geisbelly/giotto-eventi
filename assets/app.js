@@ -626,6 +626,9 @@
     const n = (k) => S.locais.filter((l) => (l.cat || 'espacos') === k).length;
     $('#secoes').innerHTML = ORDEM_CATS.filter((k) => n(k) || S.secao === k).map((k) =>
       `<a class="secao-link" href="#${k}" ${S.secao === k ? 'aria-current="page"' : ''}>${ic(CATS[k].icone)}<span class="rot-longo">${esc(CATS[k].rot)}</span><span class="rot-curto">${esc(CATS[k].curto || CATS[k].rot)}</span><span class="n">${n(k)}</span></a>`).join('');
+    // No celular a linha rola de lado: traz a categoria atual para a vista.
+    const box = $('#secoes'), at = box.querySelector('[aria-current]');
+    if (at && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, at.offsetLeft - box.offsetLeft - (box.clientWidth - at.offsetWidth) / 2);
   }
   function renderAbas() {
     const ls = daSecao();
@@ -871,12 +874,19 @@
     const ini = mob ? 0 : (S.pag - 1) * S.porPag;
     const fim = Math.min(r.length, S.pag * S.porPag);
     renderAplicados(r.length, objs ? new Set(r.flatMap((g) => g.ofertas.map((x) => x.l.id))).size : null);
+    // Categoria sem nenhum cadastro: some com as abas e a troca de visão, que não teriam o que mostrar.
+    const semNada = !daSecao().length;
+    $('#abas-mob').hidden = semNada; $('#abas').hidden = semNada;
+    if (semNada) $('#visao').hidden = true;
     if (!r.length) {
-      const msg = !daSecao().length
-        ? [`Nenhum ${CATS[S.secao].um} cadastrado ainda`, 'Use o botão Cadastrar, no alto, para adicionar o primeiro.', '']
+      const esp0 = S.secao === 'espacos';
+      const msg = semNada
+        ? [`Nenhum ${CATS[S.secao].um} cadastrado ainda`, `Conhece um bom ${CATS[S.secao].um} em Palmas? Cadastre na sua lista ou sugira para entrar no catálogo de todos.`,
+          `<p class="vazio-acoes"><button type="button" class="btn primario" data-acao="novo-local">${ic('mais')}Cadastrar</button><button type="button" class="btn" data-acao="sugerir">Sugerir</button></p>`]
         : objs && !daSecao().some((l) => objetosDe(l).length) ? [`Nenhum ${CATS[S.secao].porObjeto.um} listado ainda`, `Abra uma empresa, toque em Editar e cadastre os ${CATS[S.secao].porObjeto.varios} que ela tem, com o valor de cada um.`, '<button type="button" class="btn" data-visao="empresa">Ver por empresa</button>']
         : S.aba === 'todos' ? ['Nada com esses filtros', 'Tire algum filtro ou busque por outro termo.', '<button type="button" class="btn" data-remover="tudo">Limpar filtros</button>']
-        : ['Lista vazia por enquanto', 'Abra um cadastro e use “Minha visita” para marcar favorito, visita ou descarte.', '<button type="button" class="btn" data-aba="todos">Ver todos</button>'];
+        : S.aba === 'favoritos' ? ['Nenhum favorito ainda', `Toque no coração de um cartão para guardar aqui os ${esp0 ? 'espaços' : 'fornecedores'} de que você gostou.`, '<button type="button" class="btn" data-aba="todos">Ver todos</button>']
+        : ['Lista vazia por enquanto', `Abra um cadastro e marque a situação em “${esp0 ? 'Minha visita' : 'Minha avaliação'}”.`, '<button type="button" class="btn" data-aba="todos">Ver todos</button>'];
       $('#lista').innerHTML = `<div class="vazio"><h3>${msg[0]}</h3><p>${msg[1]}</p>${msg[2]}</div>`;
     } else {
       $('#lista').innerHTML = r.slice(ini, fim).map(objs ? objCardHtml : cardHtml).join('');
@@ -1170,7 +1180,7 @@
     const ls = [...S.cmp].map((id) => S.porId[id]).filter(Boolean);
     b.hidden = !ls.length || !!S.paginaEv || S.secao === 'eventos';
     document.body.classList.toggle('com-bandeja', !b.hidden);
-    $('#n-comparar').textContent = ls.length === 1 ? '1 selecionado:' : `${ls.length} para comparar:`;
+    $('#n-comparar').textContent = ls.length === 1 ? '1 escolhido' : `${ls.length} escolhidos`;
     $('#txt-comparar').textContent = ls.map((l) => l.nome).join(', ') + (ls.length === 1 ? ' · escolha mais um' : '');
     b.querySelector('[data-acao="abrir-comparar"]').disabled = ls.length < 2;
     renderNav();

@@ -2086,3 +2086,17 @@ body[data-modo="inicio"] .rodape { text-align: center; }
 @media (min-width: 761px) {
   .lista:has(> .ev-card) { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 24px; }
 }
+/* Lista vazia com duas ações; abas escondidas quando a categoria não tem cadastro */
+.vazio-acoes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#abas[hidden], #abas-mob[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .barra-comparar .rot-longo { display: none; }
+  .barra-comparar { flex-wrap: nowrap; }
+  .barra-comparar p { flex: 1 1 auto; white-space: nowrap; }
+  .barra-comparar p span { display: none; }
+}
+/* Telas bem estreitas: ordenar encolhe para o botão de filtros caber ao lado */
+@media (max-width: 400px) {
+  .ordenar { flex-basis: 0 !important; min-width: 0; }
+}
+@media (max-width: 360px) { .ordenar > span:first-child { display: none; } }
