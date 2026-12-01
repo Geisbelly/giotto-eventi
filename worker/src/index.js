@@ -32,6 +32,7 @@
 //   GET  /admin/resumo | /admin/usuarios | /admin/eventos | /admin/pagamentos | /admin/sugestoes
 //   PUT  /admin/sugestoes/:id  -> { status: nova | resolvida | descartada }
 //   PUT  /admin/usuarios/:id   -> { papel?, bloqueado?, senha? }
+//   POST /admin/usuarios/:id/excluir -> { confirmar: e-mail da conta } apaga a conta, os eventos e as respostas (LGPD)
 //   PUT  /admin/eventos/:id    -> { ativo?, dono_email? } (liberar com aviso pendente aprova o aviso)
 //   PUT  /admin/pagamentos/:id -> { status: recusado | cancelado | reembolsado }
 
@@ -392,6 +393,28 @@ async function rotasAdmin(req, env, partes, h, quem) {
        FROM usuarios u ORDER BY u.criado_em DESC`,
     ).all();
     return json(results.map((r) => ({ ...r, bloqueado: !!r.bloqueado })), 200, sem);
+  }
+  if (req.method === 'POST' && partes[1] === 'usuarios' && partes.length === 4 && partes[3] === 'excluir') {
+    // Pedido de exclusão (LGPD): some a conta, os eventos dela, as respostas dos convidados, as avaliações,
+    // as sessões e as sugestões. Os pagamentos ficam como registro, só com o id (sem nome nem e-mail).
+    const id = decodeURIComponent(partes[2]);
+    if (id === quem.id) return json({ erro: 'você não pode excluir a própria conta' }, 400, h);
+    const u = await DB.prepare('SELECT id, email FROM usuarios WHERE id = ?1').bind(id).first();
+    if (!u) return json({ erro: 'usuário não encontrado' }, 404, h);
+    const { d, erro, status } = await lerJson(req);
+    if (erro) return json({ erro }, status, h);
+    if (String(d.confirmar || '').trim().toLowerCase() !== u.email) return json({ erro: 'confirme digitando o e-mail da conta' }, 400, h);
+    const evs = 'SELECT evento_id FROM eventos_conta WHERE usuario_id = ?1';
+    const r = await DB.batch([
+      DB.prepare(`DELETE FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') IN (${evs})`).bind(id),
+      DB.prepare(`DELETE FROM registros WHERE colecao = 'eventos' AND id IN (${evs})`).bind(id),
+      DB.prepare('DELETE FROM eventos_conta WHERE usuario_id = ?1').bind(id),
+      DB.prepare('DELETE FROM visitas_usuario WHERE usuario_id = ?1').bind(id),
+      DB.prepare("DELETE FROM registros WHERE colecao = 'sugestoes' AND json_extract(dados, '$.usuario_id') = ?1").bind(id),
+      DB.prepare('DELETE FROM sessoes WHERE usuario_id = ?1').bind(id),
+      DB.prepare('DELETE FROM usuarios WHERE id = ?1').bind(id),
+    ]);
+    return json({ ok: true, eventos: r[1].meta.changes || 0, respostas: r[0].meta.changes || 0 }, 200, h);
   }
   if (req.method === 'PUT' && partes[1] === 'usuarios' && partes.length === 3) {
     const id = decodeURIComponent(partes[2]);

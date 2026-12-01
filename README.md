@@ -85,6 +85,12 @@ O formulário deixa abertas só as seções essenciais: Básico, Contato e Valor
 
 Para quem ainda não entrou, o topo mostra Catálogo, Como funciona, Preços e Dúvidas (os três últimos rolam até a seção), além de Entrar e Criar conta grátis. Os textos de "Como funciona", preços e dúvidas seguem o plano grátis: os números de convidados e presentes vêm de `limites_gratis` da API. A barra de baixo do celular não aparece na página inicial.
 
+## Termos de uso, privacidade e exclusão de conta
+
+`termos.html` e `privacidade.html` explicam o serviço, o que o site guarda e quem vê. Os links ficam no rodapé, no formulário de criar conta e no convite. Quando o segredo `SUPORTE_WHATSAPP` existe, as duas páginas mostram o link do WhatsApp de suporte. Sem ele, apontam para o formulário de sugestões.
+
+Para atender um pedido de exclusão (LGPD), o console de admin tem **Excluir conta** na aba Contas, com confirmação digitando o e-mail. A exclusão apaga a conta, os eventos, as respostas dos convidados, as avaliações, as sugestões e as sessões (`POST /admin/usuarios/:id/excluir`). Os pagamentos ficam como registro, só com o identificador.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.

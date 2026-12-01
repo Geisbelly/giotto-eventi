@@ -1378,6 +1378,7 @@
           ${campoSenha('senha', 'Senha', m === 'criar' ? 'new-password' : 'current-password', m === 'criar')}
           <p class="erro-form" id="conta-erro" role="alert"></p>
           <button class="btn primario grande" type="submit">${m === 'criar' ? 'Criar conta' : 'Entrar'}</button>
+          ${m === 'criar' ? '<p class="conta-legal">Ao criar a conta, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a>.</p>' : ''}
         </form>
         <p class="conta-troca">${m === 'criar' ? 'Já tem conta?' : 'Ainda não tem conta?'} <button type="button" class="link-btn" data-acao="conta-modo" data-modo="${m === 'criar' ? 'entrar' : 'criar'}">${m === 'criar' ? 'Entrar' : 'Criar conta grátis'}</button></p>
         ${m === 'criar' ? `<p class="conta-priv">${ic('olho')}<span>Seus eventos, convidados e orçamento ficam na sua conta. Outras contas não veem nada disso.</span></p>`

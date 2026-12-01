@@ -20,6 +20,7 @@
     return j;
   }
   const put = (caminho, corpo) => api(caminho, { method: 'PUT', body: JSON.stringify(corpo) });
+  const post = (caminho, corpo) => api(caminho, { method: 'POST', body: JSON.stringify(corpo) });
   const msg = (h) => { $('#adm').innerHTML = `<div class="adm-msg">${h}</div>`; };
 
   async function carregar() {
@@ -142,7 +143,8 @@
         <td>${u.papel === 'admin' ? '<span class="pill ok">admin</span>' : 'cliente'}</td>
         <td class="adm-acoes"><button class="btn" data-bloquear="${esc(u.id)}" data-v="${u.bloqueado ? '0' : '1'}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
           <button class="btn" data-papel="${esc(u.id)}" data-v="${u.papel === 'admin' ? 'cliente' : 'admin'}">${u.papel === 'admin' ? 'Tirar admin' : 'Tornar admin'}</button>
-          <button class="btn" data-senha="${esc(u.id)}">Nova senha</button></td></tr>`).join('') || '<tr><td colspan="7">Nenhuma conta.</td></tr>'}
+          <button class="btn" data-senha="${esc(u.id)}">Nova senha</button>
+          <button class="btn perigo" data-excluir="${esc(u.id)}" data-email="${esc(u.email)}">Excluir conta</button></td></tr>`).join('') || '<tr><td colspan="7">Nenhuma conta.</td></tr>'}
       </tbody></table></div>`;
   }
   function tabPagamentos() {
@@ -171,6 +173,13 @@
     if (d.sug) acao(() => put(`/admin/sugestoes/${encodeURIComponent(d.sug)}`, { status: d.v }), d.v === 'resolvida' ? 'Sugestão marcada como resolvida.' : d.v === 'descartada' ? 'Sugestão descartada.' : 'Sugestão reaberta.');
     if (d.bloquear) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.bloquear)}`, { bloqueado: d.v === '1' }), d.v === '1' ? 'Conta bloqueada.' : 'Conta desbloqueada.');
     if (d.papel) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.papel)}`, { papel: d.v }), 'Papel atualizado.');
+    if (d.excluir) {
+      const e = prompt(`Excluir a conta ${d.email} para sempre? Somem a conta, os eventos, as respostas dos convidados e as avaliações. Os pagamentos ficam só como registro.\n\nPara confirmar, digite o e-mail da conta:`);
+      if (e !== null) {
+        if (e.trim().toLowerCase() !== d.email.toLowerCase()) toast('O e-mail não confere. Nada foi excluído.');
+        else acao(() => post(`/admin/usuarios/${encodeURIComponent(d.excluir)}/excluir`, { confirmar: e }), 'Conta excluída.');
+      }
+    }
     if (d.senha) {
       const s = prompt('Nova senha para esta conta (mínimo 8 caracteres). Passe para a pessoa por um canal seguro.');
       if (s) acao(() => put(`/admin/usuarios/${encodeURIComponent(d.senha)}`, { senha: s }), 'Senha trocada. As sessões abertas dessa conta foram encerradas.');

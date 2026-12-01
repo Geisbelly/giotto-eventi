@@ -77,6 +77,9 @@
     .link-btn { background: none; border: 0; color: var(--cor-escura); font: 600 .95rem var(--texto); text-decoration: underline; cursor: pointer; padding: 8px; }
     .rodape { text-align: center; margin-top: 18px; font-size: .8rem; color: var(--suave); }
     .rodape button { background: none; border: 1px solid var(--linha); border-radius: 999px; padding: 8px 14px; font: inherit; color: var(--suave); cursor: pointer; }
+    .rodape .priv { margin: 12px 0 0; }
+    .rodape .priv a { color: inherit; }
+    @media print { .rodape .priv { display: none; } }
     .carregando, .erro-total { text-align: center; padding: 80px 16px; color: var(--suave); }
     .fechado { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px 24px; text-align: center; max-width: 440px; margin: 0 auto; font-family: Inter, system-ui, sans-serif; color: #1c1a17; }
     .fechado h1 { margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 650; font-size: 1.75rem; line-height: 1.15; }
@@ -1078,7 +1081,7 @@
           <section class="rsvp" id="rsvp" aria-labelledby="rsvp-tit"></section>
           <p class="imprimir-rsvp">Confirme sua presença pelo link do convite${ev.organiza ? ` ou com ${esc(ev.organiza)}` : ''}.</p>
         </article>
-        <div class="rodape"><button type="button" onclick="window.print()">Imprimir ou salvar em PDF</button></div>`;
+        <div class="rodape"><button type="button" onclick="window.print()">Imprimir ou salvar em PDF</button><p class="priv">Sua resposta vai só para quem organizou a festa. <a href="privacidade.html">Privacidade</a></p></div>`;
       }
       if (dest && $id('mapa')) mapaConvite(dest, rota);
       const ics = $id('ics');

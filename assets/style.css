@@ -2125,3 +2125,22 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 @media (max-width: 760px) {
   body[data-modo="inicio"] .sync-btn.entrar + .btn-criar-topo { display: none; }
 }
+
+/* Termos e privacidade */
+.conta-legal { font-size: .8rem; color: var(--suave); margin: 10px 0 0; text-align: center; }
+.conta-legal a, .rodape-links a { color: inherit; }
+.rodape-links { font-size: .82rem; color: var(--suave); margin-top: 8px; }
+.doc-pagina { background: var(--bg); color: var(--tinta); }
+.doc-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 760px; margin: 0 auto; padding: 14px 16px; border-bottom: 1px solid var(--linha); }
+.doc-topo .marca { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+.doc { max-width: 720px; margin: 0 auto; padding: 28px 16px 56px; line-height: 1.6; }
+.doc h1 { font-family: var(--titulo); font-size: clamp(1.9rem, 6vw, 2.6rem); font-weight: 650; line-height: 1.1; margin: 4px 0 12px; }
+.doc h2 { font-family: var(--titulo); font-size: 1.3rem; font-weight: 650; margin: 32px 0 8px; scroll-margin-top: 16px; }
+.doc p, .doc li { font-size: 1rem; }
+.doc ul { padding-left: 20px; margin: 0; display: grid; gap: 8px; }
+.doc a { color: var(--ouro-texto); }
+.doc-sobre { font-size: .85rem; color: var(--suave); margin: 0; }
+.doc-lead { font-size: 1.08rem !important; color: var(--suave-forte, var(--suave)); margin: 0 0 18px; }
+.doc-indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.doc-indice a { border: 1px solid var(--linha); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: .86rem; text-decoration: none; color: var(--tinta); }
+.doc-pe { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: .9rem; color: var(--suave); }
