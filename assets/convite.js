@@ -86,8 +86,9 @@
         const r = reservas.find((x) => x.presente === g.id);
         const meu = minha && r && r.id === minha;
         const escolhido = !ja && !r && reg && reg.presente === g.id;
-        const acao = escolhido && pode ? '<small class="pr-meu">Escolhido</small>' : !pode ? `<small>${meu ? 'Você reservou' : r ? 'Já reservado' : 'Disponível'}</small>`
-          : meu ? `<span class="pr-acoes"><small class="pr-meu">Você reservou</small><button type="button" class="pr-btn sec" data-desistir="${esc(g.id)}">Desistir</button></span>`
+        const acao = escolhido && pode ? `<span class="pr-acoes"><small class="pr-meu">Escolhido</small><button type="button" class="pr-btn sec" data-desmarcar="${esc(g.id)}" aria-label="Desmarcar ${esc(g.nome)}">Desmarcar</button></span>`
+          : !pode ? `<small>${meu ? 'Você reservou' : r ? 'Já reservado' : 'Disponível'}</small>`
+          : meu ? `<span class="pr-acoes"><small class="pr-meu">Você reservou</small><button type="button" class="pr-btn sec" data-desistir="${esc(g.id)}" aria-label="Desmarcar ${esc(g.nome)}">Desmarcar</button></span>`
             : r ? '<small>Já reservado</small>'
               : `<button type="button" class="pr-btn" data-reservar="${esc(g.id)}">${tenho ? 'Trocar por este' : 'Reservar'}</button>`;
         return `<li class="${r && !meu ? 'reservado' : ''} ${meu || escolhido ? 'meu' : ''}"><span class="pr-nome">${urlOk(g.link) ? `<a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.nome)}</a>` : esc(g.nome)}</span>${acao}</li>`;
@@ -567,6 +568,14 @@
       if (Array.isArray(x.reservas)) reservas = x.reservas;
     } catch { /* fica a lista que tinha */ }
   }
+  // Escolha feita antes de confirmar presença (ainda só neste aparelho): desmarca sem falar com a nuvem.
+  function desmarcarEscolha() {
+    const reg = lsGet();
+    if (!reg || reg.enviado) return;
+    lsSet({ ...reg, presente: '' });
+    formRsvp(EV, CTX); atualizarCta(); redesenharPresentes();
+    msgPresentes('Presente desmarcado. Se quiser, escolha outro.');
+  }
   async function reservarPresente(gid, btn, irConfirmar) {
     const reg = lsGet();
     const g = (EV.presentes || []).find((x) => x && x.id === gid);
@@ -578,7 +587,7 @@
     }
     const atual = reg.presente && (EV.presentes || []).find((x) => x && x.id === reg.presente);
     if (gid && atual && atual.id !== gid && !confirm(`Trocar "${atual.nome}" por "${g ? g.nome : 'este presente'}"?`)) return;
-    if (!gid && !confirm(`Desistir de "${atual ? atual.nome : 'o presente'}"? Ele volta a ficar disponível.`)) return;
+    if (!gid && !confirm(`Desmarcar "${atual ? atual.nome : 'o presente'}"? Ele volta a ficar disponível para os outros convidados.`)) return;
     btn.disabled = true;
     msgPresentes('Salvando…');
     const { id, enviado, ...dados } = reg;
@@ -601,7 +610,7 @@
       reservas = reservas.filter((x) => x.id !== id);
       if (novo.presente) reservas.push({ id, presente: novo.presente });
       redesenharPresentes();
-      msgPresentes(gid ? `Pronto! "${g ? g.nome : 'O presente'}" ficou reservado para você.` : 'Pronto, o presente voltou a ficar disponível.');
+      msgPresentes(gid ? `Pronto! "${g ? g.nome : 'O presente'}" ficou reservado para você.` : 'Pronto, presente desmarcado. Ele voltou a ficar disponível.');
       if ($id('rsvp')) obrigado(EV, CTX, novo);
     } catch {
       btn.disabled = false;
@@ -660,6 +669,7 @@
       sr.querySelectorAll('[data-volta]').forEach((a) => a.addEventListener('click', voltar));
       // Da página de presentes direto para a confirmação.
       sr.addEventListener('click', (e) => {
+        if (e.target.closest('[data-desmarcar]')) { desmarcarEscolha(); return; }
         const res = e.target.closest('[data-reservar]'), des = e.target.closest('[data-desistir]');
         if (res || des) { reservarPresente(res ? res.dataset.reservar : '', res || des, () => { voltar(e); setTimeout(() => irRsvp({ preventDefault() {} }), 350); }); return; }
         const a = e.target.closest('[data-ir-confirmar]');
@@ -1165,7 +1175,7 @@
       box.innerHTML = `
         <h2 id="rsvp-tit">Confirme sua presença</h2>
         <p class="sub">Sua resposta ajuda a organizar a festa.</p>
-        ${(() => { const g = st.presente && st.resposta !== 'nao' && livres().find((x) => x.id === st.presente); return g ? `<p class="sub pres-escolhido">Presente escolhido: <strong>${esc(g.nome)}</strong>.${vai ? '' : ' Responda “Vou sim” ou “Talvez” e envie para garantir.'}</p>` : ''; })()}
+        ${(() => { const g = st.presente && st.resposta !== 'nao' && livres().find((x) => x.id === st.presente); return g ? `<p class="sub pres-escolhido">Presente escolhido: <strong>${esc(g.nome)}</strong>. <button type="button" class="link-btn pres-tirar" data-pres-tirar>Desmarcar</button>${vai ? '' : ' Responda “Vou sim” ou “Talvez” e envie para garantir.'}</p>` : ''; })()}
         <div class="escolha" role="group" aria-label="Você vai?">
           <button type="button" data-resp="sim" aria-pressed="${st.resposta === 'sim'}">Vou sim</button>
           <button type="button" data-resp="talvez" aria-pressed="${st.resposta === 'talvez'}">Talvez</button>
@@ -1213,6 +1223,13 @@
     box.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.hasAttribute('data-pres-tirar')) {
+        // Desmarca o presente escolhido antes de confirmar (no formulário e na lista de presentes).
+        lerCampos(); st.presente = '';
+        const reg = lsGet(); if (reg && !reg.enviado) lsSet({ ...reg, presente: '' });
+        desenhar(); redesenharPresentes();
+        return;
+      }
       if (b.dataset.resp) { lerCampos(); st.resposta = b.dataset.resp; desenhar(); const n = box.querySelector('[name=nome]'); if (n && !n.value) n.focus(); return; }
       const k = b.dataset.mais || b.dataset.menos;
       if (k) {

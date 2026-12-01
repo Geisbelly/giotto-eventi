@@ -2344,6 +2344,13 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'pres-liberar') {
+        // Quem organiza desmarca a reserva de um convidado: o presente volta a ficar livre no convite.
+        const ev = evAtual(); const g = ev && ev.presentes.find((x) => x.id === b.dataset.id); const r = g && reservaDe(ev, g.id);
+        if (r && confirm(`Liberar "${g.nome || 'o presente'}", reservado por ${r.nome || 'um convidado'}? Ele volta a ficar disponível no convite. Avise quem tinha reservado.`)) {
+          salvarResposta({ ...r, presente: null }).then(() => { toast('Presente liberado.'); renderTudo(); });
+        }
+      }
       if (a === 'ab-exemplo') {
         const ev = evAtual();
         if (String((ev.convite.abertura || {}).html || '').trim() && !confirm('Trocar o HTML da abertura pelo exemplo?')) return;
@@ -3171,7 +3178,10 @@
       if (avisar) toast(`${plural(S.rsvp[id].length, 'resposta', 'respostas')}.`);
       // Primeira vez que este aparelho vê o evento: o que já existe conta como visto (sem alarme de "30 novas").
       if (S.vistas[id] === undefined) { S.vistas[id] = ultimaResposta(id); lsSet(LS.vistas, S.vistas); }
-      if (S.paginaEv === id) { destacarNovas(id); atualizarConvite(); marcarVistas(id); }
+      if (S.paginaEv === id) {
+        destacarNovas(id); atualizarConvite(); marcarVistas(id);
+        const pl = $('#pres-linhas'); if (pl && !pl.contains(document.activeElement)) pl.innerHTML = presLinhasHtml(evAtual());
+      }
       else if (S.secao === 'eventos' && !S.paginaEv) renderEventos();
       atualizarSeloApp();
     } catch { if (avisar) toast('Não consegui buscar as respostas agora.'); }
@@ -3183,12 +3193,15 @@
     if (i >= 0) lista[i] = reg; else lista.push(reg);
     atualizarConvite();
     try {
-      const { id, ...dados } = reg;
+      const { id, _em, ...dados } = reg;
       const r = await fetch(`${API}/dados/confirmacoes/${encodeURIComponent(id)}`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json', ...(S.chave ? { 'X-Chave': S.chave } : {}) }, body: JSON.stringify(dados),
       });
       if (r.status === 402) { S.rsvp[reg.evento] = lista.filter((x) => x.id !== reg.id); atualizarConvite(); abrirLiberar('lançar respostas'); return; }
       if (!r.ok) throw new Error(r.status);
+      // Mudança feita aqui não é "resposta nova" para quem fez.
+      reg._em = reg.atualizado_em;
+      if (S.vistas[reg.evento] !== undefined && reg.atualizado_em > (S.vistas[reg.evento] || '')) { S.vistas[reg.evento] = reg.atualizado_em; lsSet(LS.vistas, S.vistas); }
     } catch { toast('Não consegui salvar a resposta na nuvem. Tente de novo.'); }
   }
   // Tira o convidado da lista e apaga a resposta dele, se houver (apagar resposta exige a chave).
@@ -3582,14 +3595,7 @@
         <label class="campo"><span>Título da página</span><input data-evc="convite.presente_titulo" maxlength="80" value="${esc(cv.presente_titulo || '')}" placeholder="Sugestão de presente"></label>
         <label class="campo"><span>Dica de presente (uma por linha; linha que termina em dois-pontos vira subtítulo)</span><textarea data-evc="convite.presente_dica" rows="5" maxlength="500" placeholder="Guia de tamanhos:&#10;Roupa M ou G&#10;Sapato 19 para cima&#10;Fralda G ou GG">${esc(cv.presente_dica || '')}</textarea></label>
         <p class="ajuda">Lista de presentes (opcional): o convidado pode reservar um item ao confirmar, e o item reservado some para os outros.</p>
-        <div class="linhas-ev">${ev.presentes.map((g, i) => {
-          const quem = reservaDe(ev, g.id);
-          return `<div class="linha-ev pres-linha">
-            <input data-evc="presentes.${i}.nome" maxlength="120" value="${esc(g.nome || '')}" placeholder="ex.: Kit de banho" aria-label="Presente">
-            <input class="curto" data-evc="presentes.${i}.link" maxlength="500" inputmode="url" value="${esc(g.link || '')}" placeholder="Link da loja (opcional)" aria-label="Link">
-            <span class="chip-st ${quem ? 'st-sim' : 'pend'}">${quem ? `Reservado por ${esc(quem.nome || 'alguém')}` : 'Livre'}</span>
-            <button type="button" class="tirar-linha" data-ev-tirar="presentes:${i}" aria-label="Remover">×</button></div>`;
-        }).join('')}</div>
+        <div class="linhas-ev" id="pres-linhas">${presLinhasHtml(ev)}</div>
         <button type="button" class="btn ghost add-linha" data-ev-add="presentes">${ic('mais')}Adicionar presente</button>
         <details class="sub-cfg" ${cv.presentes_modelo_html ? 'open' : ''}><summary>HTML próprio da página de presentes (opcional)</summary>
           <textarea class="codigo" data-evc="convite.presentes_modelo_html" rows="8" spellcheck="false" autocapitalize="off" placeholder="Vazio = usa o modelo das páginas ou a aparência do convite">${esc(cv.presentes_modelo_html || '')}</textarea></details>
@@ -3818,6 +3824,15 @@
       <p class="ajuda">Estimativa com médias de festa (cerca de 12 salgados por adulto em 4 horas, 100 g de bolo por pessoa, 600 ml de refrigerante por adulto), já arredondada para cima. Se o buffet já inclui comida e bebida, use só para conferir o que ele vai servir.</p>`;
   }
 
+  // Linhas da lista de presentes (Personalizar), com quem reservou: redesenhadas quando as respostas chegam.
+  const presLinhasHtml = (ev) => ev.presentes.map((g, i) => {
+          const quem = reservaDe(ev, g.id);
+          return `<div class="linha-ev pres-linha">
+            <input data-evc="presentes.${i}.nome" maxlength="120" value="${esc(g.nome || '')}" placeholder="ex.: Kit de banho" aria-label="Presente">
+            <input class="curto" data-evc="presentes.${i}.link" maxlength="500" inputmode="url" value="${esc(g.link || '')}" placeholder="Link da loja (opcional)" aria-label="Link">
+            <span class="pres-st"><span class="chip-st ${quem ? 'st-sim' : 'pend'}">${quem ? `Reservado por ${esc(quem.nome || 'alguém')}` : 'Livre'}</span>${quem ? `<button type="button" class="link-btn pres-liberar" data-acao="pres-liberar" data-id="${esc(g.id)}" aria-label="Liberar ${esc(g.nome || 'o presente')}">Liberar</button>` : ''}</span>
+            <button type="button" class="tirar-linha" data-ev-tirar="presentes:${i}" aria-label="Remover">×</button></div>`;
+        }).join('');
   const reservaDe = (ev, gid) => rsvpsDe(ev.id).find((r) => r.presente === gid && r.resposta !== 'nao');
   function presentesResumo(ev) {
     const n = ev.presentes.filter((g) => g.nome).length;

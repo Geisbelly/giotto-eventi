@@ -2226,3 +2226,6 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .ab-campos textarea.codigo { min-height: 220px; }
 .ab-dur input { max-width: 160px; }
 @media (max-width: 420px) { .ab-opcoes { grid-template-columns: 1fr 1fr; } }
+/* Presentes: liberar reserva (quem organiza) */
+.pres-st { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pres-liberar { min-height: 32px; font-size: .84rem; }

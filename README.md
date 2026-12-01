@@ -80,6 +80,12 @@ As aberturas prontas usam as cores e a fonte do convite. Todas têm o botão "Pu
 
 Dados: `convite.abertura = { tipo, dica, html, duracao, midia }`. Convites antigos com `envelope: false` continuam sem abertura.
 
+## Presentes: desmarcar e liberar
+
+- **Convidado, antes de confirmar presença:** o presente escolhido aparece como "Escolhido", com o botão **Desmarcar**, na lista de presentes e no formulário de confirmação ("Presente escolhido: … Desmarcar").
+- **Convidado, depois de confirmar:** "Você reservou", com o botão **Desmarcar**. O presente volta a ficar livre para os outros na hora.
+- **Quem organiza:** em Convite → Personalizar → Presentes, cada presente reservado mostra "Reservado por …" e o botão **Liberar**, que tira a reserva daquele convidado. É bom avisar quem tinha reservado.
+
 ## Respostas novas ao convite
 
 Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N respostas novas ao convite". Tocar nele abre Convidados com as respostas novas destacadas, com a etiqueta "nova". Depois de ver, o selo some.
@@ -136,6 +142,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `07-pix` | Pix copia e cola no padrão do Banco Central: valor, código do evento, CRC e QR Code |
 | `08-respostas-novas` | selo de respostas novas no cartão, destaque em Convidados, some depois de ver |
 | `09-abertura` | cada tipo de abertura aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
+| `10-presentes` | convidado desmarca o presente antes e depois de confirmar; quem organiza libera uma reserva |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 
