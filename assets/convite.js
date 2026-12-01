@@ -809,8 +809,8 @@
       @keyframes pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, ${cor} 40%, transparent); } 100% { box-shadow: 0 0 0 22px transparent; } }
       .dica { margin: 0; font-size: .95rem; letter-spacing: .02em; color: ${escura}; opacity: 0; animation: aparece .6s ease 1.2s forwards; text-align: center; }
       @keyframes aparece { to { opacity: .85; } }
-      .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; border: 0; background: rgba(255,255,255,.55); color: ${escura};
-        font-size: .85rem; font-weight: 500; line-height: 1; font-family: inherit; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
+      .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; border: 1.5px solid color-mix(in srgb, ${cor} 45%, white); background: color-mix(in srgb, ${fundo} 88%, transparent); color: ${escura};
+        box-shadow: 0 3px 10px color-mix(in srgb, ${escura} 22%, transparent); font-size: .85rem; font-weight: 600; line-height: 1; font-family: inherit; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
       /* Abrindo */
       .abrindo .selo { pointer-events: none; outline: none !important; }
       .costas { z-index: 0; } .carta { z-index: 2; } .bolso, .para { z-index: 3; }
@@ -1114,7 +1114,8 @@
       .cena:has(.alvo:focus-visible, [data-abrir]:focus-visible) .dica { text-decoration: underline; text-underline-offset: 4px; }
       /* Aberturas de tela cheia: a frase vai para baixo, num selo claro, para não ficar atrás do pano ou da imagem. */
       .tela-cheia .dica { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
-        padding: 9px 16px; border-radius: 999px; background: rgba(255,253,249,.9); color: ${escura}; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+        padding: 9px 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, ${cor} 45%, white); background: color-mix(in srgb, ${fundo} 92%, transparent); color: ${escura};
+        font-weight: 600; box-shadow: 0 6px 18px color-mix(in srgb, ${escura} 25%, transparent); }
       @keyframes chega { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } to { opacity: 1; transform: none; } }
       .festa { position: absolute; left: 50%; top: 45%; width: 0; height: 0; pointer-events: none; }
       .festa i { position: absolute; width: 9px; height: 14px; border-radius: 2px; opacity: 0; }
@@ -1122,8 +1123,8 @@
       @keyframes voa { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30vmin)) rotate(calc(var(--r) + 540deg)); } }
       .dica { margin: 0; font-size: .95rem; letter-spacing: .02em; opacity: 0; animation: aparece .6s ease 1s forwards; text-align: center; position: relative; z-index: 5; }
       @keyframes aparece { to { opacity: .9; } }
-      .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 10; border: 0; background: rgba(255,255,255,.6); color: ${escura};
-        font-family: inherit; font-size: .85rem; font-weight: 500; line-height: 1; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
+      .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 10; border: 1.5px solid color-mix(in srgb, ${cor} 45%, white); background: color-mix(in srgb, ${fundo} 88%, transparent); color: ${escura};
+        box-shadow: 0 3px 10px color-mix(in srgb, ${escura} 22%, transparent); font-family: inherit; font-size: .85rem; font-weight: 600; line-height: 1; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
       .abrindo .dica, .abrindo .pular { opacity: 0 !important; transition: opacity .3s; animation: none; pointer-events: none; }
       .revela { opacity: 0; pointer-events: none; }
       ${css}`;
