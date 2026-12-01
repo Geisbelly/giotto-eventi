@@ -740,10 +740,15 @@
     if (!S) return { chave: k, svg: '' };
     return { chave: k, svg: S.desenho(k, ab && ab.selo_texto, fonte) };
   }
-  function seloCera(cor, escura, simbolo) {
+  /* sobreCor: o selo fica sobre um fundo da mesma cor (cortina, caixa, capa, envelope da Gol). A cera vai num tom
+     mais escuro, como cera de verdade, para se destacar sem precisar de contorno. */
+  function seloCera(cor, escura, simbolo, sobreCor) {
+    const [c0, c1, c2] = sobreCor
+      ? [`color-mix(in srgb, ${cor} 80%, white)`, escura, `color-mix(in srgb, ${escura} 60%, black)`]
+      : [`color-mix(in srgb, ${cor} 70%, white)`, cor, escura];
     return `<svg viewBox="0 0 100 100" aria-hidden="true">
-        <defs><radialGradient id="cera" cx="38%" cy="32%" r="75%"><stop offset="0" style="stop-color: color-mix(in srgb, ${cor} 70%, white)"/>
-          <stop offset=".55" stop-color="${cor}"/><stop offset="1" stop-color="${escura}"/></radialGradient></defs>
+        <defs><radialGradient id="cera" cx="38%" cy="32%" r="75%"><stop offset="0" style="stop-color: ${c0}"/>
+          <stop offset=".55" style="stop-color: ${c1}"/><stop offset="1" style="stop-color: ${c2}"/></radialGradient></defs>
         <path fill="url(#cera)" d="M50 3c6 0 8 4 13 5s10-2 14 2 1 9 4 13 9 5 10 11-4 8-4 13 6 9 3 15-9 4-12 8-1 11-7 14-9-2-14-1-8 6-14 4-5-8-10-11-11-1-14-6 3-9 1-14-8-7-6-13 8-6 9-11-3-11 2-15 10 0 14-3S44 3 50 3z"/>
         <circle cx="50" cy="50" r="33" fill="none" stroke="${escura}" stroke-opacity=".45" stroke-width="2"/>
         <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>
@@ -784,7 +789,8 @@
       .env { --w: min(86vw, 380px); position: relative; width: var(--w); height: calc(var(--w) * .66); perspective: 1200px; cursor: pointer;
         animation: chega .8s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 22px 28px color-mix(in srgb, ${escura} 22%, transparent)); transition: transform .8s cubic-bezier(.5,0,.2,1), opacity .7s ease; }
       .env:focus-visible { outline: none; }
-      .env:focus-visible .selo { outline: 3px solid ${cor}; outline-offset: 4px; }
+      /* O envelope recebe o foco ao abrir; o anel de foco só aparece para quem usa o teclado. */
+      .teclado .env:focus-visible .selo { outline: 3px solid ${cor}; outline-offset: 4px; }
       @keyframes chega { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } to { opacity: 1; transform: none; } }
       .costas { position: absolute; inset: 0; border-radius: 8px; background: color-mix(in srgb, ${fundo} 62%, ${cor} 38%); }
       .carta { position: absolute; left: 6%; right: 6%; top: 5%; height: 92%; border-radius: 6px; background: linear-gradient(#fffefc, color-mix(in srgb, ${fundo} 75%, white));
@@ -816,9 +822,9 @@
       .selo .metade:nth-child(1) { clip-path: polygon(0 0, 55% 0, 45% 40%, 56% 62%, 47% 100%, 0 100%); }
       .selo .metade:nth-child(2) { clip-path: polygon(55% 0, 100% 0, 100% 100%, 47% 100%, 56% 62%, 45% 40%); }
       .selo svg { width: 100%; height: 100%; display: block; }
-      .selo::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, ${cor} 45%, transparent);
-        animation: pulso 2.2s ease-out 1s infinite; pointer-events: none; }
-      @keyframes pulso { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, ${cor} 40%, transparent); } 100% { box-shadow: 0 0 0 22px transparent; } }
+      /* Chama o toque com um leve pulso do próprio selo, sem anel em volta. */
+      .selo .inteiro { animation: pulso 2.2s ease-in-out 1s infinite; }
+      @keyframes pulso { 50% { scale: 1.06; } }
       .dica { margin: 0; font-size: .95rem; letter-spacing: .02em; color: ${escura}; opacity: 0; animation: aparece .6s ease 1.2s forwards; text-align: center; }
       @keyframes aparece { to { opacity: .85; } }
       .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; border: 1.5px solid color-mix(in srgb, ${cor} 45%, white); background: color-mix(in srgb, ${fundo} 88%, transparent); color: ${escura};
@@ -826,7 +832,7 @@
       /* Abrindo */
       .abrindo .selo { pointer-events: none; outline: none !important; }
       .costas { z-index: 0; } .carta { z-index: 2; } .bolso, .para { z-index: 3; }
-      .abrindo .selo::after { animation: none; }
+      .abrindo .selo .inteiro { animation: none; }
       /* Fechado, aparece o selo inteiro (sem a emenda das metades); ao abrir, ele some e as metades caem. */
       .selo .inteiro { position: absolute; inset: 0; filter: drop-shadow(0 3px 4px color-mix(in srgb, ${escura} 35%, transparent)); }
       .selo .metade { visibility: hidden; }
@@ -871,6 +877,7 @@
     document.documentElement.style.overflow = 'hidden';
     document.body.appendChild(host);
     setTimeout(() => env.focus({ preventScroll: true }), 50);
+    sr.addEventListener('keydown', () => cena.classList.add('teclado'));
     const marcar = () => { try { sessionStorage.setItem(chave, '1'); } catch { /* sem armazenamento */ } };
     let feito = false;
     const fim = () => {
@@ -948,7 +955,7 @@
     let corpo = '', css = '', dur = 1300;
     // Carimbo opcional nas outras aberturas prontas (sem escolha, não aparece: fica como sempre foi).
     const simbCarimbo = ['cortina', 'presente', 'livro', 'confete'].includes(tipo) ? simboloSelo(ab, null, tit) : null;
-    const carimbo = simbCarimbo && simbCarimbo.svg ? `<span class="carimbo" aria-hidden="true">${seloCera(cor, escura, simbCarimbo.svg)}</span>` : '';
+    const carimbo = simbCarimbo && simbCarimbo.svg ? `<span class="carimbo" aria-hidden="true">${seloCera(cor, escura, simbCarimbo.svg, tipo !== 'confete')}</span>` : '';
     if (tipo === 'cortina') {
       dur = 1500;
       corpo = `<div class="alvo palco">${cartao}<div class="pano esq"></div><div class="pano dir"></div><div class="bambinela"></div>${carimbo}<p class="para">${para}</p></div>`;
@@ -1020,7 +1027,7 @@
           <span class="gol-carta">${cartao}</span>
           <span class="gol-frentew"><span class="gol-frente"></span><span class="para">${para}</span></span>
           <span class="gol-abaw"><span class="gol-aba"></span></span>
-          <span class="gol-selo${seloGol.chave === 'bola' ? '' : ' cera'}">${seloGol.chave === 'bola' ? BOLA : seloCera(cor, escura, seloGol.svg)}</span>
+          <span class="gol-selo${seloGol.chave === 'bola' ? '' : ' cera'}">${seloGol.chave === 'bola' ? BOLA : seloCera(cor, escura, seloGol.svg, true)}</span>
         </div></div>
       </div></div>`;
       css = `.gol-campo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
@@ -1071,9 +1078,9 @@
           transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
         .gol-cena .dica { animation-delay: 3.5s; }
         .abrindo .gol-env { animation: none; }
-        /* Selo de cera na Gol: num medalhão claro, para não sumir no envelope da mesma cor. */
-        .gol-selo.cera { width: 25%; padding: 1.2cqw; background: radial-gradient(circle at 40% 35%, #fff, color-mix(in srgb, ${fundo} 80%, white));
-          box-shadow: 0 0 0 .5cqw color-mix(in srgb, ${cor} 35%, white), 0 1.4cqw 2.4cqw color-mix(in srgb, ${escura} 45%, transparent); }
+        /* Selo de cera na Gol: só a cera (mais escura que o envelope), sem fundo nem contorno. */
+        .gol-selo.cera { width: 24%; background: none; box-shadow: none; border-radius: 0;
+          filter: drop-shadow(0 .8cqw 1cqw color-mix(in srgb, ${escura} 55%, black 20%)); }
         .gol-selo.cera svg { clip-path: none; height: auto; aspect-ratio: 1; }
         .abrindo .gol-selo { animation: none; scale: 0; rotate: 220deg; opacity: 0; }
         .abrindo .gol-abaw { transform: rotateX(180deg); z-index: 1; }
@@ -1162,9 +1169,8 @@
       .abrindo .capa .carimbo { scale: 1; rotate: 0deg; opacity: 1; }
       .festa-alvo .carimbo { position: absolute; left: 50%; top: 0; width: min(20vw, 82px); translate: -50% -55%; z-index: 2; }
       .carimbo + .placa .enfeite { visibility: hidden; }
-      /* Sobre fundo da mesma cor (cortina, caixa, capa), o carimbo vai num medalhão claro para aparecer. */
-      .palco .carimbo, .base .carimbo, .capa .carimbo { border-radius: 50%; padding: 5%; background: radial-gradient(circle at 40% 35%, #fff, color-mix(in srgb, ${fundo} 80%, white));
-        box-shadow: 0 0 0 2px color-mix(in srgb, ${cor} 35%, white), 0 8px 18px color-mix(in srgb, ${escura} 40%, transparent); filter: none; }
+      /* Sobre fundo da mesma cor (cortina, caixa, capa), a cera é mais escura e a sombra mais forte. */
+      .palco .carimbo, .base .carimbo, .capa .carimbo { filter: drop-shadow(0 4px 6px color-mix(in srgb, ${escura} 55%, black 25%)); }
       ${css}`;
     const cena = sr.querySelector('.cena');
     const caixa = sr.querySelector('.conteudo');
