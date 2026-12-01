@@ -810,11 +810,11 @@
       .aba i { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
       .aba i svg { width: 100%; height: 100%; display: block; overflow: visible; }
       .aba i + i { transform: rotateX(180deg); }
-      .selo { position: absolute; left: 50%; top: 60%; width: calc(var(--w) * .24); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 6;
+      .selo { position: absolute; left: 50%; top: 56%; width: calc(var(--w) * .24); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 6;
         border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
       .selo .metade { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.3,.6,.4,1), opacity .5s ease .1s; filter: drop-shadow(0 3px 4px color-mix(in srgb, ${escura} 35%, transparent)); }
-      .selo .metade:first-child { clip-path: polygon(0 0, 55% 0, 45% 40%, 56% 62%, 47% 100%, 0 100%); }
-      .selo .metade:last-child { clip-path: polygon(55% 0, 100% 0, 100% 100%, 47% 100%, 56% 62%, 45% 40%); }
+      .selo .metade:nth-child(1) { clip-path: polygon(0 0, 55% 0, 45% 40%, 56% 62%, 47% 100%, 0 100%); }
+      .selo .metade:nth-child(2) { clip-path: polygon(55% 0, 100% 0, 100% 100%, 47% 100%, 56% 62%, 45% 40%); }
       .selo svg { width: 100%; height: 100%; display: block; }
       .selo::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, ${cor} 45%, transparent);
         animation: pulso 2.2s ease-out 1s infinite; pointer-events: none; }
@@ -827,8 +827,13 @@
       .abrindo .selo { pointer-events: none; outline: none !important; }
       .costas { z-index: 0; } .carta { z-index: 2; } .bolso, .para { z-index: 3; }
       .abrindo .selo::after { animation: none; }
-      .abrindo .selo .metade:first-child { transform: translate(-38%, 120%) rotate(-38deg); opacity: 0; }
-      .abrindo .selo .metade:last-child { transform: translate(38%, 130%) rotate(34deg); opacity: 0; }
+      /* Fechado, aparece o selo inteiro (sem a emenda das metades); ao abrir, ele some e as metades caem. */
+      .selo .inteiro { position: absolute; inset: 0; filter: drop-shadow(0 3px 4px color-mix(in srgb, ${escura} 35%, transparent)); }
+      .selo .metade { visibility: hidden; }
+      .abrindo .selo .metade { visibility: visible; }
+      .abrindo .selo .inteiro { visibility: hidden; }
+      .abrindo .selo .metade:nth-child(1) { transform: translate(-38%, 120%) rotate(-38deg); opacity: 0; }
+      .abrindo .selo .metade:nth-child(2) { transform: translate(38%, 130%) rotate(34deg); opacity: 0; }
       .abrindo .dica, .abrindo .pular { opacity: 0 !important; transition: opacity .3s; animation: none; }
       .aberta .aba { transform: rotateX(180deg); }
       .atras .aba { z-index: 1; }
@@ -857,7 +862,7 @@
             <path d="M4 1.6 H96 L51.6 37.4 Q50 38.6 48.4 37.4 Z" fill="none" style="stroke: color-mix(in srgb, ${cor} 45%, transparent)" stroke-width=".25" stroke-dasharray="1.2 .9"/></svg></i>
           <i><svg viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40 H100 L53 1.4 Q50 -0.6 47 1.4 Z" style="fill: color-mix(in srgb, ${fundo} 70%, ${cor} 30%)"/></svg></i>
         </div>
-        <span class="selo"><span class="metade">${selo}</span><span class="metade">${selo}</span></span>
+        <span class="selo"><span class="metade">${selo}</span><span class="metade">${selo}</span><span class="inteiro">${selo}</span></span>
       </div>
       <p class="dica">Toque no selo para abrir</p>
     </div>`;
@@ -1062,12 +1067,14 @@
         .gol-abaw { left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; filter: drop-shadow(0 .9cqw .8cqw rgba(0,0,0,.23));
           transition: transform .55s cubic-bezier(.45,0,.2,1) .18s, z-index 0s .46s; }
         .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(color-mix(in srgb, ${escura} 80%, ${cor}), ${cor}); }
-        .gol-selo { left: 50%; top: 60%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
+        .gol-selo { left: 50%; top: 50%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
           transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
         .gol-cena .dica { animation-delay: 3.5s; }
         .abrindo .gol-env { animation: none; }
-        .gol-selo.cera { background: none; box-shadow: none; width: 24%; filter: drop-shadow(0 1cqw 1.2cqw color-mix(in srgb, ${escura} 40%, transparent)); }
-        .gol-selo.cera svg { clip-path: none; }
+        /* Selo de cera na Gol: num medalhão claro, para não sumir no envelope da mesma cor. */
+        .gol-selo.cera { width: 25%; padding: 1.2cqw; background: radial-gradient(circle at 40% 35%, #fff, color-mix(in srgb, ${fundo} 80%, white));
+          box-shadow: 0 0 0 .5cqw color-mix(in srgb, ${cor} 35%, white), 0 1.4cqw 2.4cqw color-mix(in srgb, ${escura} 45%, transparent); }
+        .gol-selo.cera svg { clip-path: none; height: auto; aspect-ratio: 1; }
         .abrindo .gol-selo { animation: none; scale: 0; rotate: 220deg; opacity: 0; }
         .abrindo .gol-abaw { transform: rotateX(180deg); z-index: 1; }
         .abrindo .gol-carta { transform: translateY(-56%); }
