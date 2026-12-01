@@ -669,6 +669,7 @@
       + tags.join('') + (tags.length ? '<button type="button" class="link-btn" data-remover="tudo">Limpar tudo</button>' : '');
     const nf = tags.length - (S.f.busca.trim() ? 1 : 0);
     const b = $('#n-filtros'); b.hidden = !nf; b.textContent = nf;
+    $('#btn-filtros').setAttribute('aria-label', nf ? `Filtros (${nf} ${nf === 1 ? 'ativo' : 'ativos'})` : 'Filtros');
     const v = $('#ver-resultados'); if (v) v.textContent = n ? `Ver ${n} ${n === 1 ? 'resultado' : 'resultados'}` : 'Nenhum resultado';
   }
 
@@ -2028,7 +2029,7 @@
     if ((b = t.closest('[data-ev-aba]'))) { irAbaEv(b.dataset.evAba); return; }
     if ((b = t.closest('[data-conv-sub]'))) {
       S.convSub = b.dataset.convSub;
-      document.querySelectorAll('[data-conv-sub]').forEach((x) => { x.setAttribute('aria-selected', x === b); x.setAttribute('aria-pressed', x === b); });
+      document.querySelectorAll('[data-conv-sub]').forEach((x) => { x.setAttribute('aria-selected', x === b); });
       document.querySelectorAll('[data-conv-parte]').forEach((x) => { x.hidden = x.dataset.convParte !== S.convSub; });
       return;
     }
@@ -3324,7 +3325,7 @@
     return `<div class="aba-cab"><div><h2>Convite</h2>
         <p class="meta">O convite é uma página com os dados da festa, o mapa e a confirmação de presença. Cada convidado da lista recebe um link com o nome dele.</p></div></div>
       <div class="seg-f conv-sub" role="tablist" aria-label="Partes do convite">${[['compartilhar', 'Compartilhar'], ['personalizar', 'Personalizar']].map(([k, r]) =>
-        `<button type="button" role="tab" data-conv-sub="${k}" aria-selected="${(S.convSub || 'compartilhar') === k}" aria-pressed="${(S.convSub || 'compartilhar') === k}">${r}</button>`).join('')}</div>
+        `<button type="button" role="tab" data-conv-sub="${k}" aria-selected="${(S.convSub || 'compartilhar') === k}">${r}</button>`).join('')}</div>
       <div data-conv-parte="compartilhar" ${(S.convSub || 'compartilhar') === 'compartilhar' ? '' : 'hidden'}>
       <div class="conv-share">
         <div><strong>${esc(cv.titulo || ev.nome)}</strong><small>${prazoStatus(ev)}</small></div>

@@ -53,6 +53,16 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Acessibilidade
+
+As telas principais passam no axe-core (WCAG 2.1 AA), a 375px e a 1280px, nos temas claro e escuro. As telas verificadas são página inicial, catálogo, detalhe, Meus eventos, as 7 abas do evento, Sua conta, convite, termos e console. Ao mexer em cores, mantenha contraste de pelo menos 4,5:1:
+- texto fraco: `--fraco`;
+- botões dourados: `--ouro-botao`, que no tema escuro leva texto escuro (`--ouro-botao-txt`);
+- botão do WhatsApp: `#15803d`;
+- convite: `--cor-botao` por estilo.
+
+Para repetir a verificação, rode o axe-core com o Playwright nas mesmas telas.
+
 ## Prévia no WhatsApp e app no celular
 
 O site e o convite têm metatags Open Graph. Ao colar o link no WhatsApp, aparecem uma imagem, um título e uma descrição: no convite, "Você recebeu um convite"; no site, a chamada da página inicial. As imagens ficam em `assets/img/og-*.jpg`, com 1200 × 630. Como o site é estático, a prévia é a mesma para todos os convites e não mostra dados da festa.
