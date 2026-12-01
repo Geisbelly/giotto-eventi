@@ -53,6 +53,10 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Lembrar na agenda
+
+Em Orçamento (Para pagar) e em Tarefas, o botão **Lembrar na agenda** baixa um arquivo `.ics` que entra na agenda do celular ou do computador. O arquivo traz a festa (com horário e local, aviso na véspera), os vencimentos em aberto e as tarefas com prazo. Esses dois últimos avisam na véspera, às 9h. Os identificadores são fixos: baixar de novo depois de mudar algo atualiza os itens na maioria das agendas, em vez de duplicar. Não precisa de servidor de e-mail.
+
 ## Sugestões de local e correções
 
 "Sugerir um local ou corrigir um dado" (no rodapé) e "Algo errado ou desatualizado? Sugerir correção" (na ficha de cada cadastro) abrem um formulário no próprio site, sem GitHub: local novo ou correção, detalhes e um contato opcional. Pede conta (grátis), para evitar spam, e cada conta tem no máximo 20 sugestões esperando. Elas chegam ao console de admin, na aba **Sugestões** e em **Hoje**, com "Abrir cadastro", **Resolvida** e **Descartar**. A API guarda em `registros` (coleção `sugestoes`), que não sai pelas rotas públicas.

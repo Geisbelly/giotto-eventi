@@ -2208,6 +2208,7 @@
       if (a === 'remover-evento') removerEvento();
       if (a === 'imprimir') window.print();
       if (a === 'ev-sugerir') sugerirTarefas();
+      if (a === 'ev-agenda') baixarAgenda();
       if (a === 'crono-sugerir') sugerirCrono();
       if (a === 'crono-copiar' && S.roteiro) copiar(S.roteiro, 'Roteiro do dia copiado.');
       if (a === 'ev-sugerir-itens') sugerirItens();
@@ -4166,7 +4167,8 @@
     const nAtr = grupos[0] && grupos[0][0] === 'Atrasadas' ? grupos[0][1].length : 0;
     const pct = Math.round((feitas.length / todas.length) * 100);
     return `<div class="tar-cab"><p><strong>${feitas.length} de ${todas.length} feitas</strong>${nAtr ? ` · <b class="sec-aviso">${plural(nAtr, 'atrasada', 'atrasadas')}</b>` : ''}</p>
-        <i class="sec-barra" aria-hidden="true"><b style="width:${pct}%"></b></i></div>
+        <i class="sec-barra" aria-hidden="true"><b style="width:${pct}%"></b></i>
+        ${abertas.some(([t]) => t.prazo && diasAte(t.prazo) >= 0) ? `<p class="tar-agenda">${agendaBt(ev)}<small>Aviso na véspera, às 9h, para tarefas e pagamentos. Mudou algo? Baixe de novo.</small></p>` : ''}</div>
       ${novaTarefaHtml()}
       ${grupos.map(([rot, l, cls]) => `<div class="tar-grupo ${cls}"><h3>${rot} <span>${l.length}</span></h3>${l.map(([t, i]) => linhaTarefa(t, i)).join('')}</div>`).join('')}
       ${feitas.length ? `<details class="tar-grupo feitas"><summary>Feitas <span>${feitas.length}</span></summary>${feitas.map(([t, i]) => linhaTarefa(t, i)).join('')}</details>` : ''}
@@ -4426,6 +4428,52 @@
       }).join('')}</ul></section>`;
   }
   // Orçamento: o que falta pagar, na ordem do vencimento, com "Paguei".
+  // Lembretes na agenda do celular: um arquivo .ics com a festa, os vencimentos ainda em aberto e as tarefas
+  // com prazo. Cada item avisa na véspera, às 9h. Os UIDs são fixos, então baixar de novo atualiza em vez de duplicar.
+  function itensAgenda(ev) {
+    const it = [];
+    ev.escolhas.forEach((e, i) => {
+      const falta = numV(e.valor) - numV(e.pago);
+      if (fechado(e.status) && falta > 0 && e.vencimento) it.push({ uid: `pg-${i}`, dia: e.vencimento, tit: `Pagar ${brl(falta)} · ${(S.porId[e.id] || e).nome || 'Fornecedor'}` });
+    });
+    ev.tarefas.forEach((t, i) => { if (!t.feito && t.prazo && (t.texto || '').trim()) it.push({ uid: `tf-${i}`, dia: t.prazo, tit: t.texto.trim() }); });
+    return it.filter((x) => diasAte(x.dia) >= 0);
+  }
+  function baixarAgenda() {
+    const ev = evAtual();
+    const it = itensAgenda(ev);
+    if (!it.length && !ev.data) { toast('Ainda não há vencimentos nem prazos pela frente para lembrar.'); return; }
+    const e = (t) => String(t).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
+    // Linhas de no máximo 75 bytes (acentos ocupam 2 ou mais); a continuação começa com espaço.
+    const bytes = (c) => new TextEncoder().encode(c).length;
+    const dobra = (l) => { const o = []; let x = '', n = 0; for (const c of l) { const b = bytes(c); if (n + b > 74) { o.push(x); x = ' '; n = 1; } x += c; n += b; } o.push(x); return o.join('\r\n'); };
+    const d8 = (iso) => iso.replace(/-/g, '');
+    const depois = (iso) => { const d = dataLocal(iso); d.setDate(d.getDate() + 1); return d8(isoLocal(d)); };
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const alarme = (txt) => ['BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', `DESCRIPTION:${e(txt)}`, 'END:VALARM'];
+    const nome = ev.nome || 'Evento';
+    const evs = it.map((x) => ['BEGIN:VEVENT', `UID:${ev.id}-${x.uid}@giotto-eventi`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${d8(x.dia)}`, `DTEND;VALUE=DATE:${depois(x.dia)}`,
+      `SUMMARY:${e(`${x.tit} (${nome})`)}`, ...alarme(x.tit), 'END:VEVENT']);
+    if (ev.data && diasAte(ev.data) >= 0) {
+      const esp = ev.escolhas.find((x) => x.cat === 'espacos' && fechado(x.status));
+      const localFesta = ((ev.convite && ev.convite.local_nome) || (esp && S.porId[esp.id] && S.porId[esp.id].nome) || '').trim();
+      const hm = /^(\d{1,2}):(\d{2})/.exec(ev.hora_inicio || '');
+      const ini = hm ? `DTSTART:${d8(ev.data)}T${hm[1].padStart(2, '0')}${hm[2]}00` : `DTSTART;VALUE=DATE:${d8(ev.data)}`;
+      const hf = /^(\d{1,2}):(\d{2})/.exec(ev.hora_fim || '');
+      const fim = hm ? (hf ? `DTEND:${d8(ev.data)}T${hf[1].padStart(2, '0')}${hf[2]}00` : null) : `DTEND;VALUE=DATE:${depois(ev.data)}`;
+      evs.unshift(['BEGIN:VEVENT', `UID:${ev.id}-festa@giotto-eventi`, `DTSTAMP:${stamp}`, ini, fim, `SUMMARY:${e(nome)}`,
+        localFesta ? `LOCATION:${e(localFesta)}` : null,
+        'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:${e(`Amanhã: ${nome}`)}`, 'END:VALARM', 'END:VEVENT'].filter(Boolean));
+    }
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Giotto Eventi//Lembretes//PT', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${e(nome)}`, ...evs.flat(), 'END:VCALENDAR'].map(dobra).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    a.download = `lembretes-${(ev.nome || 'evento').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'evento'}.ics`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`${it.length ? plural(it.length, 'lembrete', 'lembretes') + (ev.data ? ' e a festa' : '') : 'A festa'} no arquivo. Abra para adicionar à agenda.`);
+  }
+  const agendaBt = (ev) => `<button type="button" class="btn ghost bt-agenda" data-acao="ev-agenda">${ic('eventos')}Lembrar na agenda${itensAgenda(ev).length ? ` <small>(${itensAgenda(ev).length})</small>` : ''}</button>`;
   function paraPagarHtml(ev) {
     const itens = [];
     ev.escolhas.forEach((e, i) => {
@@ -4436,7 +4484,7 @@
     });
     if (!itens.length) return '';
     itens.sort((a, b) => (a.venc || '9999').localeCompare(b.venc || '9999'));
-    return `<section class="ev-bloco para-pagar" aria-labelledby="pp-tit"><h2 id="pp-tit">Para pagar</h2><ul class="pagar-lista">${itens.map((x) => {
+    return `<section class="ev-bloco para-pagar" aria-labelledby="pp-tit"><div class="pp-cab"><h2 id="pp-tit">Para pagar</h2>${itens.some((x) => x.venc && diasAte(x.venc) >= 0) ? agendaBt(ev) : ''}</div><ul class="pagar-lista">${itens.map((x) => {
       const d = x.venc ? dataLocal(x.venc) : null;
       const atr = x.venc && diasAte(x.venc) < 0;
       return `<li class="${atr ? 'atrasado' : ''}"><span class="pg-data">${d ? `<strong>${d.getDate()}</strong><small>${MESES[d.getMonth()].slice(0, 3)}</small>` : '<small>sem<br>data</small>'}</span>
