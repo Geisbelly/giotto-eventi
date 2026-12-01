@@ -53,6 +53,15 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Eventos de cada conta no aparelho
+
+O navegador guarda uma cópia dos eventos para funcionar sem internet. Essa cópia é marcada com a conta dona (`lep.dono.v1`: `u:<id>` ou `chave`):
+- se a conta do aparelho muda, a cópia anterior é apagada antes de aparecer ou de subir para a conta nova;
+- ao falar com a nuvem, sai do aparelho todo evento que a nuvem não devolve mais para aquela conta (excluído, passado para outro dono ou de outra conta);
+- só fica o evento criado ali que ainda não subiu nenhuma vez;
+- evento recusado pela API como "de outra conta" também sai do aparelho;
+- quando outra aba entra, sai ou troca de conta, as demais recarregam sozinhas.
+
 ## Fotos leves
 
 Cada foto em `fotos/…/nome.jpg` tem duas versões menores, geradas por `scripts/miniaturas.py`:

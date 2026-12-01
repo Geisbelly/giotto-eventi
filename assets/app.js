@@ -4,7 +4,7 @@
   /* ============ Config e utilidades ============ */
   const CFG = Object.assign({ apiUrl: '', repo: '' }, window.LEP_CONFIG || {});
   const API = (CFG.apiUrl || '').replace(/\/+$/, '');
-  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1' };
+  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1', dono: 'lep.dono.v1' };
   const MAX_CMP = 4;
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -1568,8 +1568,8 @@
       if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
       S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null };
       lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);
-      // Eventos guardados neste aparelho por outra pessoa não vão para a conta nova.
-      esquecerEventosDaNuvem(true);
+      // Eventos guardados neste aparelho por outra conta não vão para esta; os da mesma conta (ainda não enviados) ficam.
+      conferirDono();
       await depoisDeEntrar(modo === 'criar' ? `Conta criada. Bem-vinda(o), ${primeiroNome()}!` : `Olá, ${primeiroNome()}!`);
       if (modo === 'criar' && !eventosAtivos().length) abrirConfig('primeiro');
       else if (S.inicio) location.hash = '#eventos';
@@ -1580,6 +1580,7 @@
     S.chave = ''; S.usuario = null; S.contaEv = {}; S.plano = {};
     lsSet(LS.chave, ''); lsSet(LS.usuario, null); lsSet(LS.contaEv, {});
     esquecerEventosDaNuvem(true);
+    lsSet(LS.dono, '');
     S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
     if (t && API) fetch(`${API}/conta/sair`, { method: 'POST', headers: { 'X-Chave': t } }).catch(() => {});
     toast(aviso);
@@ -1594,6 +1595,7 @@
       if (!r.ok) throw new Error(r.status);
     } catch { toast('Não consegui falar com a nuvem agora. Tente de novo.'); return; }
     S.chave = v; S.usuario = null; lsSet(LS.chave, v); lsSet(LS.usuario, null);
+    conferirDono();
     await depoisDeEntrar('Pronto! Você entrou com a chave de edição.');
   }
   /* ============ Cadastrar / editar local ============ */
@@ -2571,6 +2573,25 @@
   // Sem chave não há eventos: some a cópia que este aparelho tenha guardado da nuvem (o que ainda não subiu fica).
   const eventosTrancados = () => !!API && !S.chave;
   // tudo = true (ao entrar ou sair de uma conta): some também o que ainda não subiu, para não ir parar na conta de outra pessoa.
+  // Os eventos guardados no aparelho pertencem a uma conta: 'u:<id>' (conta) ou 'chave' (chave antiga).
+  // Se a conta do aparelho mudou (outra pessoa entrou, outra aba trocou de conta), o que estava guardado some
+  // antes de aparecer ou de subir para a conta errada.
+  const donoAtual = () => (S.usuario && S.usuario.id ? `u:${S.usuario.id}` : S.chave ? 'chave' : '');
+  function conferirDono() {
+    const guardado = lsGet(LS.dono, null);
+    const atual = donoAtual();
+    // Primeira vez com esta versão (sem marca): adota a conta atual sem apagar edições que ainda não subiram.
+    if (guardado !== null && guardado !== atual) {
+      esquecerEventosDaNuvem(true);
+      S.contaEv = {}; lsSet(LS.contaEv, {});
+      S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
+    }
+    lsSet(LS.dono, atual);
+  }
+  // Outra aba entrou, saiu ou trocou de conta: recarrega esta, para não seguir mostrando (nem gravando) a conta anterior.
+  window.addEventListener('storage', (e) => {
+    if (e.key === LS.chave || e.key === LS.dono) { if ((e.oldValue || '') !== (e.newValue || '')) location.reload(); }
+  });
   function esquecerEventosDaNuvem(tudo) {
     for (const id of Object.keys(S.eventos)) if (tudo || !S.evPend.has(id)) { delete S.eventos[id]; delete S.evBase[id]; }
     if (tudo) { S.evPend = new Set(); lsSet(LS.evPend, []); }
@@ -2719,7 +2740,14 @@
           method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Chave': S.chave }, body: JSON.stringify(enviado),
         });
         if (r.status === 401) { falhaEv = true; toast('Sua sessão acabou. O evento ficou guardado só neste aparelho até você entrar de novo.'); break; }
-        if (r.status === 403) { S.evPend.delete(id); toast('Esse evento é de outra conta e não foi salvo.'); continue; }
+        if (r.status === 403) {
+          // Evento de outra conta: não sobe e também sai deste aparelho.
+          S.evPend.delete(id); delete S.eventos[id]; delete S.evBase[id]; delete S.contaEv[id];
+          lsSet(LS.eventos, S.eventos); mesclou = true;
+          toast('Um evento de outra conta estava guardado neste aparelho e foi retirado.');
+          if (S.paginaEv === id) location.hash = '#eventos';
+          continue;
+        }
         if (r.status === 402) {
           const j = await r.json().catch(() => ({}));
           S.evPend.delete(id);
@@ -2854,7 +2882,16 @@
       const r = await fetch(`${API}/dados/eventos`, { cache: 'no-store', headers: { 'X-Chave': S.chave } });
       if (r.status === 401) { toast('Sua sessão acabou. Entre de novo para ver os eventos.'); return; }
       if (!r.ok) throw new Error(r.status);
-      for (const { id, dados, atualizado_em: em, conta } of await r.json()) {
+      const lista = await r.json();
+      // O que a nuvem não devolve para esta conta sai do aparelho: foi excluído, passou para outro dono ou nunca foi
+      // desta conta. Só fica o evento criado aqui que ainda não subiu nenhuma vez (sem cópia-base da nuvem).
+      const daConta = new Set(lista.map((x) => x.id));
+      for (const id of Object.keys(S.eventos)) {
+        if (daConta.has(id) || (S.evPend.has(id) && !S.evBase[id])) continue;
+        delete S.eventos[id]; delete S.evBase[id]; delete S.contaEv[id]; S.evPend.delete(id);
+        if (S.paginaEv === id) location.hash = '#eventos';
+      }
+      for (const { id, dados, atualizado_em: em, conta } of lista) {
         if (conta) S.contaEv[id] = conta;
         const loc = S.eventos[id];
         const nuvem = { ...dados, id, atualizado_em: em };
@@ -4878,6 +4915,7 @@
 
   /* ============ Início ============ */
   async function iniciar() {
+    conferirDono();
     try {
       const r = await fetch('data/locais.json', { cache: 'no-cache' });
       const j = await r.json();
