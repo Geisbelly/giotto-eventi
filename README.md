@@ -197,6 +197,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `16-previsao` | previsão do orçamento com a opção mais barata de cada categoria em aberto; o valor digitado atualiza a linha e a previsão |
 | `17-valor-catalogo` | escolhendo para um evento, o valor digitado no detalhe da loja ou do item vai para o evento (e adiciona como opção se faltar) |
 | `18-admin-divisao` | console separa eventos de clientes e da administração (API, aba Hoje, aba Eventos e busca) |
+| `19-inicio-logado` | página inicial também para quem está logado: logo, menu com "Meus eventos" e atalhos no lugar dos convites de cadastro |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

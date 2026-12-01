@@ -2291,3 +2291,6 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .valor-ev label { font-size: .9rem; color: var(--tinta); }
 .valor-ev input { width: 100%; max-width: 220px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 10px; background: var(--card); color: var(--tinta); font: inherit; }
 .valor-ev small { color: var(--suave); font-size: .8rem; }
+
+/* Página inicial: partes só para quem não tem conta (data-visitante) ou para quem está logado (data-logado) */
+[data-visitante][hidden], [data-logado][hidden] { display: none !important; }

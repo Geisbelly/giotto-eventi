@@ -590,14 +590,16 @@
     const cat = CATS[S.secao] ? S.secao : S.ultCat;
     const emCat = !S.inicio && !S.paginaEv && !!CATS[S.secao];
     const emEv = !S.inicio && !emCat;
-    const mc = $('#marca'); if (mc) mc.setAttribute('href', S.chave ? `#${cat}` : '#inicio');
+    // O logo leva sempre à página inicial, com ou sem conta (logado, ela troca os convites de cadastro por atalhos).
+    const mc = $('#marca'); if (mc) mc.setAttribute('href', '#inicio');
     const badge = (n, cls = '') => (n ? `<span class="nav-n ${cls}">${n}</span>` : '');
     $('#btn-config').classList.toggle('entrar', !!API && !S.chave);
-    $('#nav-principal').innerHTML = S.inicio && !S.chave ? `
+    $('#nav-principal').innerHTML = S.inicio ? `
       <a href="#${cat}">Catálogo</a>
       <a href="#inicio" data-rolar="como-funciona">Como funciona</a>
       <a href="#inicio" data-rolar="precos">Preços</a>
-      <a href="#inicio" data-rolar="duvidas">Dúvidas</a>` : `
+      <a href="#inicio" data-rolar="duvidas">Dúvidas</a>
+      ${S.chave ? `<a href="#eventos">Meus eventos${badge(nEv, 'ouro')}</a>` : ''}` : `
       <a href="#${cat}" ${emCat ? 'aria-current="page"' : ''}>Catálogo</a>
       <a href="#eventos" ${emEv ? 'aria-current="page"' : ''}>Meus eventos${badge(nEv, 'ouro')}</a>`;
     $('#nav-baixo').innerHTML = `
@@ -1349,6 +1351,9 @@
 
   /* ============ Página inicial (visitante) ============ */
   function renderInicio() {
+    const logado = !!S.chave;
+    document.querySelectorAll('#inicio [data-visitante]').forEach((el) => { el.hidden = logado; });
+    document.querySelectorAll('#inicio [data-logado]').forEach((el) => { el.hidden = !logado; });
     const n = (k) => S.locais.filter((l) => (l.cat || 'espacos') === k).length;
     const cats = $('#ini-cats');
     if (cats) cats.innerHTML = ORDEM_CATS.filter((k) => n(k)).map((k) => `<a class="ini-cat" href="#${k}">${ic(CATS[k].icone)}<span>${esc(CATS[k].rot)}</span><small>${n(k)}</small></a>`).join('');

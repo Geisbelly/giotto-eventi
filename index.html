@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap">
   <script src="assets/tema.js?v=1"></script>
-  <link rel="stylesheet" href="assets/style.css?v=109">
+  <link rel="stylesheet" href="assets/style.css?v=110">
 </head>
 <body>
   <a class="pular" href="#lista">Pular para os resultados</a>
@@ -64,8 +64,10 @@
           <h1 id="inicio-tit">Do espaço ao convite, sua festa num lugar só.</h1>
           <p class="ini-sub">Compare espaços e fornecedores com preço e o que vem incluso, monte o orçamento e mande o convite com confirmação de presença. Planejar é grátis: você só paga quando publicar o convite.</p>
           <div class="ini-ctas">
-            <button type="button" class="btn primario grande" data-acao="conta-modo" data-modo="criar">Criar conta grátis</button>
-            <a class="btn grande" href="#espacos">Ver o catálogo sem cadastro</a>
+            <button type="button" class="btn primario grande" data-acao="conta-modo" data-modo="criar" data-visitante>Criar conta grátis</button>
+            <a class="btn grande" href="#espacos" data-visitante>Ver o catálogo sem cadastro</a>
+            <a class="btn primario grande" href="#eventos" data-logado hidden>Ir para meus eventos</a>
+            <a class="btn grande" href="#espacos" data-logado hidden>Ver o catálogo</a>
           </div>
           <ul class="ini-checks">
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Sem mensalidade</li>
@@ -103,7 +105,8 @@
 
     <div class="ini-faixa">
       <div class="wrap ini-faixa-in">
-        <div><h2>Explore antes de criar conta</h2><p>O catálogo é aberto. Crie a conta quando quiser favoritar, avaliar ou montar um evento.</p></div>
+        <div data-visitante><h2>Explore antes de criar conta</h2><p>O catálogo é aberto. Crie a conta quando quiser favoritar, avaliar ou montar um evento.</p></div>
+        <div data-logado hidden><h2>Explore o catálogo</h2><p>Favorite, avalie e leve espaços e fornecedores para os seus eventos.</p></div>
         <nav class="ini-cats" id="ini-cats" aria-label="Categorias do catálogo"></nav>
       </div>
     </div>
@@ -115,7 +118,8 @@
         <div class="ini-preco">
           <h3>Planejar</h3><p class="ini-valor">Grátis</p>
           <ul><li>Catálogo completo com favoritos e avaliações</li><li>Quantos eventos quiser, com fornecedores, orçamento e parcelas</li><li>Até <span data-lim="convidados">3</span> convidados e <span data-lim="presentes">3</span> presentes por evento</li><li>Convite personalizado, com prévia só para você</li></ul>
-          <button type="button" class="btn grande" data-acao="conta-modo" data-modo="criar">Criar conta grátis</button>
+          <button type="button" class="btn grande" data-acao="conta-modo" data-modo="criar" data-visitante>Criar conta grátis</button>
+          <button type="button" class="btn grande" data-acao="novo-evento" data-logado hidden>Criar um evento</button>
         </div>
         <div class="ini-preco escuro">
           <h3>Publicar o convite</h3><p class="ini-valor"><span data-preco>R$ 29,90</span> <small>por evento</small></p>
@@ -232,6 +236,6 @@
 
   <script src="config.js?v=71"></script>
   <script src="assets/selos.js?v=1"></script>
-  <script src="assets/app.js?v=115"></script>
+  <script src="assets/app.js?v=116"></script>
 </body>
 </html>
