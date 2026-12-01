@@ -768,15 +768,15 @@
         padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font: 16px/1.4 ${b.fontFamily || 'system-ui, sans-serif'}; color: ${escura};
         background-color: ${ap.cor && !/rgba\(.*,\s*0\)$/.test(ap.cor) ? ap.cor : fundo}; background-image: ${ap.imagem || 'none'}; background-size: ${ap.tamanho || 'auto'};
         transition: opacity .7s ease; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-      .cena::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(60,40,20,.10)); pointer-events: none; }
+      .cena::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 40%, color-mix(in srgb, ${escura} 10%, transparent)); pointer-events: none; }
       .env { --w: min(86vw, 380px); position: relative; width: var(--w); height: calc(var(--w) * .66); perspective: 1200px; cursor: pointer;
-        animation: chega .8s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 22px 28px rgba(60,40,20,.22)); transition: transform .8s cubic-bezier(.5,0,.2,1), opacity .7s ease; }
+        animation: chega .8s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 22px 28px color-mix(in srgb, ${escura} 22%, transparent)); transition: transform .8s cubic-bezier(.5,0,.2,1), opacity .7s ease; }
       .env:focus-visible { outline: none; }
       .env:focus-visible .selo { outline: 3px solid ${cor}; outline-offset: 4px; }
       @keyframes chega { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } to { opacity: 1; transform: none; } }
       .costas { position: absolute; inset: 0; border-radius: 8px; background: color-mix(in srgb, ${fundo} 62%, ${cor} 38%); }
-      .carta { position: absolute; left: 6%; right: 6%; top: 5%; height: 92%; border-radius: 6px; background: ${ap.cartao || '#fffdf9'};
-        box-shadow: 0 1px 2px rgba(60,40,20,.12), 0 -8px 24px -12px rgba(60,40,20,.25); display: flex; flex-direction: column; align-items: center;
+      .carta { position: absolute; left: 6%; right: 6%; top: 5%; height: 92%; border-radius: 6px; background: linear-gradient(#fffefc, color-mix(in srgb, ${fundo} 75%, white));
+        box-shadow: 0 1px 2px color-mix(in srgb, ${escura} 12%, transparent), 0 -8px 24px -12px color-mix(in srgb, ${escura} 25%, transparent); display: flex; flex-direction: column; align-items: center;
         justify-content: flex-start; text-align: center; padding: 9% 8% 0; gap: 4px; transition: transform .95s cubic-bezier(.2,.8,.2,1); }
       .carta::before { content: ''; position: absolute; inset: 7px; border: 1px solid color-mix(in srgb, ${cor} 45%, transparent); border-radius: 3px; pointer-events: none; }
       .carta svg { width: 30px; height: 30px; stroke: ${cor}; }
@@ -788,7 +788,7 @@
       .bolso .baixo { fill: color-mix(in srgb, ${fundo} 90%, ${cor} 10%); }
       .bolso .vinco { fill: none; stroke: color-mix(in srgb, ${cor} 40%, transparent); stroke-width: .3; }
       .bolso .borda { fill: none; stroke: color-mix(in srgb, ${cor} 45%, transparent); stroke-width: .25; stroke-dasharray: 1.2 .9; }
-      .bolso .sombra { fill: rgba(60,40,20,.18); filter: blur(1.2px); transition: opacity .3s; }
+      .bolso .sombra { fill: color-mix(in srgb, ${escura} 18%, transparent); filter: blur(1.2px); transition: opacity .3s; }
       .aberta .bolso .sombra { opacity: 0; }
       .para { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font-family: ${tit}; font-style: italic; font-size: clamp(.95rem, 4.4vw, 1.15rem);
         color: ${escura}; padding: 0 18%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .4s; }
@@ -800,7 +800,7 @@
       .aba i + i { transform: rotateX(180deg); }
       .selo { position: absolute; left: 50%; top: 60%; width: calc(var(--w) * .24); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 6;
         border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; }
-      .selo .metade { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.3,.6,.4,1), opacity .5s ease .1s; filter: drop-shadow(0 3px 4px rgba(60,40,20,.35)); }
+      .selo .metade { position: absolute; inset: 0; transition: transform .6s cubic-bezier(.3,.6,.4,1), opacity .5s ease .1s; filter: drop-shadow(0 3px 4px color-mix(in srgb, ${escura} 35%, transparent)); }
       .selo .metade:first-child { clip-path: polygon(0 0, 55% 0, 45% 40%, 56% 62%, 47% 100%, 0 100%); }
       .selo .metade:last-child { clip-path: polygon(55% 0, 100% 0, 100% 100%, 47% 100%, 56% 62%, 45% 40%); }
       .selo svg { width: 100%; height: 100%; display: block; }
@@ -925,7 +925,7 @@
     const dica = String(ab.dica || '').trim().slice(0, 80) || (tipo === 'html' ? '' : DICA[tipo]);
     // Confete: posições fixas (sem sorteio a cada abertura), espalhadas em volta do centro.
     const confete = (n) => Array.from({ length: n }, (_, i) => {
-      const a = (i * 137.508) % 360, r = 28 + ((i * 53) % 34), cores = [cor, escura, fundo, '#e8b04a', '#d9667a', '#5b9bd5'];
+      const a = (i * 137.508) % 360, r = 28 + ((i * 53) % 34), cores = [cor, escura, fundo, '#ffffff', `color-mix(in srgb, ${cor} 55%, white)`, `color-mix(in srgb, ${cor} 70%, black)`];
       return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}vmin;--y:${(Math.sin(a * Math.PI / 180) * r - 8).toFixed(1)}vmin;--r:${(i * 47) % 360}deg;--d:${(i % 5) * 40}ms;background:${cores[i % cores.length]}"></i>`;
     }).join('');
     let corpo = '', css = '', dur = 1300;
@@ -947,7 +947,7 @@
       dur = 1400;
       corpo = `<div class="alvo pres"><div class="caixa"><div class="tampa"><span class="laco"></span></div><div class="base"></div></div><p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(28)}</div></div>`;
       css = `.pres { position: relative; display: grid; justify-items: center; gap: 22px; cursor: pointer; }
-        .caixa { --w: min(62vw, 240px); position: relative; width: var(--w); height: calc(var(--w) * .82); animation: chega .7s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 18px 22px rgba(60,40,20,.25)); }
+        .caixa { --w: min(62vw, 240px); position: relative; width: var(--w); height: calc(var(--w) * .82); animation: chega .7s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 18px 22px color-mix(in srgb, ${escura} 25%, transparent)); }
         .base { position: absolute; left: 4%; right: 4%; bottom: 0; height: 74%; border-radius: 6px; background: linear-gradient(90deg, transparent 43%, ${fundo} 43% 57%, transparent 57%), ${cor}; }
         .tampa { position: absolute; left: 0; right: 0; top: 8%; height: 24%; border-radius: 6px; z-index: 2; background: linear-gradient(90deg, transparent 43%, ${fundo} 43% 57%, transparent 57%), ${escura};
           transition: transform .9s cubic-bezier(.3,.7,.3,1), opacity .6s ease .3s; }
@@ -962,10 +962,10 @@
       corpo = `<div class="alvo livro"><div class="miolo">${cartao}</div><div class="capa"><span class="capa-ic">${estrela}</span><p class="para">${para}</p></div></div>`;
       css = `.livro { --w: min(78vw, 320px); position: relative; width: var(--w); height: calc(var(--w) * 1.3); perspective: 1400px; cursor: pointer; animation: chega .7s cubic-bezier(.2,.8,.2,1) both; }
         .miolo, .capa { position: absolute; inset: 0; border-radius: 4px 12px 12px 4px; }
-        .miolo { background: ${ap.cartao || '#fffdf9'}; display: grid; place-items: center; box-shadow: 0 18px 30px -10px rgba(60,40,20,.35); }
+        .miolo { background: linear-gradient(#fffefc, color-mix(in srgb, ${fundo} 75%, white)); display: grid; place-items: center; box-shadow: 0 18px 30px -10px color-mix(in srgb, ${escura} 35%, transparent); }
         .miolo .placa { box-shadow: none; }
         .capa { transform-origin: 0 50%; transition: transform 1.2s cubic-bezier(.45,0,.2,1); backface-visibility: hidden; display: grid; place-items: center; align-content: center; gap: 18px;
-          background: radial-gradient(circle at 30% 25%, color-mix(in srgb, ${cor} 70%, white), ${cor} 45%, ${escura}); box-shadow: inset 6px 0 10px rgba(0,0,0,.18), 0 18px 30px -10px rgba(60,40,20,.35); }
+          background: radial-gradient(circle at 30% 25%, color-mix(in srgb, ${cor} 70%, white), ${cor} 45%, ${escura}); box-shadow: inset 6px 0 10px rgba(0,0,0,.18), 0 18px 30px -10px color-mix(in srgb, ${escura} 35%, transparent); }
         .capa-ic svg { width: 64px; height: 64px; stroke: #fff; } .capa .para { color: #fff; }
         .abrindo .capa { transform: rotateY(-165deg); }`;
     } else if (tipo === 'confete') {
@@ -1103,7 +1103,7 @@
         transition: opacity .7s ease; overflow: hidden; -webkit-tap-highlight-color: transparent; }
       .conteudo { display: contents; }
       .placa { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 26px; min-width: min(78vw, 300px);
-        background: ${ap.cartao || '#fffdf9'}; border-radius: 10px; box-shadow: 0 14px 30px -12px rgba(60,40,20,.35); transition: transform 1.1s cubic-bezier(.5,0,.2,1); }
+        background: linear-gradient(#fffefc, color-mix(in srgb, ${fundo} 75%, white)); border-radius: 10px; box-shadow: 0 14px 30px -12px color-mix(in srgb, ${escura} 35%, transparent); transition: transform 1.1s cubic-bezier(.5,0,.2,1); }
       .placa svg { width: 30px; height: 30px; stroke: ${cor}; }
       .placa small { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, ${escura} 75%, transparent); }
       .placa strong { font-family: ${tit}; font-weight: 600; font-size: clamp(1.1rem, 5.4vw, 1.5rem); line-height: 1.15; color: ${escura}; overflow-wrap: anywhere; }
