@@ -14,7 +14,7 @@ export default async function () {
   const c = caso('abertura do convite');
   const dono = await novaConta('Abertura');
   const cenas = [
-    ['envelope', {}], ['cortina', {}], ['presente', {}], ['livro', {}], ['confete', {}],
+    ['envelope', {}], ['cortina', {}], ['presente', {}], ['livro', {}], ['confete', {}], ['gol', {}],
     ['html', { html: EXEMPLO, duracao: 800 }], ['imagem', { midia: SVG }],
   ];
   for (const [tipo, extra] of cenas) {

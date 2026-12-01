@@ -862,7 +862,7 @@
   /* ---- Abertura do convite: envelope (padrão), outras prontas em CSS, HTML próprio, imagem/GIF ou vídeo ----
      convite.abertura = { tipo, dica, html, duracao, midia }. Convites antigos: envelope === false vale "nenhuma".
      ?abertura=1 na URL mostra de novo (botão "Ver a abertura" de quem organiza). */
-  const TIPOS_ABERTURA = ['envelope', 'cortina', 'presente', 'livro', 'confete', 'nenhuma', 'html', 'imagem', 'video'];
+  const TIPOS_ABERTURA = ['envelope', 'cortina', 'presente', 'livro', 'confete', 'gol', 'nenhuma', 'html', 'imagem', 'video'];
   function configAbertura(cv) {
     const ab = cv.abertura && typeof cv.abertura === 'object' ? cv.abertura : {};
     const tipo = TIPOS_ABERTURA.includes(ab.tipo) ? ab.tipo : cv.envelope === false ? 'nenhuma' : 'envelope';
@@ -889,6 +889,8 @@
     if (tipo === 'imagem' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(v)) return v;
     return '';
   }
+  // Bola de futebol da abertura "Gol" (desenho próprio, sem imagem externa).
+  const BOLA = '<svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><radialGradient id="golLuz" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#f1f1ee"/><stop offset="1" stop-color="#c9cbc4"/></radialGradient></defs><circle r="48" fill="url(#golLuz)"/><path fill="#1d1f1c" d="M0.0 -15.0 L14.3 -4.6 L8.8 12.1 L-8.8 12.1 L-14.3 -4.6ZM0.0 -28.0 L-12.4 -37.0 L-7.6 -51.5 L7.6 -51.5 L12.4 -37.0ZM26.6 -8.7 L31.4 -23.2 L46.6 -23.2 L51.4 -8.7 L39.0 0.3ZM16.5 22.7 L31.7 22.7 L36.5 37.2 L24.1 46.2 L11.7 37.2ZM-16.5 22.7 L-11.7 37.2 L-24.1 46.2 L-36.5 37.2 L-31.7 22.7ZM-26.6 -8.7 L-39.0 0.3 L-51.4 -8.7 L-46.6 -23.2 L-31.4 -23.2Z"/><path fill="none" stroke="#3a3c38" stroke-width="1.6" stroke-linecap="round" d="M0.0 -15.0L0.0 -28.0M14.3 -4.6L26.6 -8.7M8.8 12.1L16.5 22.7M-8.8 12.1L-16.5 22.7M-14.3 -4.6L-26.6 -8.7M12.4 -37.0L20.3 -28.0L31.4 -23.2M20.3 -28.0L30.6 -42.1M39.0 0.3L32.9 10.7L31.7 22.7M32.9 10.7L49.5 16.1M11.7 37.2L0.0 34.6L-11.7 37.2M0.0 34.6L0.0 52.0M-31.7 22.7L-32.9 10.7L-39.0 0.3M-32.9 10.7L-49.5 16.1M-31.4 -23.2L-20.3 -28.0L-12.4 -37.0M-20.3 -28.0L-30.6 -42.1"/><circle r="47.5" fill="none" stroke="#2a2c28" stroke-width="2.5"/></svg>';
   function abrirCena(ev, vals, ab) {
     const tipo = ab.tipo;
     const b = getComputedStyle(document.body);
@@ -899,7 +901,7 @@
     const fundoCena = ap.cor && !/rgba\(.*,\s*0\)$/.test(ap.cor) ? ap.cor : fundo;
     const para = `Para <b>${vals.convidado ? esc(vals.convidado) : 'você'}</b>`;
     const cartao = `<div class="placa">${estrela}<small>Você está convidado</small><strong>${esc(vals.titulo)}</strong>${vals.quando ? `<span>${esc(vals.quando)}</span>` : ''}</div>`;
-    const DICA = { cortina: 'Toque para abrir a cortina', presente: 'Toque para abrir o presente', livro: 'Toque para abrir o cartão', confete: 'Toque para comemorar', imagem: 'Toque para abrir o convite', video: 'Toque para ver o convite', html: 'Toque para abrir' };
+    const DICA = { cortina: 'Toque para abrir a cortina', presente: 'Toque para abrir o presente', livro: 'Toque para abrir o cartão', confete: 'Toque para comemorar', gol: 'Toque para abrir o convite', imagem: 'Toque para abrir o convite', video: 'Toque para ver o convite', html: 'Toque para abrir' };
     // HTML próprio costuma ter o próprio texto: a frase padrão só aparece se quem organiza escrever uma.
     const dica = String(ab.dica || '').trim().slice(0, 80) || (tipo === 'html' ? '' : DICA[tipo]);
     // Confete: posições fixas (sem sorteio a cada abertura), espalhadas em volta do centro.
@@ -954,6 +956,106 @@
         .festa-alvo .placa { animation: chega .7s cubic-bezier(.2,.8,.2,1) both, pulsa 2.4s ease-in-out 1s infinite; }
         @keyframes pulsa { 50% { transform: scale(1.03); } }
         .abrindo .festa-alvo .placa { animation: none; transform: scale(1.12); transition: transform .5s ease; }`;
+    } else if (tipo === 'gol') {
+      // Gol: a bola é chutada, entra na rede (GOL! e confete), o envelope sai do gol e o toque abre o convite.
+      // Tudo em CSS; o palco tem proporção de celular (9:16) e as medidas são relativas a ele (cqw/cqh).
+      dur = 1700;
+      const confGol = Array.from({ length: 22 }, (_, i) => {
+        const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = ['#2f7a2f', '#8fc25a', '#ffffff', '#f6c945', cor];
+        return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}cqw;--y:${(Math.sin(a * Math.PI / 180) * r * .8 - 10).toFixed(1)}cqw;--r:${(i * 47) % 360 - 180}deg;--d:${(i % 4) * 30}ms;background:${cores[i % cores.length]}"></i>`;
+      }).join('');
+      corpo = `<div class="gol-campo"><div class="gol-palco">
+        <div class="gol-faixas"></div>
+        <svg class="gol-linhas" viewBox="0 0 360 640" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fbfdf1" stroke-linecap="round" opacity=".75"><path d="M-2000 332H2400" stroke-width="2.5"/><path d="M52 332 18 452H342L308 332" stroke-width="2.5"/><path d="M114 332 104 372H256L246 332" stroke-width="2"/><path d="M124 452Q180 486 236 452" stroke-width="2"/></g><circle cx="180" cy="560" r="3.5" fill="#fbfdf1" opacity=".8"/><path class="gol-rastro" pathLength="100" d="M180 530Q196 330 212 250" fill="none" stroke="#fffef4" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="4 7"/><path class="gol-chute" d="M138 566 122 574M142 584 124 594M222 566 238 574M218 584 236 594" stroke="#fffef4" stroke-width="3.5" stroke-linecap="round"/></svg>
+        <svg class="gol-trave" viewBox="0 0 300 180" aria-hidden="true"><defs><pattern id="golRede" width="11" height="11" patternUnits="userSpaceOnUse"><path d="M0 0H11V11" fill="none" stroke="#8fa87b" stroke-width="1.1"/></pattern></defs><ellipse cx="150" cy="170" rx="150" ry="8" fill="#2c5520" opacity=".2"/><g class="gol-rede"><path d="M22 22H278V168H22Z" fill="#eef3e2" opacity=".75"/><path d="M22 22H278V168H22Z" fill="url(#golRede)"/><path d="M22 22 46 44H254L278 22M46 44V160L22 168M254 44V160L278 168M46 160H254" fill="none" stroke="#9db28a" stroke-width="2"/></g><path d="M22 168V22H278V168" fill="none" stroke="#5f804b" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 168V22H278V168" fill="none" stroke="#fffdf5" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <p class="gol-intro">Tem convite chegando…</p>
+        <div class="gol-sombra"></div>
+        <div class="gol-bola"><span>${BOLA}</span></div>
+        <div class="gol-conf" aria-hidden="true">${confGol}</div>
+        <p class="gol-grito" aria-hidden="true">GOL!</p>
+        <p class="gol-titulo">Você recebeu um convite!</p>
+        <div class="alvo gol-envwrap"><div class="gol-env">
+          <span class="gol-fundo"></span>
+          <span class="gol-carta">${cartao}</span>
+          <span class="gol-frentew"><span class="gol-frente"></span><span class="para">${para}</span></span>
+          <span class="gol-abaw"><span class="gol-aba"></span></span>
+          <span class="gol-selo">${BOLA}</span>
+        </div></div>
+      </div></div>`;
+      css = `.gol-campo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+          background: radial-gradient(120% 60% at 50% 0, #fffef8, transparent 70%), linear-gradient(#fdfcf3 0, #f1f5e3 47%, #cfe4ab 50%, #9cc66a 63%, #5e9b3e 100%); }
+        .gol-palco { position: relative; flex: none; width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+          width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); container-type: size; }
+        .gol-palco > * { position: absolute; margin: 0; }
+        .gol-faixas { left: -60vw; right: -60vw; top: 50%; bottom: -60vh; background: repeating-linear-gradient(180deg, rgba(255,255,255,.08) 0 5cqh, transparent 5cqh 10cqh); }
+        .gol-linhas { inset: 0; width: 100%; height: 100%; overflow: visible; }
+        .gol-rastro { opacity: 0; stroke-dasharray: 100; stroke-dashoffset: 100; animation: golRastro .8s 1s cubic-bezier(.2,.6,.4,1) both, golSome .5s 1.9s forwards; }
+        .gol-chute { opacity: 0; fill: none; transform-box: fill-box; transform-origin: 50% 100%; animation: golChute .45s .98s ease-out both; }
+        .gol-trave { left: 12cqw; top: 27cqh; width: 76cqw; height: auto; transform-origin: 50% 100%; animation: golTraveVem .7s .1s cubic-bezier(.2,.9,.3,1.2) both, golTreme .45s 1.8s ease-out; }
+        .gol-rede { transform-box: fill-box; transform-origin: 50% 45%; animation: golRede .7s 1.8s ease-out; }
+        .gol-bola { left: 50cqw; top: 84cqh; width: 20cqw; aspect-ratio: 1; z-index: 3; transform: translate(-50%, -50%); animation: golChuta 1.5s .8s both, golSome .4s 3s forwards; }
+        .gol-bola span, .gol-selo { display: block; border-radius: 50%; }
+        .gol-bola span { width: 100%; height: 100%; filter: drop-shadow(0 .8cqw .6cqw rgba(31,66,26,.25)); animation: golGira .85s 1s cubic-bezier(.2,.7,.4,1) both; }
+        .gol-bola svg, .gol-selo svg { display: block; width: 100%; height: 100%; clip-path: circle(49%); }
+        .gol-sombra { left: 50cqw; top: 89.5cqh; width: 16cqw; height: 2.6cqh; border-radius: 50%; background: #1f4a1a; opacity: .3; filter: blur(2px); transform: translate(-50%, -50%); animation: golSombra .5s 1s both; }
+        .gol-intro, .gol-titulo { left: 6cqw; right: 6cqw; top: 12cqh; text-align: center; font-family: ${tit}; color: ${escura}; }
+        .gol-intro { font-size: 6.2cqw; font-style: italic; opacity: 0; animation: golVem .55s .2s both, golSome .35s 1.55s forwards; }
+        .gol-titulo { font-size: 7.4cqw; font-weight: 600; line-height: 1.15; animation: golVem .6s 3.3s both; }
+        .gol-grito { left: 50cqw; top: 17cqh; transform: translate(-50%, -50%); font: 700 24cqw/1 ${tit}; letter-spacing: -.03em; white-space: nowrap; color: ${escura};
+          text-shadow: .8cqw .8cqw 0 #fff, -.8cqw .8cqw 0 #fff, .8cqw -.8cqw 0 #fff, -.8cqw -.8cqw 0 #fff, 0 2.2cqw 0 rgba(0,0,0,.12); opacity: 0; animation: golGrito 1.25s 1.8s both; }
+        .gol-conf { left: 60cqw; top: 38cqh; width: 0; height: 0; z-index: 4; pointer-events: none; }
+        .gol-conf i { position: absolute; width: 2cqw; height: 3.4cqw; border-radius: .5cqw; opacity: 0; animation: golConf 1.4s calc(1.8s + var(--d)) cubic-bezier(.15,.7,.3,1) both; }
+        .gol-envwrap { left: 50cqw; top: 69cqh; width: 74cqw; translate: -50% -50%; z-index: 5; cursor: pointer; animation: golEnvVem .85s 2.7s cubic-bezier(.2,.9,.3,1.12) both; }
+        .gol-env { position: relative; width: 100%; aspect-ratio: 3 / 2; perspective: 1000px; animation: golFlutua 2.8s 3.6s ease-in-out infinite; }
+        .gol-env > span { position: absolute; }
+        .gol-fundo { inset: 0; border-radius: 3cqw; background: ${escura}; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
+        .gol-carta { left: 5%; right: 5%; top: 5%; height: 90%; z-index: 2; display: grid; transition: transform .75s cubic-bezier(.2,.8,.25,1) .62s; }
+        .gol-carta .placa { min-width: 0; padding: 4cqw 3cqw; gap: .6cqw; justify-content: flex-start; border-radius: 2cqw; box-shadow: none; overflow: hidden; }
+        .gol-carta .placa svg { width: 7cqw; height: 7cqw; flex: none; }
+        .gol-carta .placa small { font-size: 2.6cqw; }
+        .gol-carta .placa strong { font-size: 6.4cqw; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .gol-carta .placa span { font-size: 3.2cqw; }
+        .gol-frentew { inset: 0; z-index: 3; filter: drop-shadow(0 -.5cqw .5cqw rgba(0,0,0,.15)); }
+        .gol-frente { position: absolute; inset: 0; border-radius: 3cqw; clip-path: polygon(0 0, 50% 57%, 100% 0, 100% 100%, 0 100%);
+          background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, color-mix(in srgb, ${cor} 85%, white), ${cor}); }
+        .gol-frentew .para { position: absolute; left: 4%; right: 4%; bottom: 8%; color: #fff; font-size: 5cqw; text-shadow: 0 .4cqw .8cqw rgba(0,0,0,.3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        .gol-abaw { left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; filter: drop-shadow(0 .9cqw .8cqw rgba(0,0,0,.23));
+          transition: transform .55s cubic-bezier(.45,0,.2,1) .18s, z-index 0s .46s; }
+        .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(color-mix(in srgb, ${escura} 85%, ${cor}), ${cor}); }
+        .gol-selo { left: 50%; top: 60%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
+          transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
+        .gol-cena .dica { animation-delay: 3.5s; }
+        .abrindo .gol-env { animation: none; }
+        .abrindo .gol-selo { animation: none; scale: 0; rotate: 220deg; opacity: 0; }
+        .abrindo .gol-abaw { transform: rotateX(180deg); z-index: 1; }
+        .abrindo .gol-carta { transform: translateY(-56%); }
+        .abrindo .gol-envwrap { scale: 1.12; transition: scale .5s ease-in 1.2s; }
+        @keyframes golVem { from { opacity: 0; transform: translateY(2.5cqh); } to { opacity: 1; transform: none; } }
+        @keyframes golSome { to { opacity: 0; } }
+        @keyframes golTraveVem { from { opacity: 0; transform: translateY(-6cqh) scale(.9); } to { opacity: 1; transform: none; } }
+        @keyframes golTreme { 25% { transform: rotate(1.2deg); } 50% { transform: rotate(-1deg); } 75% { transform: rotate(.5deg); } }
+        @keyframes golRede { 25% { transform: scale(1.07, 1.1); } 55% { transform: scale(.97, .96); } 80% { transform: scale(1.02); } }
+        @keyframes golChuta {
+          0% { left: 50cqw; top: 84cqh; transform: translate(-50%, -50%) scale(1); }
+          14% { left: 50cqw; top: 85cqh; transform: translate(-50%, -50%) scale(1.1, .86); animation-timing-function: linear; }
+          30% { left: 53.4cqw; top: 65cqh; transform: translate(-50%, -50%) scale(.78); }
+          46% { left: 56.4cqw; top: 50.5cqh; transform: translate(-50%, -50%) scale(.55); }
+          60% { left: 58.3cqw; top: 41.5cqh; transform: translate(-50%, -50%) scale(.41); }
+          67% { left: 59cqw; top: 38.5cqh; transform: translate(-50%, -50%) scale(.35); animation-timing-function: ease-in; }
+          78% { left: 59.6cqw; top: 48.6cqh; transform: translate(-50%, -50%) scale(.35); animation-timing-function: ease-out; }
+          87% { left: 60cqw; top: 46.6cqh; transform: translate(-50%, -50%) scale(.35); animation-timing-function: ease-in; }
+          100% { left: 60.2cqw; top: 48.6cqh; transform: translate(-50%, -50%) scale(.35); } }
+        @keyframes golGira { to { transform: rotate(640deg); } }
+        @keyframes golSombra { to { opacity: 0; transform: translate(-50%, -50%) scale(.4); } }
+        @keyframes golRastro { from { opacity: .9; stroke-dashoffset: 100; } to { opacity: .9; stroke-dashoffset: 0; } }
+        @keyframes golChute { 0% { opacity: 0; transform: scale(.4); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+        @keyframes golGrito { 0% { opacity: 0; scale: .3; rotate: -10deg; } 18% { opacity: 1; scale: 1.18; rotate: 4deg; } 32% { scale: 1; rotate: -2deg; }
+          82% { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; } 100% { opacity: 0; scale: .85; translate: 0 -4cqh; } }
+        @keyframes golConf { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 65% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+          100% { opacity: 0; transform: translate(calc(var(--x) * 1.12), calc(var(--y) + 14cqh)) rotate(calc(var(--r) * 1.5)); } }
+        @keyframes golEnvVem { 0% { visibility: hidden; opacity: 0; transform: translateY(-29cqh) scale(.1) rotate(-16deg); } 30% { opacity: 1; } 100% { visibility: visible; opacity: 1; transform: none; } }
+        @keyframes golFlutua { 50% { transform: translateY(-1.3cqh) rotate(-1.2deg); } }
+        @keyframes golPulsa { 50% { scale: 1.1; } }`;
     } else if (tipo === 'imagem' || tipo === 'video') {
       dur = 600;
       const src = esc(urlMidia(ab.midia, tipo));
@@ -1005,7 +1107,8 @@
     const caixa = sr.querySelector('.conteudo');
     sr.querySelector('.dica').textContent = dica;
     if (!dica) sr.querySelector('.dica').remove();
-    if (['cortina', 'imagem', 'video', 'html'].includes(tipo)) cena.classList.add('tela-cheia');
+    if (['cortina', 'imagem', 'video', 'html', 'gol'].includes(tipo)) cena.classList.add('tela-cheia');
+    if (tipo === 'gol') cena.classList.add('gol-cena');
     if (tipo === 'html') {
       // HTML próprio: limpo como o modelo do convite e montado sem ser relido como texto (ver paginaPropria).
       const html = String(ab.html || '').slice(0, 60000).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k) => {

@@ -4833,7 +4833,7 @@
   const ABERTURAS = [
     ['envelope', 'Envelope', 'Toca no selo e o cartão sai do envelope'], ['cortina', 'Cortina', 'A cortina de teatro se abre'],
     ['presente', 'Caixa de presente', 'A tampa voa e sai confete'], ['livro', 'Cartão que abre', 'A capa abre como um livro'],
-    ['confete', 'Confete', 'Chuva de confete revela o convite'], ['html', 'Meu HTML', 'Sua animação em HTML e CSS'],
+    ['confete', 'Confete', 'Chuva de confete revela o convite'], ['gol', 'Gol', 'A bola entra na rede e o convite sai do gol'], ['html', 'Meu HTML', 'Sua animação em HTML e CSS'],
     ['imagem', 'Imagem ou GIF', 'GIF, WebP ou SVG animado'], ['video', 'Vídeo', 'MP4 ou WebM curto'], ['nenhuma', 'Sem abertura', 'O convite abre direto'],
   ];
   const tipoAbertura = (cv) => ((cv.abertura || {}).tipo && ABERTURAS.some(([k]) => k === cv.abertura.tipo) ? cv.abertura.tipo : cv.envelope === false ? 'nenhuma' : 'envelope');

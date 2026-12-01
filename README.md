@@ -64,6 +64,7 @@ Em **Convite → Personalizar → Abertura do convite**, quem organiza escolhe o
 | Caixa de presente | a tampa voa e sai confete |
 | Cartão que abre | a capa abre como um livro |
 | Confete | chuva de confete em volta do cartão |
+| Gol | a bola é chutada e entra na rede (GOL! e confete), o envelope sai do gol e, ao tocar, o lacre-bola salta e o cartão sai |
 | Meu HTML | HTML e CSS próprios, com `@keyframes` |
 | Imagem ou GIF | link de GIF, WebP, PNG ou SVG animado (ou `data:image`) |
 | Vídeo | link de MP4 ou WebM; começa sem som e abre o convite ao terminar ou ao tocar |
@@ -150,7 +151,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `06-conta-e-plano` | limites do plano grátis, baixar meus dados, excluir conta |
 | `07-pix` | Pix copia e cola no padrão do Banco Central: valor, código do evento, CRC e QR Code |
 | `08-respostas-novas` | selo de respostas novas no cartão, destaque em Convidados, some depois de ver |
-| `09-abertura` | cada tipo de abertura aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
+| `09-abertura` | cada tipo de abertura (incluindo Gol) aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
 | `10-presentes` | convidado desmarca o presente antes e depois de confirmar; quem organiza libera uma reserva |
 | `11-organizar-junto` | dono adiciona e tira quem organiza junto; quem não foi adicionado não lê nem grava; sair; excluir conta |
 
