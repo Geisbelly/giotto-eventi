@@ -13,7 +13,7 @@ export default async function () {
   {
     const ctx = await (await browser()).newContext({ viewport: { width: 375, height: 800 } });
     const p1 = await ctx.newPage();
-    await p1.goto(SITE); await p1.evaluate((a) => { localStorage.setItem('lep.chave', JSON.stringify(a.token)); localStorage.setItem('lep.usuario', JSON.stringify(a.usuario)); }, ana);
+    await p1.goto(SITE + 'termos.html'); await p1.evaluate((a) => { localStorage.setItem('lep.chave', JSON.stringify(a.token)); localStorage.setItem('lep.usuario', JSON.stringify(a.usuario)); }, ana);
     await p1.goto(SITE + '#eventos'); await p1.reload(); await p1.waitForTimeout(1500);
     c.verificar((await nomes(p1)).includes(SEGREDO), 'aba 1 mostra o evento da Ana');
     const p2 = await ctx.newPage(); await p2.goto(SITE + '#eventos'); await p2.waitForTimeout(1200);
@@ -32,7 +32,7 @@ export default async function () {
   // 2) Cópia marcada como de outra conta e 3) cópia antiga sem marca: Bia não vê e nada sobe para a conta dela.
   for (const [rot, marca] of [['marcada de outra conta', 'u:outra'], ['antiga, sem marca', null]]) {
     const p = await pagina();
-    await p.goto(SITE);
+    await p.goto(SITE + 'termos.html'); // página sem o app: nada corre junto com a preparação do aparelho
     await p.evaluate(([b, ev, nome, marca]) => {
       localStorage.clear();
       const e = { id: ev, nome, data: '2030-07-01', atualizado_em: '2026-12-01T10:00:00Z' };
@@ -63,7 +63,7 @@ export default async function () {
   {
     const p = await pagina();
     const ev = `ev-offline-${Date.now()}`;
-    await p.goto(SITE);
+    await p.goto(SITE + 'termos.html'); // página sem o app: nada corre junto com a preparação do aparelho
     await p.evaluate(([b, ev]) => {
       localStorage.clear();
       localStorage.setItem('lep.eventos.v1', JSON.stringify({ [ev]: { id: ev, nome: 'Rascunho offline', escolhas: [], convidados: [], atualizado_em: new Date().toISOString() } }));

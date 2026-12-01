@@ -51,7 +51,7 @@ export const publicar = (id) => admin(`/admin/eventos/${id}`, { metodo: 'PUT', c
 
 // Abre o site já logado com a conta (ou como visitante, sem conta).
 export async function entrar(p, conta, rota = '#espacos') {
-  await p.goto(SITE);
+  await p.goto(SITE + 'termos.html'); // página sem o app: nada corre junto com a preparação do aparelho
   await p.evaluate((c) => {
     localStorage.clear();
     if (c) { localStorage.setItem('lep.chave', JSON.stringify(c.token)); localStorage.setItem('lep.usuario', JSON.stringify(c.usuario)); }
