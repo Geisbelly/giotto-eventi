@@ -624,7 +624,7 @@
   }
   function renderSecoes() {
     const n = (k) => S.locais.filter((l) => (l.cat || 'espacos') === k).length;
-    $('#secoes').innerHTML = ORDEM_CATS.map((k) =>
+    $('#secoes').innerHTML = ORDEM_CATS.filter((k) => n(k) || S.secao === k).map((k) =>
       `<a class="secao-link" href="#${k}" ${S.secao === k ? 'aria-current="page"' : ''}>${ic(CATS[k].icone)}<span class="rot-longo">${esc(CATS[k].rot)}</span><span class="rot-curto">${esc(CATS[k].curto || CATS[k].rot)}</span><span class="n">${n(k)}</span></a>`).join('');
   }
   function renderAbas() {
@@ -770,7 +770,7 @@
         ${zap ? `<a class="acao zap" href="${zap}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a>`
           : l.telefone ? `<a class="acao" href="tel:+55${digitos(l.telefone)}">${ic('fone')}Ligar</a>`
           : insta ? `<a class="acao" href="${esc(insta)}" target="_blank" rel="noopener">${ic('insta')}Instagram</a>` : ''}
-        <button type="button" class="acao cmp-btn" data-cmp="${l.id}" aria-pressed="${cmp}">${ic('comparar')}${cmp ? 'Comparando' : 'Comparar'}</button>
+        ${evEscolha() ? botaoEscolha(l, null) : `<button type="button" class="acao cmp-btn" data-cmp="${l.id}" aria-pressed="${cmp}">${ic('comparar')}${cmp ? 'Comparando' : 'Comparar'}</button>`}
         <button type="button" class="link-det" data-abrir="${l.id}">Detalhes<span aria-hidden="true"> →</span><span class="sr"> de ${esc(l.nome)}</span></button>
       </div>
       <p class="fonte-card">${esc(l.status || 'Fonte não informada')}${l.conferido_em ? ` · ${dataBR(l.conferido_em)}` : ''}</p>
@@ -828,7 +828,7 @@
         ${zap ? `<a class="of-btn zap" href="${zap}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a>`
           : l.telefone ? `<a class="of-btn" href="tel:+55${digitos(l.telefone)}">${ic('fone')}Ligar</a>` : ''}
         <button type="button" class="of-btn" data-abrir-obj="${l.id}" data-obj="${esc(objNome(o))}">Detalhes</button>
-        <button type="button" class="of-btn" data-add-evento="${l.id}" data-obj="${esc(objNome(o))}">${ic('eventos')}Ao evento</button>
+        ${evEscolha() ? botaoEscolha(l, objNome(o), 'of-btn') : `<button type="button" class="of-btn" data-add-evento="${l.id}" data-obj="${esc(objNome(o))}">${ic('eventos')}Ao evento</button>`}
       </div>
     </li>`;
   }
@@ -953,7 +953,7 @@
         ${noEv.length ? `<p class="no-evento-box">${ic('eventos')}<span>Nos seus eventos: ${noEv.map((ev) => `<a href="#evento/${ev.id}">${esc(ev.nome)}</a>`).join(', ')}</span></p>` : ''}
         <div class="acoes">
           ${zap ? `<a class="btn zap" href="${zap}" target="_blank" rel="noopener">${ic('zap')}Pedir pelo WhatsApp</a>` : l.telefone ? `<a class="btn" href="tel:+55${digitos(l.telefone)}">${ic('fone')}Ligar</a>` : ''}
-          <button type="button" class="btn ouro" data-add-evento="${l.id}" data-obj="${esc(nome)}">${ic('eventos')}Ao evento</button>
+          ${evEscolha() ? botaoEscolha(l, nome, 'btn ouro') : `<button type="button" class="btn ouro" data-add-evento="${l.id}" data-obj="${esc(nome)}">${ic('eventos')}Ao evento</button>`}
         </div>
         ${outras.length ? `<h3 class="fo-sub">Também em outras lojas</h3><ul class="fo-outras">${outras.map((x) => {
           const fx = fotoObj(x.o);
@@ -1031,7 +1031,7 @@
       <div class="det-cta">
         ${zap ? `<a class="btn zap" href="${zap}" target="_blank" rel="noopener">${ic('zap')}WhatsApp</a>`
           : l.telefone ? `<a class="btn primario" href="tel:+55${digitos(l.telefone)}">${ic('fone')}Ligar</a>` : ''}
-        <button type="button" class="btn" data-add-evento="${l.id}">${ic('eventos')}${evs.length ? 'Outro evento' : 'Ao evento'}</button>
+        ${evEscolha() ? botaoEscolha(l, null, 'btn') : `<button type="button" class="btn" data-add-evento="${l.id}">${ic('eventos')}${evs.length ? 'Outro evento' : 'Ao evento'}</button>`}
       </div>`;
     atualizarSync();
   }
@@ -1187,7 +1187,8 @@
       ['Tipo', ls.map((l) => esc(tiposDe(l).join(', ') || '—'))],
       [esp ? 'Onde' : 'Atende em', ls.map((l) => esc((esp ? l.bairro : l.atende_em) || '—'))],
       ['Menor valor', ls.map((l, i) => {
-        const p = (l.precos || []).find((x) => x.valor === precos[i]);
+        // O menor valor pode vir da tabela de preços ou de um item/cardápio da loja.
+        const p = (l.precos || []).find((x) => x.valor === precos[i]) || objetosDe(l).find((o) => o.valor === precos[i]) || {};
         return [precos[i] != null ? `<strong>${brl(precos[i])}</strong><br><small>${esc(p.unidade || '')} · ${esc(p.condicao || '')}</small>` : 'Sob consulta', precos[i] != null && precos[i] === bp];
       })],
       ...(ls.some(mostraTempo) ? [['Tempo de uso', ls.map((l) => {
@@ -1231,6 +1232,50 @@
         }).join('')}</tr>`).join('')}</tbody>
       </table></div>`;
     $('#comparar').showModal();
+  }
+
+  /* ============ Escolhendo fornecedores para um evento ============ */
+  // Do evento, "Ver opções no catálogo" abre o catálogo de verdade (com filtros) e uma faixa fixa com o evento;
+  // os cartões ganham "Adicionar ao evento" / "No evento" com um toque, e a faixa tem Comparar e Voltar ao evento.
+  S.escolha = (() => { try { return JSON.parse(sessionStorage.getItem('lep.escolhendo') || 'null'); } catch { return null; } })();
+  const guardarEscolha = () => { try { if (S.escolha) sessionStorage.setItem('lep.escolhendo', JSON.stringify(S.escolha)); else sessionStorage.removeItem('lep.escolhendo'); } catch { /* sem armazenamento */ } };
+  const evEscolha = () => (S.escolha && S.eventos[S.escolha.ev] && !S.eventos[S.escolha.ev].removido ? evCompleto(S.eventos[S.escolha.ev]) : null);
+  const noEvento = (ev, id, obj) => !!ev && ev.escolhas.some((e) => e.id === id && (obj == null || (e.obj || '') === (obj || '')));
+  function entrarEscolha(evId, cat) {
+    S.escolha = { ev: evId, cat }; guardarEscolha();
+    const ev = evCompleto(S.eventos[evId]);
+    const n = numV(ev.adultos) + numV(ev.criancas);
+    S.capDepois = cat === 'espacos' && n ? n : null; // espaços: já filtra pela capacidade
+    S.paginaEv = null;
+    location.hash = '#' + cat;
+  }
+  function sairEscolha() { S.escolha = null; guardarEscolha(); const f = $('#faixa-escolha'); if (f) { f.hidden = true; f.innerHTML = ''; } renderTudo(); }
+  function faixaEscolhaHtml() {
+    const ev = evEscolha();
+    if (!ev || !CATS[S.secao] || S.paginaEv || S.inicio) return '';
+    const C = CATS[S.secao];
+    const doCat = ev.escolhas.filter((e) => e.cat === S.secao && e.status !== 'descartado');
+    const ids = [...new Set(doCat.map((e) => e.id).filter((id) => S.porId[id]))];
+    const n = numV(ev.adultos) + numV(ev.criancas);
+    return `<div class="wrap fe-in">
+      <div class="fe-txt"><strong>Escolhendo ${esc(C.rot.toLowerCase())} para ${esc(ev.nome)}</strong>
+        <small>${doCat.length ? `${plural(doCat.length, 'opção', 'opções')} no evento` : 'Nenhuma opção desta categoria no evento ainda'}${n ? ` · ${n} pessoas` : ''}</small></div>
+      <div class="fe-acoes">${ids.length >= 2 ? `<button type="button" class="btn" data-acao="esc-comparar">${ic('comparar')}<span class="fe-rot">Comparar </span>(${Math.min(ids.length, MAX_CMP)})</button>` : ''}
+        <button type="button" class="btn primario" data-acao="esc-voltar">${ic('voltar')}Voltar ao evento</button>
+        <button type="button" class="btn icone-so fe-sair" data-acao="esc-sair" aria-label="Parar de escolher para este evento" title="Parar de escolher para este evento">${ic('x')}</button></div></div>`;
+  }
+  function renderFaixaEscolha() {
+    const f = $('#faixa-escolha'); if (!f) return;
+    const h = faixaEscolhaHtml();
+    f.hidden = !h; f.innerHTML = h;
+    document.body.classList.toggle('escolhendo', !!h);
+  }
+  // Botão do cartão / ficha no modo escolha.
+  function botaoEscolha(l, obj, cls = 'acao') {
+    const ev = evEscolha();
+    if (!ev) return '';
+    const tem = noEvento(ev, l.id, obj == null ? null : obj);
+    return `<button type="button" class="${cls} ev-add ${tem ? 'feito' : ''}" data-esc-add="${l.id}" ${obj != null ? `data-obj="${esc(obj)}"` : ''} aria-pressed="${tem}">${tem ? `${ic('check')}No evento` : `${ic('mais')}Adicionar ao evento`}</button>`;
   }
 
   /* ============ Página inicial (visitante) ============ */
@@ -1787,6 +1832,7 @@
     if (CATS[S.secao]) S.ultCat = S.secao;
     renderSecoes();
     renderNav();
+    renderFaixaEscolha();
     if (S.inicio) renderInicio();
     else if (S.paginaEv) renderPagina();
     else {
@@ -1944,6 +1990,13 @@
     }
     if ((b = t.closest('[data-compartilhar]'))) { compartilhar(b.dataset.compartilhar); return; }
     if ((b = t.closest('[data-editar]'))) { abrirEditor(b.dataset.editar); return; }
+    if ((b = t.closest('[data-esc-add]'))) {
+      const ev = evEscolha(); const id = b.dataset.escAdd; const obj = b.dataset.obj != null ? b.dataset.obj : '';
+      if (!ev) return;
+      if (noEvento(ev, id, b.dataset.obj != null ? obj : null)) { toast('Já está no evento. Para tirar, use Voltar ao evento.'); return; }
+      if (addEscolha(ev.id, id, obj)) toast(`Adicionado a ${ev.nome}. Toque em Voltar ao evento para escolher.`);
+      return;
+    }
     if ((b = t.closest('[data-add-evento]'))) { abrirPickerEvento(b.dataset.addEvento, b.dataset.obj || ''); return; }
     if ((b = t.closest('[data-picker]'))) { abrirPicker(b.dataset.picker); return; }
     if ((b = t.closest('[data-pick]'))) {
@@ -2062,6 +2115,18 @@
       if (a === 'conv-lembrar') abrirLembretes();
       if (a === 'rsvp-csv') exportarRespostas();
       if (a === 'rsvp-imprimir') imprimirPresenca();
+      if (a === 'esc-entrar') entrarEscolha(S.paginaEv, b.dataset.cat);
+      if (a === 'esc-sair') sairEscolha();
+      if (a === 'esc-voltar') {
+        const ev = evEscolha(); const cat = S.secao;
+        sairEscolha();
+        if (ev) { S.abaEv = 'fornecedores'; S.abaEvDe = ev.id; S.voltarCat = CATS[cat] ? cat : null; location.hash = '#evento/' + ev.id; }
+      }
+      if (a === 'esc-comparar' || a === 'cat-comparar') {
+        const ev = a === 'esc-comparar' ? evEscolha() : evAtual(); const cat = a === 'esc-comparar' ? S.secao : b.dataset.cat;
+        const ids = [...new Set(ev.escolhas.filter((e) => e.cat === cat && e.status !== 'descartado').map((e) => e.id).filter((id) => S.porId[id]))].slice(0, MAX_CMP);
+        if (ids.length < 2) { toast('Adicione pelo menos duas opções para comparar.'); } else { S.cmp = new Set(ids); abrirComparar(); }
+      }
       if (a === 'ver-falta') { const f = $('#pg-falta'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       if (a === 'gasto-aprovar') {
         const ev = evAtual(); const g = ev.gastos[Number(b.dataset.i)];
@@ -2808,7 +2873,7 @@
       ${L.limites.length ? `<ul class="lot-limites">${L.limites.map((x) => `<li class="${x.passou ? 'ruim' : x.risco ? 'meio' : 'ok'}">
           <span>${ic(x.cat === 'buffet' ? 'buffet' : 'salao')}<strong>${esc(x.nome)}</strong></span>
           <span>${x.cap ? `${x.usado} de ${x.cap} ${x.cat === 'buffet' ? 'no buffet' : 'pessoas'}${x.passou ? ` · <b>passou ${x.usado - x.cap}</b>` : ` · sobram ${x.sobra}`}` : 'capacidade não informada'}</span></li>`).join('')}</ul>`
-        : '<p class="meta">Marque com a estrela o espaço e o buffet escolhidos para comparar os confirmados com o que eles comportam.</p>'}
+        : '<p class="meta">Toque em Escolher no espaço e no buffet (em Fornecedores) para comparar os confirmados com o que eles comportam.</p>'}
       ${(() => {
         const pa = numV(ev.adultos), pc = numV(ev.criancas);
         const prev = pa || pc ? `Previsto no evento: ${plural(pa, 'adulto', 'adultos')} e ${plural(pc, 'criança', 'crianças')}.` : 'O evento ainda não tem número de convidados previsto.';
@@ -3033,7 +3098,7 @@
           <label class="campo"><span>Endereço</span><input data-evc="convite.endereco" maxlength="200" value="${esc(cv.endereco || '')}" placeholder="${esc((auto && auto.endereco) || 'Quadra, alameda, lote')}"></label>
           <label class="campo"><span>Cores</span><select data-evc="convite.estilo">${ESTILOS_CONV.map(([k, r]) => `<option value="${k}" ${k === (cv.estilo || 'ouro') ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
         </div>
-        <p class="ajuda">Data, horário e tema vêm do evento (botão Editar). O local vem do espaço marcado com a estrela, se você não preencher aqui. O prazo de confirmação fica na aba Convidados.</p>
+        <p class="ajuda">Data, horário e tema vêm do evento (botão Editar). O local vem do espaço escolhido em Fornecedores, se você não preencher aqui. O prazo de confirmação fica na aba Convidados.</p>
       </details>
       <details class="conv-cfg" ${cv.avisos ? 'open' : ''}><summary>Avisos e instruções ${cv.avisos ? `<small>${plural(linhasAviso(cv.avisos).filter((x) => !(/:$/.test(x) && x.length <= 80)).length || 1, 'aviso', 'avisos')}</small>` : ''}</summary>
         <p class="ajuda">Viram uma página própria no convite (endereço <code>#avisos</code>), aberta por um botão em destaque. Escreva um aviso por linha: o que levar, horário de chegada, estacionamento, traje, se tem piscina, regras do local… Uma linha que termina em dois-pontos vira subtítulo.</p>
@@ -3630,7 +3695,6 @@
     const din = [e.valor != null ? `<strong>${brl(e.valor)}</strong>` : null, e.pago ? `${brl(e.pago)} pago` : null, e.pessoas ? `${e.pessoas} pessoas` : null].filter(Boolean).join(' · ');
     return `<div class="esc st-${e.status} ${aberto ? 'aberta' : ''}" data-esc-k="${esc(k)}">
       <div class="esc-topo">
-        <button type="button" class="esc-estrela" data-esc-melhor="${i}" aria-pressed="${fechado(e.status)}" title="${fechado(e.status) ? 'Tirar dos escolhidos' : 'Marcar como escolhido'}" aria-label="${fechado(e.status) ? 'Tirar dos escolhidos' : 'Marcar como escolhido'}">${ic('estrela')}</button>
         ${o ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}" aria-label="Ver ${esc(e.obj)}">${fo ? `<img class="mini-capa" src="${esc(fo.url)}" alt="" loading="lazy">` : miniCapa(l)}</button>`
           : l ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir="${l.id}" aria-label="Ver ${esc(l.nome)}">${miniCapa(l)}</button>` : ''}
         <div class="esc-nome">${e.obj ? (o ? `<button type="button" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}">${esc(e.obj)}</button>` : `<span>${esc(e.obj)}</span>`)
@@ -3638,7 +3702,8 @@
           <small>${e.obj && l ? `<button type="button" class="link-btn esc-loja" data-abrir="${l.id}">${esc(l.nome)}</button> · ` : ''}${esc([e.obj ? (o && o.tipo !== e.obj ? o.tipo : null) : l ? tiposDe(l)[0] : null, ref, v && v.nota ? `sua nota ${v.nota}/5` : null].filter(Boolean).join(' · '))}</small>
           ${o && o.obs ? `<small class="esc-desc">${esc(o.obs)}</small>` : ''}</div>
         <span class="esc-dir"><span class="selo-esc">${esc(escRot(e.status))}</span>${din ? `<small class="esc-din">${din}</small>` : ''}</span>
-        <span class="esc-bts">${zap ? `<a class="mini zap" href="${zap}" target="_blank" rel="noopener" title="WhatsApp de ${esc(l.nome)}" aria-label="WhatsApp">${ic('zap')}</a>` : ''}
+        <span class="esc-bts"><button type="button" class="esc-escolher ${fechado(e.status) ? 'on' : ''}" data-esc-melhor="${i}" aria-pressed="${fechado(e.status)}" title="${fechado(e.status) ? 'Tirar dos escolhidos' : 'Marcar como escolhido'}">${fechado(e.status) ? `${ic('estrela')}Escolhido` : 'Escolher'}</button>
+          ${zap ? `<a class="mini zap" href="${zap}" target="_blank" rel="noopener" title="WhatsApp de ${esc(l.nome)}" aria-label="WhatsApp">${ic('zap')}</a>` : ''}
           <button type="button" class="mini" data-esc-abrir="${esc(k)}" aria-expanded="${aberto}" title="${aberto ? 'Fechar' : 'Editar situação e valores'}">${ic(aberto ? 'x' : 'editar')}<span class="sr">${aberto ? 'Fechar' : 'Editar'}</span></button></span>
       </div>
       ${e.obs && !aberto ? `<p class="esc-obs">${esc(e.obs)}</p>` : ''}
@@ -3663,10 +3728,12 @@
     return `<div class="pg-cat ${nF ? 'tem' : ''}" id="cat-${k}">
       <div class="pg-cat-topo"><h3>${ic(C.icone)}${esc(C.rot)}</h3>
         <span class="n">${nF ? `${nF} escolhido${nF > 1 ? 's' : ''}` : 'nada escolhido'}${nO ? ` · ${nO} ${nO === 1 ? 'opção' : 'opções'}` : ''}</span>
-        <button type="button" class="btn ghost" data-picker="${k}">${ic('mais')}<span class="lbl">Adicionar opção</span></button></div>
+        <button type="button" class="btn icone-so" data-picker="${k}" title="Adicionar da lista rápida" aria-label="Adicionar ${esc(C.rot.toLowerCase())} da lista rápida">${ic('mais')}</button></div>
+      <div class="pg-cat-acoes"><button type="button" class="btn" data-acao="esc-entrar" data-cat="${k}">${ic('alvo')}Ver opções no catálogo</button>
+        ${idx.filter(([e]) => e.status !== 'descartado' && S.porId[e.id]).length >= 2 ? `<button type="button" class="btn ghost" data-acao="cat-comparar" data-cat="${k}">${ic('comparar')}Comparar</button>` : ''}</div>
       ${idx.length ? idx.filter(([e]) => e.status !== 'descartado').map(([e, i]) => linhaEscolha(e, i)).join('')
           + (idx.some(([e]) => e.status === 'descartado') ? `<details class="esc-descartados" ${idx.some(([e]) => e.status === 'descartado' && S.escAberto.has(escK(e))) ? 'open' : ''}><summary>${plural(idx.filter(([e]) => e.status === 'descartado').length, 'descartado', 'descartados')}</summary>${idx.filter(([e]) => e.status === 'descartado').map(([e, i]) => linhaEscolha(e, i)).join('')}</details>` : '')
-        : `<p class="texto vazio-cat">Nenhuma opção ainda. <button type="button" class="link-btn" data-picker="${k}">Escolher do catálogo</button></p>`}
+        : `<p class="texto vazio-cat">Nenhuma opção ainda. Veja as opções no catálogo, com fotos, preços e filtros, e adicione as que interessam.</p>`}
     </div>`;
   }
   function resumoHtml(ev, c) {
@@ -3855,7 +3922,7 @@
     const est = estCats(ev);
     if (!ev.data) add('ruim', 'Definir a data da festa', 'Sem data não dá para combinar com os fornecedores nem ver os prazos.', ['Editar evento', 'data-acao="editar-evento"']);
     const esp = est.find((x) => x.k === 'espacos');
-    if (esp.st !== 'ok') add('ruim', 'Escolher o local', esp.n ? `${plural(esp.n, 'opção', 'opções')} em análise. Marque a escolhida com a estrela.` : 'Nenhum espaço adicionado ainda.', ['Ver espaços', 'data-ev-aba="fornecedores"']);
+    if (esp.st !== 'ok') add('ruim', 'Escolher o local', esp.n ? `${plural(esp.n, 'opção', 'opções')} em análise. Toque em Escolher na que fechar.` : 'Nenhum espaço adicionado ainda.', ['Ver espaços', 'data-ev-aba="fornecedores"']);
     const outras = est.filter((x) => x.k !== 'espacos' && x.st !== 'ok');
     if (outras.length) add('meio', `Resolver ${outras.map((x) => CATS[x.k].curto.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1')}`, outras.some((x) => x.n) ? 'Há opções esperando decisão.' : 'Ainda sem opções.', ['Fornecedores', 'data-ev-aba="fornecedores"']);
     const atras = c.vencimentos.filter((v) => diasAte(v.vencimento) <= 7);
@@ -4124,7 +4191,7 @@
             ${ev.descricao ? `<p class="pg-desc">${esc(ev.descricao)}</p>` : ''}</section>` : ''}
       </div>`)}
       ${painel('fornecedores', volta + `<div class="aba-cab"><div><h2>Fornecedores</h2>
-        <p class="meta">Adicione as opções que está considerando e marque com a estrela as escolhidas. Pode haver mais de uma por categoria (buffet e bolo, por exemplo).</p></div></div>
+        <p class="meta">Veja as opções no catálogo, adicione as que está considerando e toque em <strong>Escolher</strong> na que fechar. Pode haver mais de uma escolhida por categoria (buffet e bolo, por exemplo).</p></div></div>
         <div class="cat-atalhos">${estCats(ev).map((x) => `<button type="button" class="c-${x.st}" data-ir-cat="${x.k}">${ic(x.st === 'ok' ? 'check' : CATS[x.k].icone)}${esc(CATS[x.k].curto)}<small>${x.n || ''}</small></button>`).join('')}</div>
         ${ORDEM_CATS.map((k) => blocoCat(ev, k)).join('')}`)}
       ${painel('convidados', volta + abaConvidados(ev))}
@@ -4148,6 +4215,7 @@
     const sw = document.querySelector('.secoes-wrap');
     document.documentElement.style.setProperty('--topo-fixo', `${sw && getComputedStyle(sw).position === 'sticky' ? sw.offsetHeight : 0}px`);
     if (ROTA.aberta && aba === 'convite') iniciarMapaRota();
+    if (S.voltarCat) { const k = S.voltarCat; S.voltarCat = null; setTimeout(() => { const c = $('#cat-' + k); if (c) c.scrollIntoView({ block: 'start' }); }, 0); }
   }
 
   /* ---- Edição na própria página ---- */
@@ -4235,7 +4303,7 @@
     if (PK.modo === 'item') {
       d.innerHTML = `<div class="folha-corpo">
         <h2>${esc(CATS[PK.cat].rot)}</h2>
-        <p>${CATS[PK.cat].porObjeto ? `Escolha cada ${esc(CATS[PK.cat].porObjeto.um)} que está considerando, com a loja que aluga.` : 'Adicione as opções que está considerando.'} Depois marque a melhor com a estrela.</p>
+        <p>${CATS[PK.cat].porObjeto ? `Escolha cada ${esc(CATS[PK.cat].porObjeto.um)} que está considerando, com a loja que aluga.` : 'Adicione as opções que está considerando.'} Depois, no evento, toque em Escolher na que fechar.</p>
         <label class="busca pick-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
           <span class="sr">Buscar</span><input id="pick-busca" type="search" placeholder="Buscar…" value="${esc(PK.busca)}" autocomplete="off"></label>
         <div class="pick-lista" id="pick-lista">${listaPick()}</div>
@@ -4246,7 +4314,7 @@
       const evs = eventosAtivos();
       d.innerHTML = `<div class="folha-corpo">
         <h2>Adicionar a um evento</h2>
-        <p><strong>${esc(PK.obj || l.nome)}</strong>${PK.obj ? ` (${esc(l.nome)})` : ''} entra como opção. No evento, marque com a estrela se for a escolhida.</p>
+        <p><strong>${esc(PK.obj || l.nome)}</strong>${PK.obj ? ` (${esc(l.nome)})` : ''} entra como opção. No evento, toque em Escolher se for a escolhida.</p>
         <div class="pick-lista">${evs.map((ev) => {
           const tem = temEscolha(ev, l.id, PK.obj);
           return `<button type="button" class="pick-item ${tem ? 'ok' : ''}" data-pick-ev="${ev.id}" ${tem ? 'disabled' : ''}>${ic(tem ? 'check' : 'eventos')}
@@ -4368,6 +4436,8 @@
     Object.assign(S.f, { tipo: '', evento: '', cap: '' }); S.f.rapidos.clear();
     ['tipo', 'evento', 'cap'].forEach((c) => { $('#f-' + c).value = ''; });
     if ((S.f.ordem === 'cap' || S.f.ordem === 'perto') && sec !== 'espacos') { S.f.ordem = 'relevancia'; $('#f-ordem').value = 'relevancia'; }
+    if (S.capDepois && sec === 'espacos') { S.f.cap = String(S.capDepois); $('#f-cap').value = S.f.cap; }
+    S.capDepois = null;
     if (CATS[sec]) renderOpcoes();
   }
   function rota() {

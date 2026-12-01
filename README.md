@@ -41,6 +41,10 @@ Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por 
 - **Console de admin:** abre em **Hoje**, com os números e os Pix a conferir em cartões (valor, há quanto tempo, quem avisou, data da festa), com "Pix chegou: publicar" e "Não chegou".
 - Opcionais no Worker: `SUPORTE_WHATSAPP` (mostra os botões de WhatsApp) e `PRAZO_CONFERENCIA` (ex.: "1 dia útil"). Sem eles, esses trechos não aparecem.
 
+## Escolher fornecedores para um evento
+
+Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catálogo daquela categoria, com todos os filtros (em espaços, já filtrado pela quantidade de pessoas do evento), e uma faixa fixa embaixo: "Escolhendo buffet para Festa X · 2 opções no evento", com **Comparar** e **Voltar ao evento**. Nesse modo os cartões (e os itens na visão por brinquedo/item, e a ficha) têm **Adicionar ao evento** / **No evento** com um toque. "Voltar ao evento" abre Fornecedores na categoria. No evento, cada opção tem o botão **Escolher** / **Escolhido** (no lugar da estrela), e categorias com duas opções ou mais têm **Comparar**. O "+" ao lado do nome da categoria continua abrindo a lista rápida. O modo fica guardado só na aba (`sessionStorage` `lep.escolhendo`). Categorias sem nenhum cadastro somem do topo do catálogo.
+
 ## Tema claro e escuro
 
 O botão com sol/lua no topo do site e do console de admin troca entre claro e escuro, e em **Sua conta** dá para escolher **Automático** (segue o aparelho), **Claro** ou **Escuro**. A escolha fica no aparelho (`localStorage` `lep.tema`) e é aplicada por `assets/tema.js`, carregado no `<head>` antes do CSS para a página não piscar no tema errado. O convite dos convidados usa as cores do próprio convite e não muda com o tema.
