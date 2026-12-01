@@ -638,6 +638,14 @@
     // No celular a linha rola de lado: traz a categoria atual para a vista.
     const box = $('#secoes'), at = box.querySelector('[aria-current]');
     if (at && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, at.offsetLeft - box.offsetLeft - (box.clientWidth - at.offsetWidth) / 2);
+    bordasRolagem(box);
+  }
+  // Linhas que rolam de lado no celular (categorias e Minha lista): esmaece só o lado que ainda tem mais.
+  function bordasRolagem(el) {
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    el.toggleAttribute('data-mais-esq', max > 1 && el.scrollLeft > 1);
+    el.toggleAttribute('data-mais-dir', max > 1 && el.scrollLeft < max - 1);
   }
   function renderAbas() {
     const ls = daSecao();
@@ -647,6 +655,7 @@
       `<button type="button" role="radio" class="aba" data-aba="${k}" aria-checked="${S.aba === k}"><span class="aba-rot">${rotAba(k, r)}</span><span class="n">${cont(k)}</span></button>`).join('');
     $('#abas').innerHTML = html;
     $('#abas-mob').innerHTML = html;
+    bordasRolagem($('#abas-mob'));
   }
   function renderRapidos() {
     const ls = daSecao();
@@ -2058,6 +2067,9 @@
       });
     }
     $('#btn-filtros').addEventListener('click', () => filtrosAbertos(!$('#painel-filtros').classList.contains('aberto')));
+    ['#secoes', '#abas-mob'].forEach((s) => $(s).addEventListener('scroll', (e) => bordasRolagem(e.currentTarget), { passive: true }));
+    window.addEventListener('resize', () => { bordasRolagem($('#secoes')); bordasRolagem($('#abas-mob')); }, { passive: true });
+    matchMedia('(max-width: 960px)').addEventListener('change', (m) => { if (!m.matches) filtrosAbertos(false); });
     $('#btn-config').addEventListener('click', abrirConfig);
     $('#btn-perto').addEventListener('click', () => { S.f.ordem = 'perto'; $('#f-ordem').value = 'perto'; if (!GEO.pos) pedirLocal(); else renderLista(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#painel-filtros').classList.contains('aberto')) filtrosAbertos(false); });
@@ -2071,9 +2083,11 @@
   function filtrosAbertos(abrir) {
     const p = $('#painel-filtros');
     p.classList.toggle('aberto', abrir);
-    document.body.classList.toggle('travado', abrir && ehCelular());
+    // Até 960px os filtros abrem por cima da página (tela cheia no celular, painel ao lado no tablet).
+    const solto = matchMedia('(max-width: 960px)').matches;
+    document.body.classList.toggle('travado', abrir && solto);
     $('#btn-filtros').setAttribute('aria-expanded', abrir);
-    if (abrir && ehCelular()) p.querySelector('.fechar').focus();
+    if (abrir && solto) p.querySelector('.fechar').focus();
     else if (!abrir && p.contains(document.activeElement)) $('#btn-filtros').focus();
   }
   function irPagina(p) {

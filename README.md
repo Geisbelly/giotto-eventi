@@ -200,6 +200,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `19-inicio-logado` | página inicial também para quem está logado: logo, menu com "Meus eventos" e atalhos no lugar dos convites de cadastro |
 | `20-preco-no-site` | a taxa que o admin muda aparece em todo o site (página inicial, conta, publicar), ao abrir e ao voltar para a aba; rodapé centralizado |
 | `21-admin-celular` | no celular, as tabelas do console viram um cartão por linha, com o nome de cada coluna, botões à mão e nada passando da borda |
+| `22-filtros-catalogo` | filtros do catálogo sem corte no celular (linhas de borda a borda, busca inteira), seta e caixas no estilo do site, painel ao lado no tablet |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 
@@ -263,7 +264,7 @@ Enquanto o evento não é publicado (Pix conferido), ele fica no plano grátis: 
 
 ## Meus eventos e catálogo no celular
 
-Cada cartão em Meus eventos mostra a situação (rascunho no plano grátis, Pix em conferência ou publicado) e o próximo passo do planejamento. No celular, o catálogo mostra categorias e filtros em uma linha cada, com rolagem de lado, para o primeiro resultado aparecer logo na primeira tela.
+Cada cartão em Meus eventos mostra a situação (rascunho no plano grátis, Pix em conferência ou publicado) e o próximo passo do planejamento. No celular, o catálogo mostra categorias e filtros em uma linha cada, com rolagem de lado, para o primeiro resultado aparecer logo na primeira tela. Essas linhas vão de borda a borda da tela e esmaecem só do lado que ainda tem mais para rolar. As listas de escolha e as caixas de seleção usam a seta e o ✓ do site (claros no tema escuro), e no tablet os filtros abrem num painel à direita, com o catálogo escurecido atrás (tocar fora fecha).
 
 ## Detalhe do local e convite
 

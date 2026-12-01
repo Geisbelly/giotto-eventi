@@ -2296,3 +2296,55 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 
 /* Preço fixo do HTML escondido até chegar a taxa atual (ou a última conhecida), para não mostrar um valor velho */
 html:not(.preco-ok) [data-preco] { visibility: hidden; }
+
+/* ============ Filtros do catálogo: nada cortado e controles no estilo do site ============ */
+/* Seta das listas de escolha e marca da caixa de seleção desenhadas pelo site, não pelo navegador. */
+:root {
+  --seta-sel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f584f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --marca-chk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23faf7f2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --seta-sel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4bbb0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --marca-chk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314120f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+} }
+:root[data-theme="dark"] {
+  --seta-sel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4bbb0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --marca-chk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314120f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+.campo select:not([multiple]), .ordenar select, .por-pag select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; text-overflow: ellipsis;
+  background-image: var(--seta-sel); background-repeat: no-repeat; background-size: 18px 18px; background-position: right 10px center; padding-right: 36px;
+}
+.ordenar select { background-position: right 0 center; padding-right: 24px; height: 100%; }
+.ordenar { cursor: pointer; }
+.por-pag select { padding-left: 10px; padding-right: 32px; background-position: right 8px center; }
+.campo input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.campo input[type="number"]::-webkit-inner-spin-button, .campo input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.check input, .chk input {
+  -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--suave); border-radius: 6px; background: var(--card) center / 14px 14px no-repeat;
+  transition: background-color .12s, border-color .12s;
+}
+.check:hover input:not(:checked), .chk:hover input:not(:checked) { border-color: var(--tinta); }
+.check input:checked, .chk input:checked { background-color: var(--tinta); border-color: var(--tinta); background-image: var(--marca-chk); }
+.check input:focus-visible, .chk input:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+.check input:disabled, .chk input:disabled { opacity: .5; cursor: default; }
+
+/* No celular, as linhas de categorias e de Minha lista vão até a borda da tela (em vez de serem cortadas na
+   margem) e só esmaecem do lado que ainda tem mais para rolar. */
+@media (max-width: 760px) {
+  #secoes.secoes, .abas-mob { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; scroll-padding-inline: 16px; -webkit-mask-image: none; mask-image: none; }
+  #secoes.secoes[data-mais-dir], .abas-mob[data-mais-dir] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+  #secoes.secoes[data-mais-esq], .abas-mob[data-mais-esq] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px); mask-image: linear-gradient(90deg, transparent, #000 44px); }
+  #secoes.secoes[data-mais-esq][data-mais-dir], .abas-mob[data-mais-esq][data-mais-dir] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
+}
+
+/* Tablet: os filtros abrem num painel ao lado, com o catálogo escurecido atrás (toque fora fecha). */
+.filtros-fundo { display: none; }
+@media (max-width: 960px) {
+  .lateral.aberto + .filtros-fundo { display: block; position: fixed; inset: 0; z-index: 39; background: rgb(20 18 15 / .45); }
+}
+@media (min-width: 600px) and (max-width: 960px) {
+  .lateral.aberto { left: auto; width: min(420px, 100%); padding: 0 20px 96px; border-left: 1px solid var(--linha); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
+  .lateral.aberto .lateral-rodape { left: auto; width: min(420px, 100%); padding-left: 20px; padding-right: 20px; }
+}
