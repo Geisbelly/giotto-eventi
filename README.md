@@ -175,6 +175,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `11-organizar-junto` | dono adiciona e tira quem organiza junto; quem não foi adicionado não lê nem grava; sair; excluir conta |
 | `12-modelo` | "Usar como modelo" copia convite e fornecedores para um rascunho novo, sem dados da festa anterior |
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
+| `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

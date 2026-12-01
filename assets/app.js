@@ -1352,6 +1352,7 @@
     <div class="senha-caixa"><input id="in-${nome}" name="${nome}" type="password" autocomplete="${auto}" required minlength="8" ${dica ? 'aria-describedby="dica-senha"' : ''}>
       <button type="button" class="link-btn" data-acao="mostrar-senha" aria-pressed="false">Mostrar</button></div>
     ${dica ? '<small class="dica-senha" id="dica-senha">Pelo menos 8 caracteres.</small>' : ''}</div>`;
+  const esqueceuHtml = () => `Esqueceu a senha? ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Esqueci a senha da minha conta no Giotto Eventi.'))}" target="_blank" rel="noopener">Fale com o suporte</a>` : 'Fale com o suporte do site'} para receber uma senha nova.`;
   function abrirConfig(modo) {
     const d = $('#config');
     const u = S.usuario;
@@ -1405,7 +1406,7 @@
         <p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>`;
     } else {
       corpo = `<h2>${m === 'criar' ? 'Crie sua conta grátis' : 'Entrar'}</h2>
-        <p>${m === 'criar' ? `Para favoritar, avaliar e montar seus eventos. Você só paga pelos eventos que publicar${precoTxt() ? ` (${esc(precoTxt())} cada)` : ''}.`
+        <p>${m === 'criar' ? `Para favoritar, avaliar e montar seus eventos. Você só paga pelos eventos que publicar<span id="conta-preco">${precoTxt() ? ` (${esc(precoTxt())} cada)` : ''}</span>.`
           : 'Entre para ver suas avaliações e seus eventos em qualquer aparelho.'}</p>
         <form id="form-conta" class="form-conta" data-modo="${m}" novalidate>
           ${m === 'criar' ? '<label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required maxlength="120"></label>' : ''}
@@ -1417,7 +1418,7 @@
         </form>
         <p class="conta-troca">${m === 'criar' ? 'Já tem conta?' : 'Ainda não tem conta?'} <button type="button" class="link-btn" data-acao="conta-modo" data-modo="${m === 'criar' ? 'entrar' : 'criar'}">${m === 'criar' ? 'Entrar' : 'Criar conta grátis'}</button></p>
         ${m === 'criar' ? `<p class="conta-priv">${ic('olho')}<span>Seus eventos, convidados e orçamento ficam na sua conta. Outras contas não veem nada disso.</span></p>`
-          : `<p class="conta-priv">${ic('alerta')}<span>Esqueceu a senha? ${zapSuporte() ? `<a href="${esc(zapSuporte('Olá! Esqueci a senha da minha conta no Giotto Eventi.'))}" target="_blank" rel="noopener">Fale com o suporte</a>` : 'Fale com o suporte do site'} para receber uma senha nova.</span></p>`}
+          : `<p class="conta-priv">${ic('alerta')}<span id="conta-esqueceu">${esqueceuHtml()}</span></p>`}
         <details class="conta-chave"><summary>Tenho a chave de edição antiga</summary>
           <label class="campo"><span>Chave de edição</span><input id="in-chave" type="password" autocomplete="off" placeholder="Digite a chave"></label>
           <div class="acoes"><button class="btn" data-acao="salvar-chave">Entrar com a chave</button></div>
@@ -1429,7 +1430,13 @@
     const f = $('#form-conta');
     if (f) {
       f.addEventListener('submit', (e) => { e.preventDefault(); entrarConta(f); });
-      if (!S.cfg) carregarCfg().then(() => { if (d.open && !S.chave && S.cfg && $('#form-conta') === f && !f.elements.email.value) abrirConfig(f.dataset.modo); });
+      // O preço e o WhatsApp de suporte podem chegar depois de a pessoa começar a digitar: troca só esses textos,
+      // sem redesenhar o formulário (redesenhar apagava o nome já digitado).
+      if (!S.cfg) carregarCfg().then(() => {
+        if (!S.cfg || $('#form-conta') !== f) return;
+        const pr = $('#conta-preco'); if (pr && precoTxt()) pr.textContent = ` (${precoTxt()} cada)`;
+        const es = $('#conta-esqueceu'); if (es) es.innerHTML = esqueceuHtml();
+      });
     }
     const fs = $('#form-senha');
     if (fs) fs.addEventListener('submit', (e) => { e.preventDefault(); trocarSenha(fs); });
