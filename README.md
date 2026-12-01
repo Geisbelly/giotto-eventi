@@ -16,13 +16,19 @@ Os campos de cada categoria vieram da pesquisa em [docs/pesquisa-atributos.md](d
 
 Site: https://geisbelly.github.io/giotto-eventi/ (o endereço antigo, `geisbelly.github.io/locais-eventos-palmas/`, redireciona para cá, inclusive os links de convite já enviados)
 
-Sem login para ver o catálogo. Cadastrar, editar e gravar avaliações também não pedem chave: tudo é salvo direto na nuvem. A **chave de edição** (ícone de nuvem) é pedida para **excluir** um cadastro e para abrir os **eventos**.
+## Contas e cobrança por evento
+
+O site funciona como um serviço: cada pessoa cria a **própria conta** (nome, e-mail e senha) e só vê os próprios eventos e avaliações. Ver o catálogo não pede login; cadastrar ou editar um local pede conta, e excluir do catálogo é só da administração.
+
+Criar e planejar um evento é grátis. O evento nasce como **rascunho**: o convite abre só para quem organiza, com a faixa "Rascunho". Para publicar, a pessoa paga a taxa por **PIX** (a chave aparece na página do evento) e toca em **Já paguei**. A administração confere o extrato no **console de admin** (`admin.html`) e toca em **Publicar**; a partir daí os convidados abrem o convite e respondem. Eventos criados antes das contas seguem publicados como legado, e os links já enviados continuam funcionando.
+
+O console de admin tem o resumo (recebido, PIX a conferir, eventos publicados e em rascunho), os avisos de PIX a conferir, os eventos (publicar, despublicar, trocar o dono), as contas (bloquear, tornar admin, definir nova senha) e o histórico de pagamentos. Vira admin quem se cadastra ou entra com um e-mail listado em `ADMIN_EMAILS`. A chave de edição antiga ainda entra (em "Tenho a chave de edição antiga") e vale como admin.
 
 O convite abre com um **envelope animado**: o convidado toca no selo de cera com um sol, o lacre parte, a aba abre e o cartão sai do envelope (com o nome do convidado quando o link é personalizado). Usa as cores e a fonte do próprio convite, aparece uma vez por visita, tem botão Pular, não aparece em links direto para uma página (`#presentes`, `#avisos`…) nem para quem pediu menos movimento no aparelho, e pode ser desligado no editor (`convite.envelope`). O convite tem uma página de **avisos e instruções** (`convite.avisos`, um por linha, e `convite.avisos_titulo`), aberta por um botão em destaque; no modelo próprio o botão vai onde estiver `{{avisos}}`. A **sugestão de presente** também é uma página (`#presentes`, título em `convite.presente_titulo`, HTML próprio em `convite.presentes_modelo_html`): o convite mostra só o botão, e a página tem a dica e a lista com **Reservar** em cada item. Quem já respondeu reserva, troca ou desiste ali mesmo; quem ainda não respondeu escolhe o presente e é levado à confirmação com ele já marcado. Também dá para criar **outras páginas** (`convite.paginas`: título, conteúdo uma linha por item, formato lista, lista numerada ou texto), cada uma com endereço próprio (`#programacao`, `#cardapio`…) e botão no convite (`{{paginas}}` no modelo próprio). As páginas herdam o fundo, as cores e a fonte do convite; para um design livre há o HTML comum das páginas (`convite.modelo_paginas`) e o HTML de cada página (`modelo_html`, ou `convite.avisos_modelo_html` para os avisos), com os campos `{{titulo}}`, `{{conteudo}}`, `{{voltar}}`, `{{evento}}`, `{{quando}}` e os do convite. Tirar um convidado da lista também apaga a resposta dele.
 
 No convite, a contagem regressiva (`{{faltam}}`) mostra dias, horas e minutos até o começo da festa e se atualiza sozinha. Logo depois dela vem o botão **Confirmar presença** (`{{botao_confirmar}}` no modelo próprio; sem o campo, ele entra depois da contagem) e, enquanto a confirmação não aparece na tela, uma barra fixa embaixo leva até ela. Depois que a pessoa responde, o botão vira **Ver minha resposta** e a barra some.
 
-Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por isso a API só entrega e grava eventos e a lista de respostas para quem manda a chave. Sem a chave, o site some com a cópia que o navegador tenha guardado. O convite usa `GET /convite/:evento`, que devolve só o que o convidado vê: título, data, horário, tema, quem organiza, os campos do convite, os presentes (com quais já foram reservados, sem dizer por quem) e, quando o link traz `c=`, o nome e os lugares daquele convidado. O convidado grava a própria resposta sem chave, mas só para um evento que existe, sem excluir e sem mudar de evento. Cada presente fica com uma pessoa só: se outra resposta do mesmo evento já tem aquele presente, a API recusa (409) e o convite avisa para escolher outro. Não existe modo de salvar só no aparelho; o navegador guarda apenas uma cópia para reenviar se a conexão cair.
+Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por isso a API só entrega e grava um evento e a lista de respostas dele para a conta dona do evento (ou para o admin). Ao sair da conta, o site some com a cópia que o navegador tenha guardado. O convite usa `GET /convite/:evento`, que devolve só o que o convidado vê: título, data, horário, tema, quem organiza, os campos do convite, os presentes (com quais já foram reservados, sem dizer por quem) e, quando o link traz `c=`, o nome e os lugares daquele convidado. O convidado grava a própria resposta sem login, mas só para um evento publicado, sem excluir e sem mudar de evento. Em rascunho, a API devolve 402 para quem não é o dono, e o convite avisa que ainda não foi publicado. Cada presente fica com uma pessoa só: se outra resposta do mesmo evento já tem aquele presente, a API recusa (409) e o convite avisa para escolher outro. Não existe modo de salvar só no aparelho; o navegador guarda apenas uma cópia para reenviar se a conexão cair.
 
 ## Onde ficam os dados
 
@@ -32,7 +38,7 @@ Os eventos têm contatos, lista de convidados, idades, orçamento e gastos, por 
 | Fornecedores (buffet, brinquedos, serviços, aluguéis) | `data/fornecedores.json` | R$ 0 |
 | Cadastros e edições feitos pelo site, e os eventos | Cloudflare D1 (tabela `registros`). Vale a versão mais nova entre o banco e o JSON | R$ 0 |
 | Visitas, prós, contras, anotações | Cloudflare D1 via Worker (pasta `worker/`) | R$ 0 no plano gratuito (5 GB, 100 mil gravações/dia) |
-| Sem Worker configurado | `localStorage` do navegador + backup em arquivo | R$ 0 |
+| Contas, sessões, dono de cada evento e pagamentos | Cloudflare D1 (tabelas `usuarios`, `sessoes`, `eventos_conta`, `pagamentos`, `visitas_usuario`) | R$ 0 |
 
 ## Adicionar ou corrigir
 
@@ -67,7 +73,7 @@ npx wrangler login
 npx wrangler d1 create locais-eventos-palmas
 ```
 
-Cole o `database_id` que aparecer em `worker/wrangler.toml`, depois:
+Cole o `database_id` que aparecer em `worker/wrangler.toml`. Em `[vars]`, preencha `ADMIN_EMAILS` (seu e-mail), `PIX_CHAVE`, `PIX_NOME` e `PIX_BANCO` (para onde os organizadores pagam) e, se quiser, `PRECO_EVENTO_CENTAVOS` (padrão 2990 = R$ 29,90). Depois:
 
 ```bash
 npx wrangler d1 execute locais-eventos-palmas --remote --file schema.sql
@@ -75,9 +81,21 @@ npx wrangler secret put CHAVE_EDICAO
 npx wrangler deploy
 ```
 
-Copie a URL `https://locais-eventos-palmas-api.<sua-conta>.workers.dev` para `apiUrl` em `config.js`, faça commit e push. No site, clique no ícone de nuvem e digite a chave.
+O `schema.sql` só cria o que falta, então dá para rodar de novo num banco que já existe (é assim que as tabelas de contas entram num banco antigo, sem perder nada).
+
+Copie a URL `https://locais-eventos-palmas-api.<sua-conta>.workers.dev` para `apiUrl` em `config.js`, faça commit e push. No site, crie sua conta com o e-mail de `ADMIN_EMAILS`: ela já entra como admin, e o console fica em **Sua conta > Console de admin**.
+
+As senhas são guardadas com PBKDF2 (100 mil iterações). Se o plano gratuito do Worker recusar o login por tempo de processamento, defina `PBKDF2_ITER` com um número menor (mínimo 10000) ou use o plano pago.
 
 ## Rodar local
+
+API local (cria um banco local separado; ponha `CHAVE_EDICAO`, `ADMIN_EMAILS` e `PIX_CHAVE` em `worker/.dev.vars`):
+
+```bash
+cd worker && npx wrangler d1 execute locais-eventos-palmas --local --file schema.sql && npx wrangler dev
+```
+
+Site (aponte `apiUrl` em `config.js` para `http://127.0.0.1:8787` enquanto testa):
 
 ```bash
 python3 -m http.server 8080
