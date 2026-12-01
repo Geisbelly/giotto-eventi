@@ -2477,6 +2477,8 @@
       if (!estrutura) {
         atualizarPainel(ev);
         if (t.dataset.evc.startsWith('gastos.')) atualizarOrc(ev);
+        const mv = /^escolhas\.(\d+)\.valor$/.exec(t.dataset.evc);
+        if (mv) { const r = document.querySelector(`[data-esc-ref="${mv[1]}"]`); const e = ev.escolhas[Number(mv[1])]; if (r && e) r.textContent = refEscolha(e); }
         if (t.dataset.evc.startsWith('convidados.')) atualizarConvite();
       }
     }
@@ -3132,13 +3134,24 @@
     const pago = fech.reduce((a, e) => a + numV(e.pago), 0) + soma(aprov.filter((g) => g.pago));
     const rascunho = soma(rasc);
     const pessoas = numV(ev.adultos) + numV(ev.criancas);
+    // Categorias ainda sem fornecedor escolhido: a opção mais barata com valor para este evento.
+    // É só previsão (não entra no combinado), para ver se o orçamento fecha antes de decidir.
+    const abertas = ORDEM_CATS.map((k) => {
+      const es = ev.escolhas.filter((e) => (e.cat || 'espacos') === k && e.status !== 'descartado');
+      if (es.some((e) => fechado(e.status))) return null;
+      const vs = es.filter((e) => numV(e.valor));
+      if (!vs.length) return null;
+      const m = vs.reduce((a, e) => (numV(e.valor) < numV(a.valor) ? e : a));
+      return { k, valor: numV(m.valor), nome: nomeEscolha(m) || '' };
+    }).filter(Boolean);
+    const previsao = abertas.reduce((a, x) => a + x.valor, 0);
     const vencimentos = fech.filter((e) => e.vencimento && numV(e.valor) > numV(e.pago))
       .map((e) => ({ vencimento: e.vencimento, falta: numV(e.valor) - numV(e.pago), nome: (S.porId[e.id] || e).nome }))
       .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     return {
       combinado, pago, falta: Math.max(0, combinado - pago), pessoas, porPessoa: pessoas ? combinado / pessoas : null,
       semValor: fech.filter((e) => !numV(e.valor)).length, vencimentos,
-      rascunho, nRasc: rasc.length, itensAprov: soma(aprov),
+      rascunho, nRasc: rasc.length, itensAprov: soma(aprov), abertas, previsao,
     };
   }
   function barraOrc(v, total) {
@@ -4255,16 +4268,20 @@
   /* ---- Página do evento ---- */
   const escK = (e) => `${e.cat || 'espacos'}|${e.id || e.nome || ''}${e.obj ? `|${e.obj}` : ''}`;
   const nomeEscolha = (e) => { const l = S.porId[e.id]; return e.obj ? `${e.obj} (${(l || e).nome || 'loja'})` : (l || e).nome; };
+  // Preço da loja para uma escolha do evento (o item da lista ou o menor valor do cadastro).
+  const refLojaDe = (e) => {
+    const l = S.porId[e.id]; const o = e.obj ? acharObj(l, e.obj) : null; const mp = l && menorPreco(l);
+    return !l ? 'não está mais no catálogo'
+      : e.obj ? (!o ? 'não está mais na lista da loja' : typeof o.valor === 'number' ? `${brl(o.valor)} ${porUn(o.unidade)}` : (o.valor || 'valor sob consulta'))
+      : (mp != null ? `a partir de ${brl(mp)}` : 'valor sob consulta');
+  };
+  // Opção com valor deste evento: ele aparece no lugar do preço da loja (que fica de dica no campo).
+  const refEscolha = (e) => (!fechado(e.status) && numV(e.valor) && S.porId[e.id] ? `${brl(e.valor)} para este evento` : refLojaDe(e));
   function linhaEscolha(e, i) {
     const l = S.porId[e.id];
     const o = e.obj ? acharObj(l, e.obj) : null;
     const zap = l && zapLink(l.whatsapp, l.nome, e.obj || undefined);
-    const mp = l && menorPreco(l);
-    const refLoja = !l ? 'não está mais no catálogo'
-      : e.obj ? (!o ? 'não está mais na lista da loja' : typeof o.valor === 'number' ? `${brl(o.valor)} ${porUn(o.unidade)}` : (o.valor || 'valor sob consulta'))
-      : (mp != null ? `a partir de ${brl(mp)}` : 'valor sob consulta');
-    // Opção com valor deste evento: ele aparece no lugar do preço da loja (que fica de dica no campo).
-    const ref = !fechado(e.status) && numV(e.valor) && l ? `${brl(e.valor)} para este evento` : refLoja;
+    const refLoja = refLojaDe(e);
     const fo = o && fotoObj(o);
     const v = l ? visita(l.id) : null;
     const k = escK(e); const aberto = S.escAberto.has(k);
@@ -4279,7 +4296,8 @@
           : l ? `<button type="button" class="mini-capa-btn esc-capa" data-abrir="${l.id}" aria-label="Ver ${esc(l.nome)}">${miniCapa(l)}</button>` : ''}
         <div class="esc-nome">${e.obj ? (o ? `<button type="button" data-abrir-obj="${l.id}" data-obj="${esc(e.obj)}">${esc(e.obj)}</button>` : `<span>${esc(e.obj)}</span>`)
           : l ? `<button type="button" data-abrir="${l.id}">${esc(l.nome)}</button>` : `<span>${esc(e.nome || 'Sem nome')}</span>`}
-          <small>${e.obj && l ? `<button type="button" class="link-btn esc-loja" data-abrir="${l.id}">${esc(l.nome)}</button> · ` : ''}${esc([e.obj ? (o && o.tipo !== e.obj ? o.tipo : null) : l ? tiposDe(l)[0] : null, ref, v && v.nota ? `sua nota ${v.nota}/5` : null].filter(Boolean).join(' · '))}</small>
+          <small>${e.obj && l ? `<button type="button" class="link-btn esc-loja" data-abrir="${l.id}">${esc(l.nome)}</button> · ` : ''}${[e.obj ? (o && o.tipo !== e.obj ? esc(o.tipo) : null) : l ? esc(tiposDe(l)[0] || '') || null : null,
+            `<span data-esc-ref="${i}">${esc(refEscolha(e))}</span>`, v && v.nota ? `sua nota ${esc(v.nota)}/5` : null].filter(Boolean).join(' · ')}</small>
           ${o && o.obs && aberto ? `<small class="esc-desc">${esc(o.obs)}</small>` : ''}</div>
         <span class="esc-bts">${fech ? '' : `<button type="button" class="esc-escolher" data-esc-melhor="${i}" aria-pressed="false" title="Marcar como escolhido">Escolher</button>`}
           ${zap ? `<a class="mini zap" href="${zap}" target="_blank" rel="noopener" title="WhatsApp de ${esc(l.nome)}" aria-label="WhatsApp">${ic('zap')}</a>` : ''}
@@ -4364,6 +4382,7 @@
           <div><dt>Por convidado</dt><dd>${c.porPessoa ? brl(Math.round(c.porPessoa)) : '—'}</dd></div>
         </dl>
         ${c.nRasc ? `<p class="orc-se ${orc && c.combinado + c.rascunho > orc ? 'ruim' : ''}">Se aprovar tudo: <strong>${brl(c.combinado + c.rascunho)}</strong></p>` : ''}
+        ${previsaoHtml(ev, c, true)}
         ${c.semValor ? `<p class="nota-aviso">${ic('alerta')}<span>${c.semValor} ${c.semValor === 1 ? 'escolhido está' : 'escolhidos estão'} sem valor combinado.</span></p>` : ''}
       </div>
       ${cardLotacao(ev)}
@@ -4708,6 +4727,15 @@
       ${it.length > 1 ? `<button type="button" class="link-btn prox-mais" data-acao="ver-falta">Ver tudo o que falta (${it.length})</button>` : ''}</section>`;
   }
   // Orçamento: total combinado, barra pago / a pagar / livre e quanto sai por convidado.
+  // "Fechando as opções mais baratas": quanto fica o orçamento se escolher a mais barata de cada categoria em aberto.
+  function previsaoHtml(ev, c, curto) {
+    if (!c.abertas.length) return '';
+    const orc = numV(ev.orcamento); const tot = c.combinado + c.previsao;
+    const quais = c.abertas.map((x) => `${CATS[x.k].curto}: ${x.nome} ${brl(x.valor)}`).join(' · ');
+    return `<p class="orc-prev ${orc && tot > orc ? 'ruim' : ''}" data-orc-prev>${curto ? 'Com as opções mais baratas' : `Fechando a opção mais barata de ${plural(c.abertas.length, 'categoria em aberto', 'categorias em aberto')}`}:
+      <strong>${brl(tot)}</strong>${orc ? ` <span>${tot > orc ? `passa ${brl(tot - orc)} do previsto` : `cabe, sobram ${brl(orc - tot)}`}</span>` : ''}
+      ${curto ? '' : `<small>${esc(quais)}</small>`}</p>`;
+  }
   function orcResumoHtml(ev, c) {
     const orc = numV(ev.orcamento);
     const L = lotacao(ev);
@@ -4726,6 +4754,7 @@
       <p class="orc-pe">${[porPessoa ? `${brl(Math.round(porPessoa))} por ${L.total ? 'convidado confirmado' : 'pessoa prevista'}` : null,
         c.rascunho ? `${brl(c.rascunho)} ainda em pesquisa, fora da conta` : null].filter(Boolean).join(' · ')}
         ${orc ? '' : '<button type="button" class="link-btn" data-acao="editar-evento">Definir quanto quer gastar</button>'}</p>
+      ${previsaoHtml(ev, c)}
     </section>`;
   }
   // Itens em rascunho: ainda não contam no combinado; "Aprovar" passa a contar.

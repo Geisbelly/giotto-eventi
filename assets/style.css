@@ -2278,3 +2278,10 @@ body[data-modo="inicio"] { padding-bottom: 0; }
 .preco-ev { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--verde) 12%, transparent); color: var(--tinta); font-size: .9rem; line-height: 1.3; }
 .preco-ev svg { flex: none; width: 16px; height: 16px; color: var(--verde); }
 .preco-ev strong { font-size: 1rem; }
+
+/* Previsão do orçamento com a opção mais barata de cada categoria ainda em aberto */
+.orc-prev { margin: 12px 0 0; padding: 10px 12px; border: 1px dashed var(--linha); border-radius: 10px; font-size: .88rem; color: var(--suave-forte); line-height: 1.45; }
+.orc-prev strong { color: var(--tinta); }
+.orc-prev span { color: var(--verde); font-weight: 600; }
+.orc-prev.ruim span { color: var(--vermelho); }
+.orc-prev small { display: block; margin-top: 4px; color: var(--suave); }
