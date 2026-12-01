@@ -1808,3 +1808,27 @@ body[data-modo="inicio"] .barra-comparar, body[data-modo="inicio"] .btn-perto, b
   .conv-fixo .btn:first-child { min-width: 0; }
   .conv-fixo .btn:first-child svg { display: none; }
 }
+
+/* ============ Orçamento: resumo com barra pago / a pagar / livre ============ */
+.orc-resumo { background: var(--card); border: 1px solid var(--linha); border-radius: 18px; padding: 18px; display: grid; gap: 12px; margin-bottom: 18px; max-width: 760px; }
+.orc-total { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.orc-total strong { font-family: var(--titulo); font-size: 2rem; font-weight: 650; line-height: 1; }
+.orc-total span { color: var(--suave); font-size: .92rem; }
+.orc-pilha { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--cinza-fundo); print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.orc-pilha span { display: block; height: 100%; }
+.p-pago { background: var(--verde); }
+.p-apagar { background: var(--ouro); }
+.p-apagar.passou { background: var(--vermelho); }
+.orc-leg { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.orc-leg dt { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--suave); }
+.orc-leg dd { margin: 2px 0 0; font-weight: 600; }
+.orc-leg i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+.orc-leg i.p-livre { background: var(--cinza-fundo); border: 1px solid var(--linha); }
+.orc-leg i.p-passou { background: var(--vermelho); }
+.orc-leg .passou dd { color: var(--vermelho); }
+.orc-pe { margin: 0; color: var(--suave); font-size: .86rem; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.orc-pe .link-btn { padding: 0; font-size: inherit; }
+.pagar-lista.tracejada { border-style: dashed; }
+.pesquisando .bloco-cab, .orc-itens .bloco-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.pesquisando .bloco-cab h2, .orc-itens .bloco-cab h2 { margin: 0; }
+.para-pagar, .pesquisando { max-width: 760px; }

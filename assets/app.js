@@ -1973,6 +1973,7 @@
       const ev = evAtual(); const lista = b.dataset.evAdd;
       const nova = LINHA_VAZIA[lista]();
       if (lista === 'convidados') { S.convF = 'todos'; S.convBusca = ''; S.convAberto.add('c:' + nova.id); }
+      if (lista === 'gastos') S.orcF = 'todos';
       const arr = listaDoEvento(ev, lista);
       arr.push(nova);
       salvarEvento(ev);
@@ -2059,6 +2060,10 @@
       if (a === 'rsvp-csv') exportarRespostas();
       if (a === 'rsvp-imprimir') imprimirPresenca();
       if (a === 'ver-falta') { const f = $('#pg-falta'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (a === 'gasto-aprovar') {
+        const ev = evAtual(); const g = ev.gastos[Number(b.dataset.i)];
+        if (g) { g.status = 'aprovado'; salvarEvento(ev); toast(`"${g.descricao}" aprovado: agora conta no orçamento.`); }
+      }
       if (a === 'esc-paguei' || a === 'gasto-paguei') {
         const ev = evAtual(); const i = Number(b.dataset.i);
         if (a === 'esc-paguei' && ev.escolhas[i]) ev.escolhas[i].pago = numV(ev.escolhas[i].valor);
@@ -3905,6 +3910,7 @@
   function atualizarPainel(ev) {
     const c = contas(ev);
     const on = $('#orc-nums'); if (on) on.innerHTML = orcNums(ev, c);
+    const ors = $('#orc-resumo'); if (ors) ors.innerHTML = orcResumoHtml(ev, c);
     const k = $('#pg-kpis'); if (k) k.innerHTML = kpisHtml(ev, c);
     const f = $('#pg-falta'); if (f) f.innerHTML = faltaHtml(ev, c);
     const lado = $('#pg-resumo'); if (lado) lado.innerHTML = convCardHtml(ev) + resumoHtml(ev, c);
@@ -3988,6 +3994,38 @@
       <p class="prox-tit">${x.txt}</p><p class="prox-sub">${x.sub}</p>
       <button type="button" class="btn grande prox-bt" ${x.botao[1]}>${x.botao[0]}</button>
       ${it.length > 1 ? `<button type="button" class="link-btn prox-mais" data-acao="ver-falta">Ver tudo o que falta (${it.length})</button>` : ''}</section>`;
+  }
+  // Orçamento: total combinado, barra pago / a pagar / livre e quanto sai por convidado.
+  function orcResumoHtml(ev, c) {
+    const orc = numV(ev.orcamento);
+    const L = lotacao(ev);
+    const aPagar = Math.max(0, c.combinado - c.pago);
+    const base = Math.max(orc, c.combinado) || 1;
+    const passou = orc && c.combinado > orc ? c.combinado - orc : 0;
+    const livre = orc ? Math.max(0, orc - c.combinado) : 0;
+    const pc = (v) => `${Math.round((v / base) * 1000) / 10}%`;
+    const porPessoa = L.total ? c.combinado / L.total : c.porPessoa;
+    const leg = (cor, rot, v) => `<div><dt><i class="${cor}"></i>${rot}</dt><dd>${brl(v)}</dd></div>`;
+    return `<section class="orc-resumo" aria-label="Resumo do orçamento">
+      <div class="orc-total"><strong>${brl(c.combinado)}</strong>${orc ? `<span>de ${brl(orc)} previstos</span>` : '<span>combinado até agora</span>'}</div>
+      ${c.combinado || orc ? `<div class="orc-pilha" role="img" aria-label="${brl(c.pago)} pagos, ${brl(aPagar)} a pagar${orc ? (passou ? `, passou ${brl(passou)} do previsto` : ` e ${brl(livre)} livres`) : ''}">
+        <span class="p-pago" style="width:${pc(c.pago)}"></span><span class="p-apagar ${passou ? 'passou' : ''}" style="width:${pc(aPagar)}"></span></div>
+      <dl class="orc-leg">${leg('p-pago', 'Pago', c.pago)}${leg('p-apagar', 'A pagar', aPagar)}${orc ? (passou ? `<div class="passou"><dt><i class="p-passou"></i>Passou</dt><dd>${brl(passou)}</dd></div>` : leg('p-livre', 'Livre', livre)) : ''}</dl>` : ''}
+      <p class="orc-pe">${[porPessoa ? `${brl(Math.round(porPessoa))} por ${L.total ? 'convidado confirmado' : 'pessoa prevista'}` : null,
+        c.rascunho ? `${brl(c.rascunho)} ainda em pesquisa, fora da conta` : null].filter(Boolean).join(' · ')}
+        ${orc ? '' : '<button type="button" class="link-btn" data-acao="editar-evento">Definir quanto quer gastar</button>'}</p>
+    </section>`;
+  }
+  // Itens em rascunho: ainda não contam no combinado; "Aprovar" passa a contar.
+  function pesquisandoHtml(ev) {
+    const ls = ev.gastos.map((g, i) => [g, i]).filter(([g]) => g.status !== 'aprovado' && (g.descricao || '').trim());
+    if (!ls.length) return '';
+    return `<section class="ev-bloco pesquisando" aria-labelledby="pq-tit"><div class="bloco-cab"><h2 id="pq-tit">Ainda pesquisando</h2><span class="meta">não entra na conta</span></div>
+      <ul class="pagar-lista tracejada">${ls.map(([g, i]) => {
+        const t = totalGasto(g);
+        return `<li><span class="pg-nome"><strong>${esc(g.descricao)}</strong><small>${t ? (g.qtd != null && numV(g.qtd) !== 1 ? `${numV(g.qtd)} × ${brl(numV(g.unitario))} = ${brl(t)}` : brl(t)) : 'sem valor ainda'}</small></span>
+          <button type="button" class="btn primario" data-acao="gasto-aprovar" data-i="${i}">Aprovar</button></li>`;
+      }).join('')}</ul></section>`;
   }
   // Orçamento: o que falta pagar, na ordem do vencimento, com "Paguei".
   function paraPagarHtml(ev) {
@@ -4090,12 +4128,15 @@
       ${painel('convite', volta + abaConvite(ev))}
       ${painel('festa', volta + `<div id="base-festa">${baseFestaHtml(ev)}</div><section class="ev-bloco" id="sec-quant"><h2>Comida e bebida</h2><div id="quant-corpo">${quantHtml(ev)}</div></section>
         <section class="ev-bloco" id="sec-itens"><h2>Lembrancinhas e itens da festa</h2><div id="itens-corpo">${itensHtml(ev)}</div></section>`)}
-      ${painel('orcamento', volta + `<div class="aba-cab orc-cab"><div><h2>Orçamento detalhado</h2></div>
-        <div class="seg-f" role="group" aria-label="Mostrar">${[['todos', 'Todos'], ['rascunho', 'Rascunho'], ['aprovado', 'Aprovados']].map(([k, r]) =>
-          `<button type="button" data-orc-f="${k}" aria-pressed="${(S.orcF || 'todos') === k}">${r}</button>`).join('')}</div></div>
+      ${painel('orcamento', volta + `<div class="aba-cab orc-cab"><div><h2>Orçamento</h2></div></div>
+        <div id="orc-resumo">${orcResumoHtml(ev, c)}</div>
         ${paraPagarHtml(ev)}
-        <div class="cnum-grade orc-nums" id="orc-nums">${orcNums(ev, c)}</div>
-        <div id="orc-lista" class="orc-f-${S.orcF || 'todos'}">${listaOrc(ev)}</div>`)}
+        ${pesquisandoHtml(ev)}
+        <section class="ev-bloco orc-itens" aria-labelledby="oi-tit"><div class="bloco-cab"><h2 id="oi-tit">Todos os itens</h2>
+          <div class="seg-f" role="group" aria-label="Mostrar">${[['todos', 'Todos'], ['rascunho', 'Rascunho'], ['aprovado', 'Aprovados']].map(([k, r]) =>
+            `<button type="button" data-orc-f="${k}" aria-pressed="${(S.orcF || 'todos') === k}">${r}</button>`).join('')}</div></div>
+        <div id="orc-lista" class="orc-f-${S.orcF || 'todos'}">${listaOrc(ev)}</div></section>
+        <div class="conv-fixo"><button type="button" class="btn primario grande" data-ev-add="gastos">${ic('mais')}Adicionar gasto</button></div>`)}
       ${painel('dia', volta + `<div class="ev-grade metade">
         <section class="ev-bloco"><h2>Tarefas</h2>${listaTarefas(ev)}</section>
         <section class="ev-bloco"><h2>Cronograma do dia</h2>${listaCrono(ev)}</section></div>`)}
