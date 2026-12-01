@@ -1006,7 +1006,7 @@
       // Gol: a bola é chutada, entra na rede (GOL! e confete), o envelope sai do gol e o toque abre o convite.
       // Tudo segue a cor do convite: gramado, trave, envelope, frases, cartão e confete.
       // Tudo em CSS; o palco tem proporção de celular (9:16) e as medidas são relativas a ele (cqw/cqh).
-      dur = 1700;
+      dur = 2200;
       const seloGol = simboloSelo(ab, 'bola', tit);
       const confGol = Array.from({ length: 22 }, (_, i) => {
         const a = (i * 137.508) % 360, r = 14 + ((i * 53) % 26), cores = [cor, escura, '#ffffff', fundo, `color-mix(in srgb, ${cor} 55%, white)`];
@@ -1041,27 +1041,27 @@
         .gol-palco > * { position: absolute; margin: 0; }
         .gol-faixas { left: -60vw; right: -60vw; top: 50%; bottom: -60vh; background: repeating-linear-gradient(180deg, rgba(255,255,255,.08) 0 5cqh, transparent 5cqh 10cqh); }
         .gol-linhas { inset: 0; width: 100%; height: 100%; overflow: visible; }
-        .gol-rastro { opacity: 0; stroke-dasharray: 100; stroke-dashoffset: 100; animation: golRastro .8s 1s cubic-bezier(.2,.6,.4,1) both, golSome .5s 1.9s forwards; }
-        .gol-chute { opacity: 0; fill: none; transform-box: fill-box; transform-origin: 50% 100%; animation: golChute .45s .98s ease-out both; }
-        .gol-trave { left: 12cqw; top: 27cqh; width: 76cqw; height: auto; transform-origin: 50% 100%; animation: golTraveVem .7s .1s cubic-bezier(.2,.9,.3,1.2) both, golTreme .45s 1.8s ease-out; }
-        .gol-rede { transform-box: fill-box; transform-origin: 50% 45%; animation: golRede .7s 1.8s ease-out; }
-        .gol-bola { left: 50cqw; top: 84cqh; width: 20cqw; aspect-ratio: 1; z-index: 3; transform: translate(-50%, -50%); animation: golChuta 1.5s .8s both, golSome .4s 3s forwards; }
+        .gol-rastro { opacity: 0; stroke-dasharray: 100; stroke-dashoffset: 100; animation: golRastro 1.04s 1.3s cubic-bezier(.2,.6,.4,1) both, golSome .65s 2.47s forwards; }
+        .gol-chute { opacity: 0; fill: none; transform-box: fill-box; transform-origin: 50% 100%; animation: golChute .59s 1.27s ease-out both; }
+        .gol-trave { left: 12cqw; top: 27cqh; width: 76cqw; height: auto; transform-origin: 50% 100%; animation: golTraveVem .91s .13s cubic-bezier(.2,.9,.3,1.2) both, golTreme .59s 2.34s ease-out; }
+        .gol-rede { transform-box: fill-box; transform-origin: 50% 45%; animation: golRede .91s 2.34s ease-out; }
+        .gol-bola { left: 50cqw; top: 84cqh; width: 20cqw; aspect-ratio: 1; z-index: 3; transform: translate(-50%, -50%); animation: golChuta 1.95s 1.04s both, golSome .52s 3.9s forwards; }
         .gol-bola span, .gol-selo { display: block; border-radius: 50%; }
-        .gol-bola span { width: 100%; height: 100%; filter: drop-shadow(0 .8cqw .6cqw rgba(31,66,26,.25)); animation: golGira .85s 1s cubic-bezier(.2,.7,.4,1) both; }
+        .gol-bola span { width: 100%; height: 100%; filter: drop-shadow(0 .8cqw .6cqw rgba(31,66,26,.25)); animation: golGira 1.1s 1.3s cubic-bezier(.2,.7,.4,1) both; }
         .gol-bola svg, .gol-selo svg { display: block; width: 100%; height: 100%; clip-path: circle(49%); }
-        .gol-sombra { left: 50cqw; top: 89.5cqh; width: 16cqw; height: 2.6cqh; border-radius: 50%; background: #1f4a1a; opacity: .3; filter: blur(2px); transform: translate(-50%, -50%); animation: golSombra .5s 1s both; }
+        .gol-sombra { left: 50cqw; top: 89.5cqh; width: 16cqw; height: 2.6cqh; border-radius: 50%; background: #1f4a1a; opacity: .3; filter: blur(2px); transform: translate(-50%, -50%); animation: golSombra .65s 1.3s both; }
         .gol-intro, .gol-titulo { left: 6cqw; right: 6cqw; top: 12cqh; text-align: center; font-family: ${tit}; color: ${escura}; }
-        .gol-intro { font-size: 6.2cqw; font-style: italic; opacity: 0; animation: golVem .55s .2s both, golSome .35s 1.55s forwards; }
-        .gol-titulo { font-size: 7.4cqw; font-weight: 600; line-height: 1.15; animation: golVem .6s 3.3s both; }
+        .gol-intro { font-size: 6.2cqw; font-style: italic; opacity: 0; animation: golVem .72s .26s both, golSome .45s 2.02s forwards; }
+        .gol-titulo { font-size: 7.4cqw; font-weight: 600; line-height: 1.15; animation: golVem .78s 4.29s both; }
         .gol-grito { left: 50cqw; top: 17cqh; transform: translate(-50%, -50%); font: 700 24cqw/1 ${tit}; letter-spacing: -.03em; white-space: nowrap; color: ${escura};
-          text-shadow: .8cqw .8cqw 0 #fff, -.8cqw .8cqw 0 #fff, .8cqw -.8cqw 0 #fff, -.8cqw -.8cqw 0 #fff, 0 2.2cqw 0 rgba(0,0,0,.12); opacity: 0; animation: golGrito 1.25s 1.8s both; }
+          text-shadow: .8cqw .8cqw 0 #fff, -.8cqw .8cqw 0 #fff, .8cqw -.8cqw 0 #fff, -.8cqw -.8cqw 0 #fff, 0 2.2cqw 0 rgba(0,0,0,.12); opacity: 0; animation: golGrito 1.62s 2.34s both; }
         .gol-conf { left: 60cqw; top: 38cqh; width: 0; height: 0; z-index: 4; pointer-events: none; }
-        .gol-conf i { position: absolute; width: 2cqw; height: 3.4cqw; border-radius: .5cqw; opacity: 0; animation: golConf 1.4s calc(1.8s + var(--d)) cubic-bezier(.15,.7,.3,1) both; }
-        .gol-envwrap { left: 50cqw; top: 69cqh; width: 74cqw; translate: -50% -50%; z-index: 5; cursor: pointer; animation: golEnvVem .85s 2.7s cubic-bezier(.2,.9,.3,1.12) both; }
-        .gol-env { position: relative; width: 100%; aspect-ratio: 3 / 2; perspective: 1000px; animation: golFlutua 2.8s 3.6s ease-in-out infinite; }
+        .gol-conf i { position: absolute; width: 2cqw; height: 3.4cqw; border-radius: .5cqw; opacity: 0; animation: golConf 1.82s calc(2.34s + var(--d)) cubic-bezier(.15,.7,.3,1) both; }
+        .gol-envwrap { left: 50cqw; top: 69cqh; width: 74cqw; translate: -50% -50%; z-index: 5; cursor: pointer; animation: golEnvVem 1.1s 3.51s cubic-bezier(.2,.9,.3,1.12) both; }
+        .gol-env { position: relative; width: 100%; aspect-ratio: 3 / 2; perspective: 1000px; animation: golFlutua 3.64s 4.68s ease-in-out infinite; }
         .gol-env > span { position: absolute; }
         .gol-fundo { inset: 0; border-radius: 3cqw; background: ${escura}; box-shadow: 0 3cqw 6cqw -1cqw rgba(29,63,26,.4); }
-        .gol-carta { left: 5%; right: 5%; top: 5%; height: 90%; z-index: 2; display: grid; transition: transform .75s cubic-bezier(.2,.8,.25,1) .62s; }
+        .gol-carta { left: 5%; right: 5%; top: 5%; height: 90%; z-index: 2; display: grid; transition: transform .98s cubic-bezier(.2,.8,.25,1) .81s; }
         .gol-carta .placa { background: linear-gradient(#fff, ${fundo}); box-shadow: inset 0 0 0 .6cqw color-mix(in srgb, ${cor} 35%, white); min-width: 0; padding: 4cqw 3cqw; gap: .6cqw; justify-content: flex-start; border-radius: 2cqw; overflow: hidden; }
         .gol-carta .placa svg { width: 7cqw; height: 7cqw; flex: none; }
         .gol-carta .placa small { font-size: 2.6cqw; }
@@ -1072,11 +1072,11 @@
           background: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 4cqw, transparent 4cqw 8cqw), linear-gradient(165deg, color-mix(in srgb, ${cor} 82%, white), ${cor}); }
         .gol-frentew .para { position: absolute; left: 4%; right: 4%; bottom: 8%; color: #fff; font-size: 5cqw; text-shadow: 0 .4cqw .8cqw rgba(0,0,0,.3); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         .gol-abaw { left: 0; right: 0; top: 0; height: 60%; z-index: 4; transform-origin: 50% 0; filter: drop-shadow(0 .9cqw .8cqw rgba(0,0,0,.23));
-          transition: transform .55s cubic-bezier(.45,0,.2,1) .18s, z-index 0s .46s; }
+          transition: transform .72s cubic-bezier(.45,0,.2,1) .23s, z-index 0s .6s; }
         .gol-aba { position: absolute; inset: 0; border-radius: 3cqw 3cqw 0 0; clip-path: polygon(0 0, 100% 0, 50% 100%); background: linear-gradient(color-mix(in srgb, ${escura} 80%, ${cor}), ${cor}); }
         .gol-selo { left: 50%; top: 50%; width: 21%; aspect-ratio: 1; z-index: 5; translate: -50% -50%; background: #fff; box-shadow: 0 0 0 1.1cqw #fffdf4, 0 1.4cqw 2cqw rgba(0,0,0,.3);
-          transition: scale .3s ease-in, rotate .3s ease-in, opacity .3s; animation: golPulsa 1.7s 3.6s ease-in-out infinite; }
-        .gol-cena .dica { animation-delay: 3.5s; }
+          transition: scale .39s ease-in, rotate .39s ease-in, opacity .39s; animation: golPulsa 2.21s 4.68s ease-in-out infinite; }
+        .gol-cena .dica { animation-delay: 4.55s; }
         .abrindo .gol-env { animation: none; }
         /* Selo de cera na Gol: só a cera (mais escura que o envelope), sem fundo nem contorno. */
         .gol-selo.cera { width: 24%; background: none; box-shadow: none; border-radius: 0;
@@ -1085,7 +1085,7 @@
         .abrindo .gol-selo { animation: none; scale: 0; rotate: 220deg; opacity: 0; }
         .abrindo .gol-abaw { transform: rotateX(180deg); z-index: 1; }
         .abrindo .gol-carta { transform: translateY(-56%); }
-        .abrindo .gol-envwrap { scale: 1.12; transition: scale .5s ease-in 1.2s; }
+        .abrindo .gol-envwrap { scale: 1.12; transition: scale .65s ease-in 1.56s; }
         @keyframes golVem { from { opacity: 0; transform: translateY(2.5cqh); } to { opacity: 1; transform: none; } }
         @keyframes golSome { to { opacity: 0; } }
         @keyframes golTraveVem { from { opacity: 0; transform: translateY(-6cqh) scale(.9); } to { opacity: 1; transform: none; } }
