@@ -53,6 +53,33 @@ Em Fornecedores, cada categoria tem **Ver opções no catálogo**: abre o catál
 
 Abre com "Calculado para N pessoas" e a escolha da base (automático, previsto, confirmados, confirmados + talvez). **Comida e bebida** aparece em cartões (número grande e detalhe: "800 unid." / "8 centos"), com **Copiar lista** e **Mandar no WhatsApp**. **Lembrancinhas e itens** viram linhas compactas (nome, tipo e para quem, quantidade, custo e a situação para trocar ali mesmo); "Editar" abre os campos, item novo já abre aberto, e quando falta idade ou sexo das crianças a linha avisa. O cabeçalho mostra "1 de 3 itens prontos · R$ X". Sem itens, as sugestões prontas aparecem como cartões; mesas e a pergunta de menino ou menina ficam em "Ajustes".
 
+## Abertura do convite
+
+Em **Convite → Personalizar → Abertura do convite**, quem organiza escolhe o que o convidado vê antes do convite:
+
+| Tipo | Como é |
+|---|---|
+| Envelope (padrão) | o convidado toca no selo de cera, a aba abre e o cartão sai |
+| Cortina | cortina de teatro que se abre e revela o cartão |
+| Caixa de presente | a tampa voa e sai confete |
+| Cartão que abre | a capa abre como um livro |
+| Confete | chuva de confete em volta do cartão |
+| Meu HTML | HTML e CSS próprios, com `@keyframes` |
+| Imagem ou GIF | link de GIF, WebP, PNG ou SVG animado (ou `data:image`) |
+| Vídeo | link de MP4 ou WebM; começa sem som e abre o convite ao terminar ou ao tocar |
+| Sem abertura | o convite abre direto |
+
+As aberturas prontas usam as cores e a fonte do convite. Todas têm o botão "Pular", abrem com Enter e pulam com Esc. Também são puladas quando o celular pede menos movimento, e aparecem uma vez por visita. Se a imagem ou o vídeo não carregar, o convite abre direto. O botão **Ver a abertura** abre o convite com `?abertura=1`, que mostra a abertura de novo.
+
+**HTML próprio:**
+- campos: `{{titulo}}`, `{{convidado}}`, `{{quando}}`, `{{data}}`, `{{hora}}` e `{{local}}`;
+- o elemento marcado com `data-abrir` é o que o convidado toca (sem ele, a tela toda abre);
+- quando o convidado toca, a tela ganha a classe `abrindo`; a animação de saída é escrita como `.abrindo .algo { … }` e dura o tempo configurado (padrão 1.200 ms);
+- o HTML passa pela mesma limpeza das páginas do convite (sem scripts) e é montado sem ser relido como texto;
+- exemplo em `modelos/abertura-exemplo.html` (balões), carregado pelo botão "Usar o exemplo".
+
+Dados: `convite.abertura = { tipo, dica, html, duracao, midia }`. Convites antigos com `envelope: false` continuam sem abertura.
+
 ## Respostas novas ao convite
 
 Quando alguém responde o convite, o cartão do evento em Meus eventos mostra "N respostas novas ao convite". Tocar nele abre Convidados com as respostas novas destacadas, com a etiqueta "nova". Depois de ver, o selo some.
@@ -108,6 +135,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `06-conta-e-plano` | limites do plano grátis, baixar meus dados, excluir conta |
 | `07-pix` | Pix copia e cola no padrão do Banco Central: valor, código do evento, CRC e QR Code |
 | `08-respostas-novas` | selo de respostas novas no cartão, destaque em Convidados, some depois de ver |
+| `09-abertura` | cada tipo de abertura aparece, abre ao tocar e libera o convite; menos movimento, mídia quebrada, HTML seguro, editor |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
 

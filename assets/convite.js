@@ -707,7 +707,7 @@
     const chave = `giotto.envelope.${evId}`;
     let visto = false;
     try { visto = sessionStorage.getItem(chave) === '1'; } catch { /* sem armazenamento */ }
-    if (cv.envelope === false || visto || location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (visto && !qs.has('abertura')) return;
     const b = getComputedStyle(document.body);
     const v = (n, p) => (b.getPropertyValue(n) || '').trim() || p;
     const ap = aparenciaConvite();
@@ -849,6 +849,202 @@
     addEventListener('keydown', tecla);
   }
 
+  /* ---- Abertura do convite: envelope (padrão), outras prontas em CSS, HTML próprio, imagem/GIF ou vídeo ----
+     convite.abertura = { tipo, dica, html, duracao, midia }. Convites antigos: envelope === false vale "nenhuma".
+     ?abertura=1 na URL mostra de novo (botão "Ver a abertura" de quem organiza). */
+  const TIPOS_ABERTURA = ['envelope', 'cortina', 'presente', 'livro', 'confete', 'nenhuma', 'html', 'imagem', 'video'];
+  function configAbertura(cv) {
+    const ab = cv.abertura && typeof cv.abertura === 'object' ? cv.abertura : {};
+    const tipo = TIPOS_ABERTURA.includes(ab.tipo) ? ab.tipo : cv.envelope === false ? 'nenhuma' : 'envelope';
+    return { ...ab, tipo };
+  }
+  function abrirAbertura(ev, vals) {
+    const cv = ev.convite || {};
+    const ab = configAbertura(cv);
+    const forcar = qs.has('abertura');
+    if (ab.tipo === 'nenhuma') return;
+    if (!forcar && (location.hash.length > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    let visto = false;
+    try { visto = sessionStorage.getItem(`giotto.envelope.${evId}`) === '1'; } catch { /* sem armazenamento */ }
+    if (visto && !forcar) return;
+    if (ab.tipo === 'envelope') { abrirEnvelope(ev, vals); return; }
+    if ((ab.tipo === 'imagem' || ab.tipo === 'video') && !urlMidia(ab.midia, ab.tipo)) return;
+    if (ab.tipo === 'html' && !String(ab.html || '').trim()) return;
+    abrirCena(ev, vals, ab);
+  }
+  // Imagem: https ou data:image (GIF, WebP e SVG animados funcionam). Vídeo: só https.
+  function urlMidia(u, tipo) {
+    const v = String(u || '').trim();
+    if (/^https:\/\//i.test(v)) return v;
+    if (tipo === 'imagem' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);/i.test(v)) return v;
+    return '';
+  }
+  function abrirCena(ev, vals, ab) {
+    const tipo = ab.tipo;
+    const b = getComputedStyle(document.body);
+    const v = (n, p) => (b.getPropertyValue(n) || '').trim() || p;
+    const ap = aparenciaConvite();
+    const cor = v('--cor', '#b4781f'), escura = v('--cor-escura', '#8a5a12'), fundo = v('--cor-fundo', '#f7ecd9');
+    const tit = ap.titulo || "'Fraunces', Georgia, serif";
+    const fundoCena = ap.cor && !/rgba\(.*,\s*0\)$/.test(ap.cor) ? ap.cor : fundo;
+    const para = `Para <b>${vals.convidado ? esc(vals.convidado) : 'você'}</b>`;
+    const cartao = `<div class="placa">${estrela}<small>Você está convidado</small><strong>${esc(vals.titulo)}</strong>${vals.quando ? `<span>${esc(vals.quando)}</span>` : ''}</div>`;
+    const DICA = { cortina: 'Toque para abrir a cortina', presente: 'Toque para abrir o presente', livro: 'Toque para abrir o cartão', confete: 'Toque para comemorar', imagem: 'Toque para abrir o convite', video: 'Toque para ver o convite', html: 'Toque para abrir' };
+    // HTML próprio costuma ter o próprio texto: a frase padrão só aparece se quem organiza escrever uma.
+    const dica = String(ab.dica || '').trim().slice(0, 80) || (tipo === 'html' ? '' : DICA[tipo]);
+    // Confete: posições fixas (sem sorteio a cada abertura), espalhadas em volta do centro.
+    const confete = (n) => Array.from({ length: n }, (_, i) => {
+      const a = (i * 137.508) % 360, r = 28 + ((i * 53) % 34), cores = [cor, escura, fundo, '#e8b04a', '#d9667a', '#5b9bd5'];
+      return `<i style="--x:${(Math.cos(a * Math.PI / 180) * r).toFixed(1)}vmin;--y:${(Math.sin(a * Math.PI / 180) * r - 8).toFixed(1)}vmin;--r:${(i * 47) % 360}deg;--d:${(i % 5) * 40}ms;background:${cores[i % cores.length]}"></i>`;
+    }).join('');
+    let corpo = '', css = '', dur = 1300;
+    if (tipo === 'cortina') {
+      dur = 1500;
+      corpo = `<div class="alvo palco">${cartao}<div class="pano esq"></div><div class="pano dir"></div><div class="bambinela"></div><p class="para">${para}</p></div>`;
+      css = `.palco { position: absolute; inset: 0; cursor: pointer; overflow: hidden; }
+        .palco .placa { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 1; }
+        .pano { position: absolute; top: 0; bottom: 0; width: 51%; z-index: 2; transition: transform 1.3s cubic-bezier(.6,0,.2,1);
+          background: repeating-linear-gradient(90deg, ${escura} 0 2%, ${cor} 5%, ${escura} 9%), ${escura}; box-shadow: inset 0 -40px 60px rgba(0,0,0,.25); }
+        .pano.esq { left: 0; transform-origin: 0 0; border-bottom-right-radius: 40% 6%; }
+        .pano.dir { right: 0; transform-origin: 100% 0; border-bottom-left-radius: 40% 6%; }
+        .bambinela { position: absolute; left: -2%; right: -2%; top: 0; height: 11%; z-index: 3; background: repeating-linear-gradient(90deg, ${escura} 0 4%, ${cor} 6%, ${escura} 8%);
+          border-bottom-left-radius: 50% 30%; border-bottom-right-radius: 50% 30%; box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+        .palco .para { position: absolute; left: 0; right: 0; bottom: 22%; z-index: 4; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.45); transition: opacity .3s; }
+        .abrindo .pano.esq { transform: translateX(-96%) scaleX(.5); } .abrindo .pano.dir { transform: translateX(96%) scaleX(.5); }
+        .abrindo .palco .para { opacity: 0; }`;
+    } else if (tipo === 'presente') {
+      dur = 1400;
+      corpo = `<div class="alvo pres"><div class="caixa"><div class="tampa"><span class="laco"></span></div><div class="base"></div></div><p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(28)}</div></div>`;
+      css = `.pres { position: relative; display: grid; justify-items: center; gap: 22px; cursor: pointer; }
+        .caixa { --w: min(62vw, 240px); position: relative; width: var(--w); height: calc(var(--w) * .82); animation: chega .7s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 18px 22px rgba(60,40,20,.25)); }
+        .base { position: absolute; left: 4%; right: 4%; bottom: 0; height: 74%; border-radius: 6px; background: linear-gradient(90deg, transparent 43%, ${fundo} 43% 57%, transparent 57%), ${cor}; }
+        .tampa { position: absolute; left: 0; right: 0; top: 8%; height: 24%; border-radius: 6px; z-index: 2; background: linear-gradient(90deg, transparent 43%, ${fundo} 43% 57%, transparent 57%), ${escura};
+          transition: transform .9s cubic-bezier(.3,.7,.3,1), opacity .6s ease .3s; }
+        .laco { position: absolute; left: 50%; bottom: 88%; width: 46%; height: 70%; transform: translateX(-50%); }
+        .laco::before, .laco::after { content: ''; position: absolute; bottom: 0; width: 50%; height: 100%; border: 6px solid ${fundo}; border-radius: 50% 50% 10% 50%; }
+        .laco::before { left: 0; transform: rotate(-18deg); } .laco::after { right: 0; transform: scaleX(-1) rotate(-18deg); }
+        .abrindo .tampa { transform: translateY(-55vh) rotate(-28deg); opacity: 0; }
+        .abrindo .caixa { animation: balanca .5s ease; }
+        @keyframes balanca { 30% { transform: rotate(-4deg); } 60% { transform: rotate(3deg); } }`;
+    } else if (tipo === 'livro') {
+      dur = 1700;
+      corpo = `<div class="alvo livro"><div class="miolo">${cartao}</div><div class="capa"><span class="capa-ic">${estrela}</span><p class="para">${para}</p></div></div>`;
+      css = `.livro { --w: min(78vw, 320px); position: relative; width: var(--w); height: calc(var(--w) * 1.3); perspective: 1400px; cursor: pointer; animation: chega .7s cubic-bezier(.2,.8,.2,1) both; }
+        .miolo, .capa { position: absolute; inset: 0; border-radius: 4px 12px 12px 4px; }
+        .miolo { background: ${ap.cartao || '#fffdf9'}; display: grid; place-items: center; box-shadow: 0 18px 30px -10px rgba(60,40,20,.35); }
+        .miolo .placa { box-shadow: none; }
+        .capa { transform-origin: 0 50%; transition: transform 1.2s cubic-bezier(.45,0,.2,1); backface-visibility: hidden; display: grid; place-items: center; align-content: center; gap: 18px;
+          background: radial-gradient(circle at 30% 25%, color-mix(in srgb, ${cor} 70%, white), ${cor} 45%, ${escura}); box-shadow: inset 6px 0 10px rgba(0,0,0,.18), 0 18px 30px -10px rgba(60,40,20,.35); }
+        .capa-ic svg { width: 64px; height: 64px; stroke: #fff; } .capa .para { color: #fff; }
+        .abrindo .capa { transform: rotateY(-165deg); }`;
+    } else if (tipo === 'confete') {
+      dur = 1500;
+      corpo = `<div class="alvo festa-alvo">${cartao}<p class="para">${para}</p><div class="festa" aria-hidden="true">${confete(60)}</div></div>`;
+      css = `.festa-alvo { position: relative; display: grid; justify-items: center; gap: 18px; cursor: pointer; }
+        .festa-alvo .placa { animation: chega .7s cubic-bezier(.2,.8,.2,1) both, pulsa 2.4s ease-in-out 1s infinite; }
+        @keyframes pulsa { 50% { transform: scale(1.03); } }
+        .abrindo .festa-alvo .placa { animation: none; transform: scale(1.12); transition: transform .5s ease; }`;
+    } else if (tipo === 'imagem' || tipo === 'video') {
+      dur = 600;
+      const src = esc(urlMidia(ab.midia, tipo));
+      corpo = `<div class="alvo midia-alvo">${tipo === 'imagem' ? `<img class="midia" src="${src}" alt="Abertura do convite">`
+        : `<video class="midia" src="${src}" autoplay muted playsinline preload="auto" aria-label="Vídeo de abertura do convite"></video>`}</div>`;
+      css = `.midia-alvo { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; }
+        .midia { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; transition: transform .6s ease; }
+        .abrindo .midia { transform: scale(1.12); }`;
+    } else if (tipo === 'html') {
+      dur = Math.min(6000, Math.max(300, Number(ab.duracao) || 1200));
+    }
+    const host = document.createElement('div');
+    host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;');
+    const sr = host.attachShadow({ mode: 'open' });
+    sr.innerHTML = `<style></style><div class="cena" role="dialog" aria-modal="true" aria-label="Abertura do convite"><button type="button" class="pular">Pular</button><div class="conteudo"></div><p class="dica"></p></div>`;
+    sr.querySelector('style').textContent = `:host { all: initial; }
+      * { box-sizing: border-box; }
+      .cena { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        padding: 24px 16px calc(24px + env(safe-area-inset-bottom)); font: 16px/1.4 ${b.fontFamily || 'system-ui, sans-serif'}; color: ${escura};
+        background-color: ${fundoCena}; background-image: ${ap.imagem || 'none'}; background-size: ${ap.tamanho || 'auto'};
+        transition: opacity .7s ease; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+      .conteudo { display: contents; }
+      .placa { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 26px; min-width: min(78vw, 300px);
+        background: ${ap.cartao || '#fffdf9'}; border-radius: 10px; box-shadow: 0 14px 30px -12px rgba(60,40,20,.35); transition: transform 1.1s cubic-bezier(.5,0,.2,1); }
+      .placa svg { width: 30px; height: 30px; stroke: ${cor}; }
+      .placa small { font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: color-mix(in srgb, ${escura} 75%, transparent); }
+      .placa strong { font-family: ${tit}; font-weight: 600; font-size: clamp(1.1rem, 5.4vw, 1.5rem); line-height: 1.15; color: ${escura}; overflow-wrap: anywhere; }
+      .placa span { font-size: .82rem; color: color-mix(in srgb, ${escura} 80%, transparent); }
+      .para { margin: 0; text-align: center; font-family: ${tit}; font-style: italic; font-size: clamp(.95rem, 4.4vw, 1.15rem); }
+      .para b { font-weight: 600; font-style: normal; }
+      .alvo:focus, [data-abrir]:focus { outline: none; }
+      .cena:has(.alvo:focus-visible, [data-abrir]:focus-visible) .dica { text-decoration: underline; text-underline-offset: 4px; }
+      /* Aberturas de tela cheia: a frase vai para baixo, num selo claro, para não ficar atrás do pano ou da imagem. */
+      .tela-cheia .dica { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+        padding: 9px 16px; border-radius: 999px; background: rgba(255,253,249,.9); color: ${escura}; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+      @keyframes chega { from { opacity: 0; transform: translateY(40px) rotate(-3deg); } to { opacity: 1; transform: none; } }
+      .festa { position: absolute; left: 50%; top: 45%; width: 0; height: 0; pointer-events: none; }
+      .festa i { position: absolute; width: 9px; height: 14px; border-radius: 2px; opacity: 0; }
+      .abrindo .festa i { animation: voa 1.1s cubic-bezier(.15,.7,.3,1) var(--d) forwards; }
+      @keyframes voa { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30vmin)) rotate(calc(var(--r) + 540deg)); } }
+      .dica { margin: 0; font-size: .95rem; letter-spacing: .02em; opacity: 0; animation: aparece .6s ease 1s forwards; text-align: center; position: relative; z-index: 5; }
+      @keyframes aparece { to { opacity: .9; } }
+      .pular { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 10; border: 0; background: rgba(255,255,255,.6); color: ${escura};
+        font-family: inherit; font-size: .85rem; font-weight: 500; line-height: 1; padding: 10px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(4px); }
+      .abrindo .dica, .abrindo .pular { opacity: 0 !important; transition: opacity .3s; animation: none; pointer-events: none; }
+      .revela { opacity: 0; pointer-events: none; }
+      ${css}`;
+    const cena = sr.querySelector('.cena');
+    const caixa = sr.querySelector('.conteudo');
+    sr.querySelector('.dica').textContent = dica;
+    if (!dica) sr.querySelector('.dica').remove();
+    if (['cortina', 'imagem', 'video', 'html'].includes(tipo)) cena.classList.add('tela-cheia');
+    if (tipo === 'html') {
+      // HTML próprio: limpo como o modelo do convite e montado sem ser relido como texto (ver paginaPropria).
+      const html = String(ab.html || '').slice(0, 60000).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, k) => {
+        k = k.toLowerCase();
+        if (k === 'convidado') return esc(vals.convidado || 'você');
+        return k in vals ? esc(vals[k]) : m;
+      });
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      limparModelo(doc);
+      doc.head.querySelectorAll('link').forEach((l) => { if (![...document.head.querySelectorAll('link')].some((x) => x.href === l.href)) document.head.appendChild(l); });
+      const cssProprio = [...doc.querySelectorAll('style')].map((st) => { const t = st.textContent; st.remove(); return t; }).join('\n');
+      const extra = document.createElement('style'); extra.textContent = cssProprio; sr.appendChild(extra);
+      const raiz = document.createElement('div'); raiz.className = 'propria'; raiz.append(...doc.body.childNodes);
+      caixa.appendChild(raiz);
+      if (!raiz.querySelector('[data-abrir]')) { raiz.classList.add('alvo'); raiz.setAttribute('style', 'position:absolute;inset:0;cursor:pointer;'); }
+    } else {
+      const tpl = document.createElement('template'); tpl.innerHTML = corpo; caixa.appendChild(tpl.content);
+    }
+    const alvos = [...sr.querySelectorAll('.alvo, [data-abrir]')];
+    alvos.forEach((el) => { el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Abrir o convite'); });
+    const ovf = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.appendChild(host);
+    setTimeout(() => { if (alvos[0]) alvos[0].focus({ preventScroll: true }); }, 50);
+    const marcar = () => { try { sessionStorage.setItem(`giotto.envelope.${evId}`, '1'); } catch { /* sem armazenamento */ } };
+    let feito = false;
+    const fim = () => {
+      if (!host.isConnected) return;
+      host.remove();
+      document.documentElement.style.overflow = ovf;
+      removeEventListener('keydown', tecla);
+    };
+    const abrir = () => {
+      if (feito) return;
+      feito = true; marcar(); scrollTo(0, 0);
+      cena.classList.add('abrindo');
+      setTimeout(() => cena.classList.add('revela'), dur);
+      setTimeout(fim, dur + 750);
+    };
+    const pular = () => { feito = true; marcar(); cena.classList.add('revela'); setTimeout(fim, 700); };
+    const tecla = (e) => { if (e.key === 'Escape') pular(); else if ((e.key === 'Enter' || e.key === ' ') && !feito) { e.preventDefault(); abrir(); } };
+    alvos.forEach((el) => el.addEventListener('click', abrir));
+    sr.querySelector('.pular').addEventListener('click', (e) => { e.stopPropagation(); pular(); });
+    addEventListener('keydown', tecla);
+    // Mídia que não carrega não pode prender o convidado na abertura.
+    const m = sr.querySelector('.midia');
+    if (m) { m.addEventListener('error', pular); if (m.tagName === 'VIDEO') m.addEventListener('ended', abrir); }
+  }
+
   function render(ev) {
     const cv = ev.convite || {};
     const convidado = (ev.convidados || []).find((c) => c && c.id === convId) || null;
@@ -927,7 +1123,7 @@
     ligarContagem(ev);
     ligarBarra(encerrado, prazoTxt);
     atualizarCta();
-    abrirEnvelope(ev, VALS);
+    abrirAbertura(ev, VALS);
   }
 
   function formRsvp(ev, ctx) {

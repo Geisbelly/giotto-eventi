@@ -2344,6 +2344,13 @@
       if (a === 'sinc-eventos') sincronizarEventos();
       if (a === 'esquecer-chave') sairConta();
       if (a === 'baixar-dados') baixarDados();
+      if (a === 'ab-exemplo') {
+        const ev = evAtual();
+        if (String((ev.convite.abertura || {}).html || '').trim() && !confirm('Trocar o HTML da abertura pelo exemplo?')) return;
+        fetch('modelos/abertura-exemplo.html', { cache: 'no-store' }).then((r) => r.text()).then((txt) => {
+          ev.convite.abertura = { ...(ev.convite.abertura || {}), tipo: 'html', html: txt }; salvarEvento(ev); toast('Exemplo carregado. Toque em Ver a abertura.');
+        }).catch(() => toast('Não consegui carregar o exemplo agora.'));
+      }
       if (a === 'ver-novas') { S.abaEvDe = b.dataset.id; S.abaEv = 'convidados'; S.convF = 'todos'; S.convBusca = ''; S.convAberto = new Set(); location.hash = `#evento/${b.dataset.id}`; }
       if (a === 'instalar-app') instalarApp();
       if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
@@ -2390,10 +2397,11 @@
         v = numDe(v);
         if (v == null && t.value.trim()) { toast('Não entendi o valor. Use números, ex.: 1.500'); t.value = ''; }
       }
+      if (t.dataset.evc === 'convite.abertura.html' && String(v).length > 60000) { toast('O HTML da abertura passou de 60.000 caracteres. Use links para as imagens.'); return; }
       if (t.dataset.evc === 'convite.modelo_html' && String(v).length > 200000) { toast('O HTML passou de 200.000 caracteres. Tire imagens embutidas e use links.'); return; }
       setCaminho(ev, t.dataset.evc, v);
       // Mudar a categoria muda o agrupamento do orçamento: redesenha a página.
-      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
+      const estrutura = t.tagName === 'SELECT' || tp === 'bool' || t.dataset.evc === 'convite.abertura.tipo' || /^tarefas\.\d+\.prazo$|^cronograma\.\d+\.hora$/.test(t.dataset.evc) || /^gastos\.\d+\.categoria$/.test(t.dataset.evc) || /^escolhas\.\d+\.pessoas$|^buffet_isento_ate$|^convite\.prazo$|^convidados\.\d+\.lugares$|^convite\.paginas\.\d+\.titulo$/.test(t.dataset.evc);
       salvarEvento(ev, { render: estrutura });
       if (!estrutura && /^(itens_festa\.|mesas$|pessoas_mesa$)/.test(t.dataset.evc)) { const it = $('#itens-corpo'); if (it) it.innerHTML = itensHtml(ev); }
       if (!estrutura) {
@@ -3500,7 +3508,7 @@
         <label class="campo"><span>Aparência do convite</span><select data-evc="convite.modelo">
           <option value="" ${cv.modelo !== 'html' ? 'selected' : ''}>Modelo pronto (escolho as cores)</option>
           <option value="html" ${cv.modelo === 'html' ? 'selected' : ''}>Meu próprio HTML (design livre)</option></select></label>
-        <label class="chk"><input type="checkbox" data-evc="convite.envelope" data-tipo="bool" ${cv.envelope !== false ? 'checked' : ''}>Abrir com envelope animado: o convidado toca no selo de sol e o convite sai do envelope</label>
+        ${aberturaCfgHtml(ev, cv)}
         ${cv.modelo === 'html' ? `<div class="modelo-html">
           <p class="ajuda">Cole aqui o HTML do convite com o seu design. Onde quiser os dados do evento, escreva os campos entre chaves duplas:
             <code>{{titulo}}</code> <code>{{ola}}</code> <code>{{data}}</code> <code>{{dia}}</code> <code>{{mes}}</code> <code>{{horario}}</code> <code>{{local}}</code> <code>{{endereco}}</code> <code>{{tema}}</code> <code>{{mensagem}}</code> <code>{{prazo}}</code> <code>{{faltam}}</code>.
@@ -4788,10 +4796,43 @@
     return o[u];
   }
   function evAtual() { return S.eventos[S.paginaEv] ? evCompleto(S.eventos[S.paginaEv]) : null; }
+  /* ---- Abertura do convite (o que o convidado vê antes do convite) ---- */
+  const ABERTURAS = [
+    ['envelope', 'Envelope', 'Toca no selo e o cartão sai do envelope'], ['cortina', 'Cortina', 'A cortina de teatro se abre'],
+    ['presente', 'Caixa de presente', 'A tampa voa e sai confete'], ['livro', 'Cartão que abre', 'A capa abre como um livro'],
+    ['confete', 'Confete', 'Chuva de confete revela o convite'], ['html', 'Meu HTML', 'Sua animação em HTML e CSS'],
+    ['imagem', 'Imagem ou GIF', 'GIF, WebP ou SVG animado'], ['video', 'Vídeo', 'MP4 ou WebM curto'], ['nenhuma', 'Sem abertura', 'O convite abre direto'],
+  ];
+  const tipoAbertura = (cv) => ((cv.abertura || {}).tipo && ABERTURAS.some(([k]) => k === cv.abertura.tipo) ? cv.abertura.tipo : cv.envelope === false ? 'nenhuma' : 'envelope');
+  function aberturaCfgHtml(ev, cv) {
+    const ab = cv.abertura || {};
+    const tipo = tipoAbertura(cv);
+    const ver = `${linkConvite(ev)}&abertura=1`;
+    return `<fieldset class="ab-cfg"><legend>Abertura do convite</legend>
+      <p class="ajuda">O que o convidado vê antes do convite, ao abrir o link. Usa as cores e a fonte do convite. Quem prefere menos movimento no celular vai direto ao convite.</p>
+      <div class="ab-opcoes">${ABERTURAS.map(([k, r, d]) => `<label class="ab-op"><input type="radio" name="ab-tipo" value="${k}" data-evc="convite.abertura.tipo" ${tipo === k ? 'checked' : ''}>
+        <span><strong>${r}</strong><small>${d}</small></span></label>`).join('')}</div>
+      ${tipo === 'html' ? `<div class="ab-campos">
+        <p class="ajuda">Escreva a abertura em HTML e CSS (pode usar <code>@keyframes</code>). Campos: <code>{{titulo}}</code> <code>{{convidado}}</code> <code>{{quando}}</code> <code>{{data}}</code> <code>{{hora}}</code> <code>{{local}}</code>.
+          Marque com <code>data-abrir</code> o que o convidado toca para abrir (sem isso, a tela toda abre). Quando ele toca, a tela ganha a classe <code>abrindo</code>: use <code>.abrindo .seu-elemento { … }</code> para animar a saída.
+          Scripts não rodam e imagens precisam ser links (https://…).</p>
+        <textarea class="codigo" data-evc="convite.abertura.html" rows="12" spellcheck="false" autocapitalize="off" placeholder="<style>…</style>&#10;<div data-abrir>…</div>">${esc(ab.html || '')}</textarea>
+        <div class="acoes-linha"><button type="button" class="btn" data-acao="ab-exemplo">Usar o exemplo (balões)</button></div>
+        <label class="campo ab-dur"><span>Tempo da animação de saída (milissegundos)</span><input type="number" min="300" max="6000" step="100" inputmode="numeric" data-evc="convite.abertura.duracao" data-tipo="num" value="${esc(ab.duracao || '')}" placeholder="1200"></label></div>` : ''}
+      ${tipo === 'imagem' || tipo === 'video' ? `<div class="ab-campos"><label class="campo"><span>${tipo === 'imagem' ? 'Link da imagem (GIF, WebP, PNG ou SVG animado)' : 'Link do vídeo (MP4 ou WebM, de preferência curto e leve)'}</span>
+        <input type="url" inputmode="url" data-evc="convite.abertura.midia" value="${esc(ab.midia || '')}" placeholder="https://…"></label>
+        <p class="ajuda">${tipo === 'video' ? 'O vídeo começa sem som e o convite abre quando ele termina ou quando o convidado toca.' : 'O convite abre quando o convidado toca na imagem.'} Se o link não carregar, o convite abre direto.</p></div>` : ''}
+      ${!['envelope', 'nenhuma'].includes(tipo) ? `<label class="campo"><span>Frase de chamada (opcional)</span><input data-evc="convite.abertura.dica" maxlength="80" value="${esc(ab.dica || '')}" placeholder="Toque para abrir"></label>` : ''}
+      ${tipo !== 'nenhuma' ? `<p><a class="btn" href="${esc(ver)}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver a abertura</a></p>` : ''}
+    </fieldset>`;
+  }
   function setCaminho(obj, caminho, v) {
     const ps = caminho.split('.');
     let o = obj;
-    for (let i = 0; i < ps.length - 1; i++) { o = o[ps[i]]; if (!o) return; }
+    for (let i = 0; i < ps.length - 1; i++) {
+      if (!o[ps[i]] || typeof o[ps[i]] !== 'object') { if (/^\d+$/.test(ps[i]) || !/^[a-z_]+$/.test(ps[i + 1])) return; o[ps[i]] = {}; }
+      o = o[ps[i]];
+    }
     o[ps[ps.length - 1]] = v;
   }
   // obj = nome do brinquedo/item da empresa. Sem obj, a escolha é a empresa inteira.
