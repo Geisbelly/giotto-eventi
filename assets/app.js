@@ -4,7 +4,7 @@
   /* ============ Config e utilidades ============ */
   const CFG = Object.assign({ apiUrl: '', repo: '' }, window.LEP_CONFIG || {});
   const API = (CFG.apiUrl || '').replace(/\/+$/, '');
-  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', ui: 'lep.ui.v1' };
+  const LS = { catalogo: 'lep.catalogo.v1', eventos: 'lep.eventos.v1', evPend: 'lep.eventos.pend.v1', evBase: 'lep.eventos.base.v1', visitas: 'lep.visitas.v1', pendentes: 'lep.pendentes.v1', chave: 'lep.chave', usuario: 'lep.usuario', contaEv: 'lep.contaev.v1', ui: 'lep.ui.v1' };
   const MAX_CMP = 4;
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -429,7 +429,8 @@
     eventos: lsGet(LS.eventos, {}), evPend: new Set(lsGet(LS.evPend, [])), evBase: lsGet(LS.evBase, {}),
     visitas: lsGet(LS.visitas, {}),
     pendentes: new Set(lsGet(LS.pendentes, [])),
-    chave: lsGet(LS.chave, ''),
+    chave: lsGet(LS.chave, ''), // token da sessão da conta (ou a chave de edição antiga)
+    usuario: lsGet(LS.usuario, null), contaEv: lsGet(LS.contaEv, {}), cfg: null, plano: {},
     aba: 'todos',
     f: { busca: '', tipo: '', evento: '', cap: '', preco: '', ordem: 'relevancia', rapidos: new Set() },
     cmp: new Set(),
@@ -451,14 +452,19 @@
   // Visitas e cadastros vão direto para a nuvem, sem chave. A chave vale para excluir e para os eventos.
   function pedeChaveParaExcluir() {
     if (!API || S.chave) return false;
-    toast('Para excluir, informe a chave de edição.');
+    toast('Para excluir, entre na sua conta.');
     if (!$('#config').open) abrirConfig();
     return true;
   }
+  const auth = () => (S.chave ? { 'X-Chave': S.chave } : {});
+  const primeiroNome = () => String((S.usuario && S.usuario.nome) || '').trim().split(/\s+/)[0] || 'Minha conta';
+  const ehAdmin = () => !!(S.usuario && S.usuario.papel === 'admin');
+  let avisouVisita = false;
   function salvarVisita(id, patch, { render = true } = {}) {
     S.visitas[id] = Object.assign(visita(id), patch, { atualizado_em: new Date().toISOString() });
     lsSet(LS.visitas, S.visitas);
     if (API) { S.pendentes.add(id); lsSet(LS.pendentes, [...S.pendentes]); }
+    if (API && !S.chave && !avisouVisita) { avisouVisita = true; toast('Guardado neste aparelho. Entre na sua conta para salvar na nuvem.'); }
     clearTimeout(timerSync);
     timerSync = setTimeout(sincronizar, 800);
     atualizarSync();
@@ -475,12 +481,12 @@
     const t = $('#txt-sync');
     if (t) t.textContent = textoSync();
     const c = $('#sync-curto');
-    if (c) { c.textContent = SYNC_CURTO[S.sync] || ''; c.parentElement.title = textoSync() + ' Toque para sincronização e backup.'; }
+    if (c) { c.textContent = rotuloConta(); c.parentElement.title = textoSync() + ' Toque para ver sua conta.'; }
   }
   function textoSync() {
     return {
       local: 'Nuvem não configurada neste site.',
-      'sem-chave': 'Entre com a chave de edição para salvar. Tudo fica na nuvem, em qualquer aparelho.',
+      'sem-chave': 'Entre na sua conta para salvar. Tudo fica na nuvem, em qualquer aparelho.',
       pendente: 'Salvando na nuvem…',
       ok: 'Tudo salvo na nuvem',
       erro: 'Sem conexão com a nuvem agora. Tento de novo sozinho assim que voltar.',
@@ -489,8 +495,9 @@
 
   async function carregarRemoto() {
     if (!API) return;
+    if (!S.chave) { atualizarSync(S.pendentes.size ? 'sem-chave' : 'ok'); return; }
     try {
-      const r = await fetch(`${API}/visitas`, { cache: 'no-store' });
+      const r = await fetch(`${API}/visitas`, { cache: 'no-store', headers: auth() });
       if (!r.ok) throw new Error(r.status);
       const linhas = await r.json();
       for (const { local_id: id, dados, atualizado_em: em } of linhas) {
@@ -508,13 +515,15 @@
 
   async function sincronizar() {
     if (!API || !S.pendentes.size) { atualizarSync(); return; }
+    if (!S.chave) { atualizarSync('sem-chave'); return; }
     atualizarSync('pendente');
     let falhou = false;
     for (const id of [...S.pendentes]) {
       try {
         const r = await fetch(`${API}/visitas/${encodeURIComponent(id)}`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S.visitas[id]),
+          method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(S.visitas[id]),
         });
+        if (r.status === 401) { atualizarSync('sem-chave'); return; }
         if (!r.ok) throw new Error(r.status);
         S.pendentes.delete(id);
       } catch { falhou = true; }
@@ -569,7 +578,8 @@
 
   /* ============ Render: topo ============ */
   const TITULOS = { espacos: 'Espaços para eventos' };
-  const SYNC_CURTO = { local: 'Sem nuvem', 'sem-chave': 'Na nuvem', pendente: 'Salvando…', ok: 'Na nuvem', erro: 'Sem conexão' };
+  const SYNC_CURTO = { local: 'Sem nuvem', 'sem-chave': 'Entrar', pendente: 'Salvando…', ok: 'Na nuvem', erro: 'Sem conexão' };
+  const rotuloConta = () => (!API ? SYNC_CURTO.local : !S.chave ? 'Entrar' : S.sync === 'ok' ? primeiroNome() : SYNC_CURTO[S.sync] || primeiroNome());
   function renderNav() {
     const nEv = eventosAtivos().length;
     const cat = CATS[S.secao] ? S.secao : S.ultCat;
@@ -584,7 +594,7 @@
       <button type="button" data-acao="ver-favoritos" ${emCat && S.aba === 'favoritos' ? 'aria-current="page"' : ''}>${ic('coracao')}<span>Favoritos</span></button>
       <button type="button" data-acao="abrir-comparar">${ic('comparar')}<span>Comparar</span>${badge(S.cmp.size, 'escuro')}</button>
       <a href="#eventos" ${emEv ? 'aria-current="page"' : ''}>${ic('eventos')}<span>Eventos</span>${badge(nEv, 'ouro')}</a>`;
-    const t = $('#sync-curto'); if (t) t.textContent = SYNC_CURTO[S.sync] || '';
+    const t = $('#sync-curto'); if (t) t.textContent = rotuloConta();
   }
   function renderNumeros() {
     if (S.secao === 'eventos') {
@@ -593,7 +603,7 @@
       const contratados = evs.reduce((a, e) => a + (e.escolhas || []).filter((x) => x.status === 'contratado').length, 0);
       $('#trilha').innerHTML = '<a href="#espacos">Início</a> <span aria-hidden="true">/</span> <span>Meus eventos</span>';
       $('#titulo-pagina').textContent = 'Meus eventos';
-      $('#numeros').textContent = eventosTrancados() && !evs.length ? 'Protegidos pela chave de edição' : [`${evs.length} ${evs.length === 1 ? 'evento' : 'eventos'}`,
+      $('#numeros').textContent = eventosTrancados() && !evs.length ? 'Entre na sua conta para ver seus eventos' : [`${evs.length} ${evs.length === 1 ? 'evento' : 'eventos'}`,
         prox ? `próximo ${diasAte(prox.data) === 0 ? 'hoje' : `em ${diasAte(prox.data)} dias`}` : null,
         contratados ? `${contratados} ${contratados === 1 ? 'fornecedor contratado' : 'fornecedores contratados'}` : null].filter(Boolean).join(' · ');
       return;
@@ -1219,26 +1229,88 @@
     $('#comparar').showModal();
   }
 
-  /* ============ Config / backup ============ */
-  function abrirConfig() {
+  /* ============ Conta ============ */
+  async function carregarCfg() {
+    if (!API || S.cfg) return S.cfg;
+    try { const r = await fetch(`${API}/config`); if (r.ok) S.cfg = await r.json(); } catch { /* sem conexão */ }
+    return S.cfg;
+  }
+  const precoTxt = () => (S.cfg ? brl(S.cfg.preco_evento_centavos / 100) : '');
+  function abrirConfig(modo) {
     const d = $('#config');
+    const u = S.usuario;
+    const formConta = (m) => `
+      <div class="seg-f" role="group" aria-label="Entrar ou criar conta" style="margin-bottom:12px">
+        <button type="button" aria-pressed="${m === 'entrar'}" data-acao="conta-modo" data-modo="entrar">Entrar</button>
+        <button type="button" aria-pressed="${m === 'criar'}" data-acao="conta-modo" data-modo="criar">Criar conta</button>
+      </div>
+      <form id="form-conta" data-modo="${m}" novalidate>
+        ${m === 'criar' ? '<label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" required maxlength="120"></label>' : ''}
+        <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+        <label class="campo"><span>Senha${m === 'criar' ? ' (mínimo 8 caracteres)' : ''}</span><input name="senha" type="password" autocomplete="${m === 'criar' ? 'new-password' : 'current-password'}" required minlength="8"></label>
+        <p class="erro-form" id="conta-erro" role="alert" style="color:#b3261e;min-height:1.2em;margin:4px 0"></p>
+        <div class="acoes"><button class="btn primario" type="submit">${m === 'criar' ? 'Criar conta' : 'Entrar'}</button></div>
+      </form>
+      <details style="margin-top:12px"><summary>Tenho a chave de edição antiga</summary>
+        <label class="campo"><span>Chave de edição</span><input id="in-chave" type="password" autocomplete="off" placeholder="Digite a chave"></label>
+        <div class="acoes"><button class="btn" data-acao="salvar-chave">Entrar com a chave</button></div>
+      </details>`;
     d.innerHTML = `<div class="folha-corpo">
-      <h2>Salvar na nuvem</h2>
-      ${API
-        ? `<p>Visitas, cadastros e edições do catálogo são salvos direto na nuvem, sem chave, e aparecem em qualquer aparelho. A chave de edição é pedida para <strong>excluir</strong> e para abrir os <strong>eventos</strong>, que ficam protegidos porque têm contatos, convidados e orçamento (pergunte a quem cuida do site).</p>
-           <label class="campo"><span>Chave de edição</span><input id="in-chave" type="password" autocomplete="off" value="${esc(S.chave)}" placeholder="Digite a chave"></label>
-           <div class="acoes"><button class="btn primario" data-acao="salvar-chave">${S.chave ? 'Trocar chave' : 'Guardar chave'}</button>${S.chave ? '<button class="btn" data-acao="esquecer-chave">Sair</button>' : ''}</div>`
-        : `<p>A nuvem não está configurada neste site.</p>`}
-      <p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>
-      <h2 style="margin-top:22px">Backup</h2>
-      <p>Baixe um arquivo com todas as suas visitas, prós, contras e anotações, ou restaure um backup.</p>
-      <div class="acoes">
-        <button class="btn" data-acao="exportar">Baixar backup</button>
-        <label class="btn" style="cursor:pointer">Restaurar backup<input id="in-import" type="file" accept="application/json,.json" hidden></label>
-        <button class="btn ghost" data-fechar>Fechar</button>
-      </div></div>`;
-    d.showModal();
+      <h2>${u ? 'Sua conta' : S.chave ? 'Chave de edição' : 'Entre na sua conta'}</h2>
+      ${!API ? '<p>A nuvem não está configurada neste site.</p>'
+        : u ? `<p><strong>${esc(u.nome)}</strong><br><span class="fraco">${esc(u.email || '')}</span>${u.papel === 'admin' ? ' · administrador' : ''}</p>
+           <div class="acoes">${u.papel === 'admin' ? '<a class="btn ouro" href="admin.html">Console de admin</a>' : ''}<button class="btn" data-acao="esquecer-chave">Sair</button></div>`
+        : S.chave ? `<p>Você entrou com a chave de edição antiga, que enxerga todos os eventos.</p>
+           <div class="acoes"><a class="btn ouro" href="admin.html">Console de admin</a><button class="btn" data-acao="esquecer-chave">Sair</button></div>`
+        : `<p>Com uma conta você salva suas avaliações e planeja seus eventos em qualquer aparelho. Criar e planejar é grátis${precoTxt() ? `; publicar o convite de um evento custa ${esc(precoTxt())}` : ''}.</p>${formConta(modo === 'criar' ? 'criar' : 'entrar')}`}
+      ${S.chave ? '<p class="estado-salvo"><span class="ponto-sync"></span><span id="txt-sync"></span></p>' : ''}
+      <div class="acoes" style="margin-top:16px"><button class="btn ghost" data-fechar>Fechar</button></div></div>`;
+    if (!d.open) d.showModal();
+    const f = $('#form-conta');
+    if (f) {
+      f.addEventListener('submit', (e) => { e.preventDefault(); entrarConta(f); });
+      if (!S.cfg) carregarCfg().then(() => { if (d.open && !S.chave && S.cfg) abrirConfig(f.dataset.modo); });
+    }
     atualizarSync();
+  }
+  async function depoisDeEntrar(msg) {
+    toast(msg);
+    $('#config').close();
+    S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
+    await Promise.all([carregarRemoto(), carregarEventos()]);
+    renderTudo();
+  }
+  async function entrarConta(f) {
+    const modo = f.dataset.modo;
+    const g = (n) => (f.elements[n] ? f.elements[n].value.trim() : '');
+    const erro = (t) => { $('#conta-erro').textContent = t; };
+    if (modo === 'criar' && !g('nome')) return erro('Informe seu nome.');
+    if (!/^\S+@\S+\.\S+$/.test(g('email'))) return erro('Informe um e-mail válido.');
+    if (f.elements.senha.value.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true; erro('');
+    try {
+      const r = await fetch(`${API}/conta/${modo === 'criar' ? 'cadastro' : 'entrar'}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: g('nome'), email: g('email'), senha: f.elements.senha.value }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
+      S.chave = j.token; S.usuario = j.usuario; S.cfg = { preco_evento_centavos: j.preco_evento_centavos, pix: j.pix };
+      lsSet(LS.chave, S.chave); lsSet(LS.usuario, S.usuario);
+      // Eventos guardados neste aparelho por outra pessoa não vão para a conta nova.
+      esquecerEventosDaNuvem(true);
+      await depoisDeEntrar(modo === 'criar' ? `Conta criada. Bem-vinda(o), ${primeiroNome()}!` : `Olá, ${primeiroNome()}!`);
+    } catch { btn.disabled = false; erro('Não consegui falar com a nuvem. Confira a internet.'); }
+  }
+  async function sairConta() {
+    const t = S.chave;
+    S.chave = ''; S.usuario = null; S.contaEv = {}; S.plano = {};
+    lsSet(LS.chave, ''); lsSet(LS.usuario, null); lsSet(LS.contaEv, {});
+    esquecerEventosDaNuvem(true);
+    S.visitas = {}; S.pendentes = new Set(); lsSet(LS.visitas, {}); lsSet(LS.pendentes, []);
+    if (t && API) fetch(`${API}/conta/sair`, { method: 'POST', headers: { 'X-Chave': t } }).catch(() => {});
+    toast('Você saiu da conta.');
+    $('#config').close(); atualizarSync(); renderTudo();
   }
   async function salvarChave() {
     const v = $('#in-chave').value.trim();
@@ -1247,43 +1319,10 @@
       const r = await fetch(`${API}/verificar`, { headers: { 'X-Chave': v } });
       if (r.status === 401) { toast('Chave incorreta.'); return; }
       if (!r.ok) throw new Error(r.status);
-    } catch { toast('Não consegui falar com a nuvem agora. Entrei mesmo assim; sincronizo quando a conexão voltar.'); }
-    S.chave = v; lsSet(LS.chave, v);
-    toast('Pronto! Chave guardada neste aparelho.');
-    $('#config').close();
-    sincronizar();
-    await carregarEventos();
-    renderTudo();
+    } catch { toast('Não consegui falar com a nuvem agora. Tente de novo.'); return; }
+    S.chave = v; S.usuario = null; lsSet(LS.chave, v); lsSet(LS.usuario, null);
+    await depoisDeEntrar('Pronto! Você entrou com a chave de edição.');
   }
-  function exportar() {
-    const blob = new Blob([JSON.stringify({ exportado_em: new Date().toISOString(), visitas: S.visitas }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `visitas-locais-palmas-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  async function importar(file) {
-    try {
-      const j = JSON.parse(await file.text());
-      const vs = j.visitas || j;
-      let n = 0;
-      for (const [id, dados] of Object.entries(vs)) {
-        if (!S.porId[id] || typeof dados !== 'object') continue;
-        const atual = S.visitas[id];
-        if (!atual || (atual.atualizado_em || '') <= (dados.atualizado_em || '')) {
-          S.visitas[id] = Object.assign(vazia(), dados);
-          if (API) S.pendentes.add(id);
-          n++;
-        }
-      }
-      lsSet(LS.visitas, S.visitas); lsSet(LS.pendentes, [...S.pendentes]);
-      toast(`${n} ${n === 1 ? 'registro restaurado' : 'registros restaurados'}.`);
-      renderTudo(); sincronizar();
-    } catch { toast('Arquivo de backup inválido.'); }
-  }
-
-
   /* ============ Cadastrar / editar local ============ */
   const SITUACOES = ['Informado pelo local', 'Conferido em visita', 'Perfil oficial no Instagram', 'Dados de diretório', 'Dados mínimos', 'Pode estar desatualizado'];
   const EVENTOS_BASE = ['Aniversário', 'Aniversário infantil', 'Casamento', 'Confraternização', 'Formatura', 'Corporativo', 'Chá revelação', 'Batizado', 'Retiro'];
@@ -1554,13 +1593,15 @@
     const col = colDe(dados);
     if (!API) { toast('A nuvem não está configurada.'); return null; }
     const excluir = dados.removido === true;
-    if (excluir && pedeChaveParaExcluir()) return null;
+    if (!S.chave) { toast('Para cadastrar ou editar, entre na sua conta.'); abrirConfig(); return null; }
+    if (excluir && S.usuario && !ehAdmin()) { toast('Só a administração exclui do catálogo. Use Editar para corrigir.'); return null; }
     const em = new Date().toISOString();
     try {
       const r = await fetch(`${API}/dados/${col}/${encodeURIComponent(id)}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json', ...(excluir ? { 'X-Chave': S.chave } : {}) }, body: JSON.stringify({ ...dados, atualizado_em: em }),
+        method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ ...dados, atualizado_em: em }),
       });
-      if (r.status === 401) { toast('Chave de edição incorreta.'); abrirConfig(); return null; }
+      if (r.status === 401) { toast('Sua sessão acabou. Entre de novo.'); abrirConfig(); return null; }
+      if (r.status === 403) { toast('Só a administração exclui do catálogo.'); return null; }
       if (!r.ok) throw new Error(r.status);
       const j = await r.json();
       S.remotos = S.remotos.filter((x) => x.id !== id).concat({ col, id, dados: j.item, atualizado_em: j.atualizado_em });
@@ -1910,8 +1951,12 @@
       if (a === 'usar-local') pedirLocal();
       if (a === 'abrir-config') abrirConfig();
       if (a === 'sinc-eventos') sincronizarEventos();
-      if (a === 'esquecer-chave') { S.chave = ''; lsSet(LS.chave, ''); esquecerEventosDaNuvem(); toast('Você saiu. Os eventos só abrem com a chave.'); $('#config').close(); atualizarSync(); renderTudo(); }
-      if (a === 'exportar') exportar();
+      if (a === 'esquecer-chave') sairConta();
+      if (a === 'abrir-conta') abrirConfig(b.dataset.modo);
+      if (a === 'conta-modo') abrirConfig(b.dataset.modo);
+      if (a === 'plano-paguei') consultarPlano(S.paginaEv, true);
+      if (a === 'plano-atualizar') { consultarPlano(S.paginaEv); carregarEventos().then(renderTudo); }
+      if (a === 'plano-copiar' && S.cfg && S.cfg.pix) navigator.clipboard.writeText(S.cfg.pix.chave).then(() => toast('Chave PIX copiada.'), () => toast(S.cfg.pix.chave));
       return;
     }
     if (t.closest('[data-fechar]')) { t.closest('dialog').close(); return; }
@@ -1928,7 +1973,6 @@
       renderLista(); return;
     }
     if (t.id === 'f-porpag') { S.porPag = Number(t.value) || 12; ui.porPag = S.porPag; lsSet(LS.ui, ui); renderLista(); return; }
-    if (t.id === 'in-import' && t.files[0]) importar(t.files[0]);
     if (t.id === 'in-modelo' && t.files[0] && S.paginaEv) {
       const f = t.files[0];
       if (f.size > 200000) { toast('Arquivo grande demais (máximo 200 KB). Use links para as imagens.'); return; }
@@ -2120,20 +2164,23 @@
     .sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999') || (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
   const eventosCom = (id) => eventosAtivos().flatMap((ev) => (ev.escolhas || []).filter((e) => e.id === id).map((e) => ({ ev, esc: e })));
   const privTxt = () => (!API ? 'Nuvem não configurada neste site.'
-    : 'Os eventos ficam na nuvem e só abrem com a chave de edição. Quem recebe o convite vê apenas o convite.');
+    : 'Os eventos ficam na nuvem, na sua conta. Quem recebe o convite vê apenas o convite.');
   // Sem chave não há eventos: some a cópia que este aparelho tenha guardado da nuvem (o que ainda não subiu fica).
   const eventosTrancados = () => !!API && !S.chave;
-  function esquecerEventosDaNuvem() {
-    for (const id of Object.keys(S.eventos)) if (!S.evPend.has(id)) { delete S.eventos[id]; delete S.evBase[id]; }
+  // tudo = true (ao entrar ou sair de uma conta): some também o que ainda não subiu, para não ir parar na conta de outra pessoa.
+  function esquecerEventosDaNuvem(tudo) {
+    for (const id of Object.keys(S.eventos)) if (tudo || !S.evPend.has(id)) { delete S.eventos[id]; delete S.evBase[id]; }
+    if (tudo) { S.evPend = new Set(); lsSet(LS.evPend, []); }
     S.rsvp = {}; S.rsvpPedido = {};
     lsSet(LS.eventos, S.eventos); lsSet(LS.evBase, S.evBase);
   }
-  const trancaEventosHtml = () => `<div class="vazio"><h3>Eventos protegidos</h3>
-    <p>Os eventos têm contatos, convidados e orçamento, por isso só abrem com a chave de edição. Quem recebe um convite vê apenas o convite.</p>
-    <p><button type="button" class="btn primario" data-acao="abrir-config">${ic('nuvem')}Entrar com a chave</button></p></div>`;
+  const trancaEventosHtml = () => `<div class="vazio"><h3>Planeje seu evento</h3>
+    <p>Crie uma conta grátis para organizar data, convidados, orçamento, fornecedores e o convite com confirmação de presença. Seus eventos ficam só na sua conta.</p>
+    <p><button type="button" class="btn primario" data-acao="abrir-conta" data-modo="criar">${ic('nuvem')}Criar conta</button>
+    <button type="button" class="btn" data-acao="abrir-config">Já tenho conta</button></p></div>`;
   function pedeChaveParaEventos() {
     if (!eventosTrancados()) return false;
-    toast('Para ver e criar eventos, entre com a chave de edição.');
+    toast('Para ver e criar eventos, entre na sua conta.');
     if (!$('#config').open) abrirConfig();
     return true;
   }
@@ -2148,7 +2195,7 @@
     clearTimeout(timerEv); timerEv = setTimeout(sincronizarEventos, 800);
     if (eventosTrancados() && !avisouSemChave) {
       avisouSemChave = true;
-      toast('Alteração guardada só neste aparelho. Para aparecer no convite, entre com a chave de edição.');
+      toast('Alteração guardada só neste aparelho. Para aparecer no convite, entre na sua conta.');
     }
     if (render) renderTudo(); else atualizarFaixaSync();
   }
@@ -2166,7 +2213,7 @@
     let nuvem = {}, mesclou = false;
     try {
       const r = await fetch(`${API}/dados/eventos`, { cache: 'no-store', headers: { 'X-Chave': S.chave } });
-      if (r.ok) for (const x of await r.json()) nuvem[x.id] = { ...x.dados, id: x.id, atualizado_em: x.atualizado_em };
+      if (r.ok) for (const x of await r.json()) { nuvem[x.id] = { ...x.dados, id: x.id, atualizado_em: x.atualizado_em }; if (x.conta) S.contaEv[x.id] = x.conta; }
     } catch { nuvem = {}; }
     for (const id of [...S.evPend]) {
       try {
@@ -2180,14 +2227,17 @@
         const r = await fetch(`${API}/dados/eventos/${encodeURIComponent(id)}`, {
           method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Chave': S.chave }, body: JSON.stringify(enviado),
         });
-        if (r.status === 401) { falhaEv = true; toast('Chave de edição recusada. O evento ficou guardado só neste aparelho até você entrar de novo.'); break; }
+        if (r.status === 401) { falhaEv = true; toast('Sua sessão acabou. O evento ficou guardado só neste aparelho até você entrar de novo.'); break; }
+        if (r.status === 403) { S.evPend.delete(id); toast('Esse evento é de outra conta e não foi salvo.'); continue; }
         if (!r.ok) throw new Error(r.status);
+        const j = await r.json().catch(() => ({}));
+        if (j.conta) S.contaEv[id] = j.conta;
         S.evBase[id] = JSON.parse(JSON.stringify(enviado));
         // Se mudou de novo enquanto subia, continua pendente para a próxima rodada.
         if (S.eventos[id] && S.eventos[id].atualizado_em === enviado.atualizado_em) S.evPend.delete(id);
       } catch { falhaEv = true; /* tenta de novo depois */ }
     }
-    lsSet(LS.evPend, [...S.evPend]); lsSet(LS.evBase, S.evBase);
+    lsSet(LS.evPend, [...S.evPend]); lsSet(LS.evBase, S.evBase); lsSet(LS.contaEv, S.contaEv);
     if (mesclou && !digitando()) renderTudo();
     atualizarFaixaSync();
   }
@@ -2195,8 +2245,8 @@
   function faixaSyncHtml(id) {
     if (!API || !S.evPend.has(id)) return '';
     if (eventosTrancados()) return `<div class="aviso-chave" role="status">${ic('nuvem')}
-      <p><strong>Alterações só neste aparelho.</strong> O convite e os outros aparelhos ainda mostram a versão antiga. Entre com a chave de edição para salvar na nuvem.</p>
-      <button type="button" class="btn primario" data-acao="abrir-config">Entrar com a chave</button></div>`;
+      <p><strong>Alterações só neste aparelho.</strong> O convite e os outros aparelhos ainda mostram a versão antiga. Entre na sua conta para salvar na nuvem.</p>
+      <button type="button" class="btn primario" data-acao="abrir-config">Entrar</button></div>`;
     if (falhaEv) return `<div class="aviso-chave" role="status">${ic('nuvem')}
       <p><strong>Ainda não salvei na nuvem.</strong> O convite mostra a versão antiga até a conexão voltar.</p>
       <button type="button" class="btn" data-acao="sinc-eventos">Tentar agora</button></div>`;
@@ -2205,11 +2255,43 @@
   function atualizarFaixaSync() {
     const f = $('#pg-sync');
     if (f && S.paginaEv) f.innerHTML = faixaSyncHtml(S.paginaEv);
+    const p = $('#pg-plano');
+    if (p && S.paginaEv) p.innerHTML = planoHtml(S.paginaEv);
+  }
+  // Evento em rascunho: o convite só abre para o dono até o pagamento (PIX) ser conferido pela administração.
+  const rascunho = (id) => !!(S.contaEv[id] && !S.contaEv[id].ativo);
+  function planoHtml(id) {
+    if (!API || !S.usuario || !rascunho(id)) return '';
+    const pl = S.plano[id] || {};
+    if (!pl.pedido) { pl.pedido = true; S.plano[id] = pl; consultarPlano(id); }
+    const pix = S.cfg && S.cfg.pix;
+    if (pl.aviso) return `<div class="aviso-chave" role="status">${ic('relogio')}
+      <p><strong>Pagamento em conferência.</strong> Recebemos seu aviso${pl.aviso_em ? ` em ${esc(new Date(pl.aviso_em).toLocaleDateString('pt-BR'))}` : ''}. Assim que o PIX for conferido, o convite é publicado e os convidados já podem responder.</p>
+      <button type="button" class="btn" data-acao="plano-atualizar">Atualizar</button></div>`;
+    return `<div class="aviso-chave" role="status">${ic('nuvem')}
+      <p><strong>Rascunho: só você vê o convite.</strong> Para publicar e receber confirmações, pague ${esc(precoTxt() || 'a taxa do evento')} por PIX${pix ? ` para a chave <strong>${esc(pix.chave)}</strong>${pix.nome ? ` (${esc(pix.nome)}${pix.banco ? `, ${esc(pix.banco)}` : ''})` : ''}` : ''} e toque em <strong>Já paguei</strong>. Planejar continua grátis.</p>
+      ${pix ? `<button type="button" class="btn" data-acao="plano-copiar">${ic('check')}Copiar chave PIX</button>` : ''}
+      <button type="button" class="btn primario" data-acao="plano-paguei">Já paguei</button></div>`;
+  }
+  async function consultarPlano(id, avisar) {
+    await carregarCfg();
+    try {
+      const r = await fetch(`${API}/pagamentos/${avisar ? 'aviso' : 'situacao'}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ evento: id }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 403 && !avisar) { S.plano[id] = { pedido: true }; return; }
+      if (!r.ok && r.status !== 409) throw new Error(r.status);
+      if (j.conta) { S.contaEv[id] = j.conta; lsSet(LS.contaEv, S.contaEv); }
+      S.plano[id] = { pedido: true, aviso: !!j.aviso, aviso_em: j.aviso_em || (j.aviso ? new Date().toISOString() : null) };
+      if (avisar) toast(j.conta && j.conta.ativo ? 'Este evento já está publicado.' : 'Aviso enviado. Publicamos o convite assim que o PIX for conferido.');
+    } catch { if (avisar) toast('Não consegui enviar agora. Confira a internet e tente de novo.'); }
+    atualizarFaixaSync();
   }
   // "Ver convite": sobe o que falta antes de abrir, senão o convite mostra a versão antiga.
   async function verConvite(a) {
     if (eventosTrancados()) {
-      toast('O convite mostra só o que está salvo na nuvem. Entre com a chave para salvar suas alterações.');
+      toast('O convite mostra só o que está salvo na nuvem. Entre na sua conta para salvar suas alterações.');
       abrirConfig();
       return;
     }
@@ -2224,16 +2306,17 @@
     if (!S.chave) { esquecerEventosDaNuvem(); return; }
     try {
       const r = await fetch(`${API}/dados/eventos`, { cache: 'no-store', headers: { 'X-Chave': S.chave } });
-      if (r.status === 401) { toast('Chave de edição recusada. Entre de novo para ver os eventos.'); return; }
+      if (r.status === 401) { toast('Sua sessão acabou. Entre de novo para ver os eventos.'); return; }
       if (!r.ok) throw new Error(r.status);
-      for (const { id, dados, atualizado_em: em } of await r.json()) {
+      for (const { id, dados, atualizado_em: em, conta } of await r.json()) {
+        if (conta) S.contaEv[id] = conta;
         const loc = S.eventos[id];
         const nuvem = { ...dados, id, atualizado_em: em };
         // Com alteração pendente aqui, a cópia local fica; a sincronização junta com a da nuvem.
         if (S.evPend.has(id) && loc) continue;
         if (!loc || (loc.atualizado_em || '') <= em) { S.eventos[id] = nuvem; S.evBase[id] = nuvem; }
       }
-      lsSet(LS.eventos, S.eventos); lsSet(LS.evPend, [...S.evPend]); lsSet(LS.evBase, S.evBase);
+      lsSet(LS.eventos, S.eventos); lsSet(LS.evPend, [...S.evPend]); lsSet(LS.evBase, S.evBase); lsSet(LS.contaEv, S.contaEv);
       sincronizarEventos();
     } catch { /* fica com o que está no aparelho */ }
   }
@@ -2299,7 +2382,7 @@
     return `<article class="card ev-card ${passado ? 'passado' : ''}">
       <a class="ev-cab" href="#evento/${ev.id}">
         <span class="ev-data">${d ? `<span class="dia">${d.getDate()}</span><span class="mes">${MESES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}</span>` : '<span class="mes">sem data</span>'}</span>
-        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}</span>
+        <span class="ev-tit"><span class="sobretitulo">${esc(ev.tipo || 'Evento')} · ${esc(evStRot(ev.status))}${rascunho(ev.id) ? ' · rascunho' : ''}</span>
           <strong>${esc(ev.nome)}</strong>
           <small>${esc([ev.data ? contagem(ev.data) : null, horario(ev)].filter(Boolean).join(' · '))}</small></span>
       </a>
@@ -3656,7 +3739,7 @@
         <a class="ev-voltar" href="#eventos">${ic('voltar')}Meus eventos</a>
         <div class="ev-cab-grade">
           <div class="ev-cab-txt">
-            <p class="sobretitulo">${esc(ev.tipo || 'Evento')} <span class="ev-st ev-st-${esc(ev.status || 'planejando')}">${esc(evStRot(ev.status))}</span></p>
+            <p class="sobretitulo">${esc(ev.tipo || 'Evento')} <span class="ev-st ev-st-${esc(ev.status || 'planejando')}">${esc(evStRot(ev.status))}</span>${rascunho(ev.id) ? ' <span class="ev-st">Rascunho</span>' : ''}</p>
             <h1>${esc(ev.nome)}</h1>
             <p class="ev-meta">${meta}</p>
           </div>
@@ -3669,6 +3752,7 @@
         </div>
       </header>
       <div id="pg-sync">${faixaSyncHtml(ev.id)}</div>
+      <div id="pg-plano">${planoHtml(ev.id)}</div>
       <div class="kpis" id="pg-kpis">${kpisHtml(ev, c)}</div>
       <nav class="ev-abas" role="tablist" aria-label="Partes do evento">${ABAS_EV.map(([k, r]) => `<button type="button" role="tab" data-ev-aba="${k}" aria-selected="${k === aba}">${r}<span class="aba-n" data-aba-n="${k}">${contadorAba(ev, k)}</span></button>`).join('')}</nav>
       ${painel('geral', `<div class="ev-grade">

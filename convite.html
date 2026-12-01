@@ -158,6 +158,8 @@
   <script>
   (() => {
     const API = ((window.LEP_CONFIG || {}).apiUrl || '').replace(/\/+$/, '');
+    // Quem organiza (logado no site) vê o próprio convite mesmo em rascunho; o convidado não manda nada.
+    const DONO = (() => { try { return JSON.parse(localStorage.getItem('lep.chave') || '""') || ''; } catch { return ''; } })();
     const qs = new URLSearchParams(location.search);
     const evId = (qs.get('e') || '').trim();
     const convId = (qs.get('c') || '').trim();
@@ -429,6 +431,13 @@
         sr.innerHTML = `<style>${CSS_BLOCO}</style>${f()}`;
         RAIZES.push(sr);
       });
+    }
+    function faixaRascunho() {
+      const f = document.createElement('div');
+      f.setAttribute('role', 'status');
+      f.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;padding:8px 16px;text-align:center;font:600 14px/1.4 system-ui,sans-serif;background:#8a5a12;color:#fff';
+      f.textContent = 'Rascunho: só você vê este convite. Ele é publicado para os convidados depois do pagamento.';
+      document.body.appendChild(f);
     }
     function erro(msg) { app.innerHTML = `<p class="erro-total">${esc(msg)}</p>`; }
 
@@ -814,12 +823,14 @@
       let ev = null;
       try {
         const u = `${API}/convite/${encodeURIComponent(evId)}${convId ? `?c=${encodeURIComponent(convId)}` : ''}`;
-        const r = await fetch(u, { cache: 'no-store' });
+        const r = await fetch(u, { cache: 'no-store', headers: DONO ? { 'X-Chave': DONO } : {} });
         if (r.status === 404) return erro('Este convite não existe mais.');
+        if (r.status === 402) return erro('Este convite ainda não foi publicado. Fale com quem convidou.');
         if (!r.ok) throw new Error(r.status);
         const res = await r.json();
         ev = res.evento;
         reservas = Array.isArray(res.reservas) ? res.reservas : [];
+        if (res.rascunho) faixaRascunho();
       } catch { return erro('Não consegui abrir o convite. Verifique a internet e tente de novo.'); }
       if (!ev) return erro('Este convite não existe mais.');
       render(ev);
