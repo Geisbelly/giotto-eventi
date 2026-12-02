@@ -15,7 +15,7 @@ export async function fecharBrowser() { if (navegador) await navegador.close(); 
 
 // Página nova num contexto limpo. `erros` junta erros de página e bloqueios da regra de segurança (CSP).
 export async function pagina(opts = {}) {
-  const ctx = await (await browser()).newContext({ viewport: { width: 375, height: 800 }, reducedMotion: 'reduce', ...opts });
+  const ctx = await (await browser()).newContext({ viewport: { width: 375, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', ...opts });
   const p = await ctx.newPage();
   p.erros = [];
   p.on('pageerror', (e) => p.erros.push(`erro: ${e.message}`));

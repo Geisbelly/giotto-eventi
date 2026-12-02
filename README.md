@@ -208,6 +208,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `23-favoritos-atalho` | logado: barra de baixo e atalho "Meus favoritos" na página inicial; link no topo no computador; visitante sem barra |
 | `24-paginas-catalogo` | uma página por local com os dados atuais, sitemap, dados estruturados, acessível, leva ao app |
+| `26-sem-internet` | depois de uma visita, abre sem internet com o evento, tarefas e cronograma; marcar tarefa sem sinal sobe quando a conexão volta; não guarda fotos nem API |
 | `25-controles-estilo` | caixinhas e listas de escolha desenhadas pelo site em todas as abas do evento, nos dois temas; marcar tarefa salva |
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
 | `15-precos` | admin muda a taxa geral e a de um evento (API e console); o Pix cobra a do evento; o valor do evento aparece na opção, no catálogo e no comparar |
@@ -220,6 +221,10 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `22-filtros-catalogo` | filtros do catálogo sem corte no celular (linhas de borda a borda, busca inteira), seta e caixas no estilo do site, painel ao lado no tablet |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
+
+## Sem internet (no dia da festa)
+
+Depois da primeira visita, o site abre mesmo sem sinal: o `sw.js` (service worker, ligado por `assets/offline.js`) guarda no aparelho as páginas, o CSS, o JavaScript e os dados do catálogo. Com internet, sempre vem a versão nova (rede primeiro); a cópia só entra quando a rede falha ou demora mais de 4 segundos. Fotos do catálogo e respostas da API não são guardadas por ele: os eventos já ficam no aparelho e as mudanças feitas sem sinal (marcar tarefa, ajustar o cronograma, lista de presença) sobem sozinhas quando a conexão volta. Ao trocar o `?v=` de um arquivo, a versão antiga sai da cópia. Se um dia precisar descartar tudo, mude `CACHE` em `sw.js` (ex.: `giotto-v2`).
 
 ## Segurança
 
