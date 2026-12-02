@@ -37,10 +37,35 @@
   const lsKey = `lep.rsvp.${evId}`;
   const lsGet = () => { try { return JSON.parse(localStorage.getItem(lsKey) || 'null'); } catch { return null; } };
   const lsSet = (v) => { try { localStorage.setItem(lsKey, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
-  const idAleatorio = () => Math.random().toString(36).slice(2, 10);
+  // O id da resposta é o que permite mudá-la depois: sorteio criptográfico, 12 letras/números (~62 bits).
+  const idAleatorio = () => {
+    const a = new Uint8Array(12);
+    try { crypto.getRandomValues(a); } catch { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); }
+    return [...a].map((x) => (x % 36).toString(36)).join('');
+  };
   const estrela = '<svg class="enfeite" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M32 8l6.5 14.2 15.5 1.6-11.6 10.4 3.3 15.3L32 41.7l-13.7 7.8 3.3-15.3L10 23.8l15.5-1.6z"/><circle cx="52" cy="10" r="2.2" fill="currentColor" stroke="none"/><circle cx="10" cy="50" r="1.8" fill="currentColor" stroke="none"/><circle cx="56" cy="46" r="1.4" fill="currentColor" stroke="none"/></svg>';
 
   let reservas = [];
+  // O convite público não traz os ids das respostas, só uma impressão digital de cada uma (ref). Aqui o
+  // aparelho reconhece a própria reserva calculando a ref dos ids que ele conhece; as dos outros ficam com
+  // um id de mentira que nunca bate com um id de verdade.
+  const refsConhecidas = {};
+  async function refDe(id) {
+    if (!id) return null;
+    if (refsConhecidas[id]) return refsConhecidas[id];
+    try {
+      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`resposta:${id}`)));
+      refsConhecidas[id] = [...h].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 20);
+    } catch { return null; }
+    return refsConhecidas[id];
+  }
+  async function lerReservas(lista, idsMeus) {
+    const meus = {};
+    for (const id of idsMeus.filter(Boolean)) { const r = await refDe(id); if (r) meus[r] = id; }
+    return (Array.isArray(lista) ? lista : []).filter((x) => x && x.presente)
+      .map((x) => ({ id: x.id || meus[x.ref] || `outro:${x.ref || ''}`, presente: x.presente }));
+  }
+  const idsMeus = () => [(lsGet() || {}).id, convId ? `${evId}-${convId}` : null];
   // Partes do convite podem morar dentro de shadow roots (modelo HTML próprio): procura em todas.
   const RAIZES = [document];
   const $id = (id) => { for (const r of RAIZES) { const e = r.getElementById(id); if (e) return e; } return null; };
@@ -584,7 +609,7 @@
   async function recarregarReservas() {
     try {
       const x = await fetch(`${API}/convite/${encodeURIComponent(evId)}${convId ? `?c=${encodeURIComponent(convId)}` : ''}`, { cache: 'no-store' }).then((y) => y.json());
-      if (Array.isArray(x.reservas)) reservas = x.reservas;
+      if (Array.isArray(x.reservas)) reservas = await lerReservas(x.reservas, idsMeus());
     } catch { /* fica a lista que tinha */ }
   }
   // Escolha feita antes de confirmar presença (ainda só neste aparelho): desmarca sem falar com a nuvem.
@@ -722,7 +747,7 @@
       if (!r.ok) throw new Error(r.status);
       const res = await r.json();
       ev = res.evento;
-      reservas = Array.isArray(res.reservas) ? res.reservas : [];
+      reservas = await lerReservas(res.reservas, idsMeus());
       if (res.rascunho) faixaRascunho();
     } catch { return erro('Não consegui abrir o convite. Verifique a internet e tente de novo.'); }
     if (!ev) return erro('Este convite não existe mais.');
@@ -1460,7 +1485,7 @@
         const reg = { ...dados, id, enviado: true };
         lsSet(reg);
         reservas = reservas.filter((x) => x.id !== id);
-        if (reg.presente) reservas.push(reg);
+        if (reg.presente) reservas.push({ id, presente: reg.presente });
         todos('[data-presentes-corpo]').forEach((el) => { el.innerHTML = presentesHtml(ev, id); });
         obrigado(ev, ctx, reg);
       } catch {

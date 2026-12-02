@@ -141,7 +141,12 @@ async function senhaConfere(senha, guardada) {
 }
 // Limite de senhas erradas: por e-mail (8 em 15 min) e por endereço de internet (40 em 15 min).
 // A tabela é criada aqui mesmo na primeira vez, para não depender de rodar o schema.sql de novo.
-const TENTATIVAS = { e: 8, i: 40 };
+const TENTATIVAS = { e: 8, i: 40, r: 40 };
+// Convidados: até 40 respostas novas a cada 15 min por endereço de rede em cada evento, e até 3000 por evento.
+const MAX_RESPOSTAS_EVENTO = 3000;
+// Impressão digital da resposta no convite público: o convidado reconhece a própria reserva sem que o id
+// (que autoriza mudar a resposta) apareça para quem abre o link geral.
+const refResposta = async (id) => hex(await sha256(`resposta:${id}`)).slice(0, 20);
 const JANELA_MIN = 15;
 let tabelaTentativas = false;
 async function garantirTentativas(DB) {
@@ -816,13 +821,13 @@ async function rotaConvite(env, id, url, h, quem) {
   // Rascunho (ainda não pago): só o dono vê, para conferir como fica.
   const rascunho = !eventoAtivo(conta);
   if (rascunho && !gereEvento(quem, conta)) return json({ erro: 'convite não publicado' }, 402, h);
-  // Presentes já reservados: só qual presente e o id da resposta, sem nome de quem reservou.
+  // Presentes já reservados: só qual presente e a impressão digital da resposta (nunca o id nem o nome).
   const { results } = await env.DB.prepare(
     "SELECT id, dados FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') = ?1",
   ).bind(id).all();
-  const reservas = results.map((r) => ({ id: r.id, d: JSON.parse(r.dados) }))
+  const reservas = await Promise.all(results.map((r) => ({ id: r.id, d: JSON.parse(r.dados) }))
     .filter((r) => r.d.presente && r.d.resposta !== 'nao' && !r.d.removido)
-    .map((r) => ({ id: r.id, presente: r.d.presente }));
+    .map(async (r) => ({ ref: await refResposta(r.id), presente: r.d.presente })));
   return json({ evento: eventoPublico({ ...ev, id }, url.searchParams.get('c') || ''), reservas, rascunho }, 200, { ...h, 'Cache-Control': 'no-store' });
 }
 
@@ -916,6 +921,16 @@ async function rotasDados(req, env, partes, h, quem, url) {
       if (dados.removido === true) return json({ erro: 'entre na sua conta' }, 401, h);
       if (!eventoAtivo(conta)) return json({ erro: 'convite não publicado' }, 402, h);
       if (antes && antes.removido) return json({ erro: 'resposta de outro evento' }, 409, h);
+      if (!antes) {
+        const chaveIp = [`r:${req.headers.get('CF-Connecting-IP') || 'local'}:${evId}`];
+        const falta = await esperaTentativas(env, chaveIp);
+        if (falta) return muitasTentativas(falta, h);
+        const tot = await env.DB.prepare(
+          "SELECT count(*) n FROM registros WHERE colecao = 'confirmacoes' AND json_extract(dados, '$.evento') = ?1",
+        ).bind(evId).first();
+        if (tot && tot.n >= MAX_RESPOSTAS_EVENTO) return json({ erro: 'limite de respostas do evento' }, 429, h);
+        await errouSenha(env, chaveIp); // conta mais uma resposta nova deste endereço
+      }
       // O mesmo presente não pode ficar com duas pessoas.
       const pres = typeof dados.presente === 'string' ? dados.presente : '';
       if (pres && dados.resposta !== 'nao') {
