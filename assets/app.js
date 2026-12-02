@@ -1644,7 +1644,7 @@
         body: JSON.stringify({ nome: g('nome'), email: g('email'), senha: f.elements.senha.value }),
       });
       const j = await r.json().catch(() => ({}));
-      if (r.status === 429) { btn.disabled = false; return erro(esperaTxt(j)); }
+      if (r.status === 429) { btn.disabled = false; return erro(modo === 'criar' ? `Muitas contas criadas a partir desta conexão. Espere ${j.minutos || 15} ${Number(j.minutos) === 1 ? 'minuto' : 'minutos'} e tente de novo.` : esperaTxt(j)); }
       if (!r.ok) { btn.disabled = false; return erro(({ 'e-mail já cadastrado': 'Já existe uma conta com esse e-mail. Use Entrar.', 'e-mail ou senha incorretos': 'E-mail ou senha incorretos.', 'conta bloqueada': 'Esta conta está bloqueada. Fale com o suporte.' })[j.erro] || 'Não deu certo agora. Tente de novo.'); }
       S.chave = j.token; S.usuario = j.usuario;
       usarCfg({ ...(S.cfg || {}), limites_gratis: j.limites_gratis || (S.cfg && S.cfg.limites_gratis), preco_evento_centavos: j.preco_evento_centavos, pix: j.pix, whatsapp: j.whatsapp || null, prazo: j.prazo || null });

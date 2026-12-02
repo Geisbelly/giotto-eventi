@@ -141,7 +141,8 @@ async function senhaConfere(senha, guardada) {
 }
 // Limite de senhas erradas: por e-mail (8 em 15 min) e por endereço de internet (40 em 15 min).
 // A tabela é criada aqui mesmo na primeira vez, para não depender de rodar o schema.sql de novo.
-const TENTATIVAS = { e: 8, i: 40, r: 40 };
+const TENTATIVAS = { e: 8, i: 40, r: 40, c: 10 };
+// Contas novas: até 10 a cada 15 min por endereço de rede (cada cadastro custa o cálculo da senha).
 // Convidados: até 40 respostas novas a cada 15 min por endereço de rede em cada evento, e até 3000 por evento.
 const MAX_RESPOSTAS_EVENTO = 3000;
 // Impressão digital da resposta no convite público: o convidado reconhece a própria reserva sem que o id
@@ -374,6 +375,10 @@ async function rotasConta(req, env, partes, h, quem) {
     if (!RE_EMAIL.test(email)) return json({ erro: 'e-mail inválido' }, 400, h);
     if (!nome) return json({ erro: 'informe o nome' }, 400, h);
     if (senha.length < 8 || senha.length > 200) return json({ erro: 'a senha precisa ter pelo menos 8 caracteres' }, 400, h);
+    const chaveCad = [`c:${req.headers.get('CF-Connecting-IP') || 'local'}`];
+    const espera = await esperaTentativas(env, chaveCad);
+    if (espera) return muitasTentativas(espera, h);
+    await errouSenha(env, chaveCad); // conta mais um cadastro deste endereço
     if (await env.DB.prepare('SELECT 1 FROM usuarios WHERE email = ?1').bind(email).first()) return json({ erro: 'e-mail já cadastrado' }, 409, h);
     const u = { id: crypto.randomUUID(), email, nome, papel: adminEmails(env).includes(email) ? 'admin' : 'cliente' };
     await env.DB.prepare('INSERT INTO usuarios (id, email, nome, senha, papel, bloqueado, criado_em) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)')

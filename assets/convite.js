@@ -1481,6 +1481,12 @@
           a.classList.add('erro');
           return;
         }
+        if (r.status === 429) {
+          btn.disabled = false;
+          av.textContent = 'Muitas respostas enviadas desta conexão agora. Espere alguns minutos e tente de novo.';
+          av.classList.add('erro');
+          return;
+        }
         if (!r.ok) throw new Error(r.status);
         const reg = { ...dados, id, enviado: true };
         lsSet(reg);

@@ -23,10 +23,10 @@ export async function pagina(opts = {}) {
   return p;
 }
 
-export async function api(caminho, { metodo = 'GET', corpo, chave } = {}) {
+export async function api(caminho, { metodo = 'GET', corpo, chave, ip } = {}) {
   const r = await fetch(`${API}${caminho}`, {
     method: metodo,
-    headers: { 'Content-Type': 'application/json', ...(chave ? { 'X-Chave': chave } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(chave ? { 'X-Chave': chave } : {}), ...(ip ? { 'CF-Connecting-IP': ip } : {}) },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const j = await r.json().catch(() => null);
@@ -37,7 +37,8 @@ export const admin = (caminho, opts = {}) => api(caminho, { ...opts, chave: CHAV
 let n = 0;
 export async function novaConta(nome = 'Teste') {
   const email = `${nome.toLowerCase().replace(/\W/g, '')}.${Date.now()}.${n++}@teste.local`;
-  const r = await api('/conta/cadastro', { metodo: 'POST', corpo: { nome, email, senha: SENHA } });
+  // Cada conta de teste vem de um endereço diferente, para não esbarrar no limite de cadastros por endereço.
+  const r = await api('/conta/cadastro', { metodo: 'POST', corpo: { nome, email, senha: SENHA }, ip: `10.9.${n % 250}.${Math.floor(Math.random() * 250)}` });
   if (r.status !== 201) throw new Error(`cadastro falhou: ${r.status} ${JSON.stringify(r.j)}`);
   return { ...r.j, email };
 }
