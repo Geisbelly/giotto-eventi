@@ -208,6 +208,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `23-favoritos-atalho` | logado: barra de baixo e atalho "Meus favoritos" na página inicial; link no topo no computador; visitante sem barra |
 | `24-paginas-catalogo` | uma página por local com os dados atuais, sitemap, dados estruturados, acessível, leva ao app |
+| `25-controles-estilo` | caixinhas e listas de escolha desenhadas pelo site em todas as abas do evento, nos dois temas; marcar tarefa salva |
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
 | `15-precos` | admin muda a taxa geral e a de um evento (API e console); o Pix cobra a do evento; o valor do evento aparece na opção, no catálogo e no comparar |
 | `16-previsao` | previsão do orçamento com a opção mais barata de cada categoria em aberto; o valor digitado atualiza a linha e a previsão |

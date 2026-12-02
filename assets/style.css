@@ -2349,3 +2349,31 @@ html:not(.preco-ok) [data-preco] { visibility: hidden; }
   .lateral.aberto { left: auto; width: min(420px, 100%); padding: 0 20px 96px; border-left: 1px solid var(--linha); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
   .lateral.aberto .lateral-rodape { left: auto; width: min(420px, 100%); padding-left: 20px; padding-right: 20px; }
 }
+
+/* ============ Últimos controles com cara de navegador: tarefa feita e situação dos itens/escolhas ============ */
+.tar-chk input {
+  -webkit-appearance: none; appearance: none; margin: 0; width: 22px; height: 22px;
+  border: 1.5px solid var(--suave); border-radius: 7px; background: var(--card) center / 15px 15px no-repeat;
+  transition: background-color .12s, border-color .12s;
+}
+.tar-chk:hover input:not(:checked) { border-color: var(--verde); }
+.tar-chk input:checked { background-color: var(--verde); border-color: var(--verde); background-image: var(--marca-chk); }
+.tar-chk input:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+/* Seta desenhada pelo site, na mesma cor do texto da pílula (muda com a situação). */
+.if-st, .esc-st { position: relative; display: inline-flex; }
+.if-st select, .esc-st select { -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 30px; }
+.if-st::after, .esc-st::after {
+  content: ""; position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; pointer-events: none;
+  background: currentColor; -webkit-mask: var(--seta-mask) center / contain no-repeat; mask: var(--seta-mask) center / contain no-repeat;
+}
+:root { --seta-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+.if-st { color: var(--tinta); }
+.item-festa.st-pronto .if-st { color: var(--verde); }
+.item-festa.st-encomendado .if-st { color: var(--ouro-texto); }
+.item-festa.st-orcando .if-st { color: var(--ambar); }
+.esc-st { color: var(--verde); }
+.esc.st-contratado .esc-st { color: #fff; }
+:root[data-theme="dark"] .esc.st-contratado .esc-st { color: var(--bg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .esc.st-contratado .esc-st { color: var(--bg); } }
+.if-st select:focus-visible, .esc-st select:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+@media print { .if-st::after, .esc-st::after { display: none; } }
