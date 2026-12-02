@@ -4973,7 +4973,7 @@
     el.innerHTML = `
       <header class="ev-cab ev-cab-novo">
         <div class="ev-topo">
-          <a class="ev-voltar" href="#eventos">${ic('voltar')}Meus eventos</a>
+          <a class="ev-voltar" href="#eventos">${ic('voltar')}<span class="vt-longo">Meus eventos</span><span class="vt-curto">Eventos</span></a>
           <div class="ev-topo-acoes">
             <a class="btn ev-ver" href="${esc(linkConvite(ev))}" target="_blank" rel="noopener" data-ver-convite>${ic('olho')}Ver convite</a>
             <button type="button" class="btn icone-so" data-acao="editar-evento" title="Editar evento" aria-label="Editar evento">${ic('editar')}</button>

@@ -55,7 +55,17 @@ export default async function () {
   c.verificar(!!rosa && rosa.telefone === '+55 63 99999-1111', `entre fixo e celular, fica o celular (WhatsApp)${rosa ? `: ${rosa.telefone}` : ''}`);
   c.verificar(!!joao && joao.telefone === '', 'contato sem telefone entra só com o nome');
   c.verificar(lista.filter((x) => x.nome === 'Ana Prima').length === 1, 'quem já estava na lista não repete');
-  c.verificar(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '320px: nada passa da tela');
+  const fora = () => p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.right > innerWidth + 1; })
+    .slice(0, 3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(' ')[0]}`));
+  let f = await fora();
+  c.verificar(!f.length, `320px: nada passa da tela${f.length ? ` (${f.join(', ')})` : ''}`);
+  // Letra mais larga (a fonte do Ubuntu, a do sistema enquanto a do site carrega, ou letra maior no celular).
+  await p.addStyleTag({ content: '*{font-family:"DejaVu Sans",Verdana,sans-serif !important}' }); await p.waitForTimeout(200);
+  f = await fora();
+  c.verificar(!f.length, `320px com letra mais larga: nada passa da tela${f.length ? ` (${f.join(', ')})` : ''}`);
+  const cortados = await p.evaluate(() => [...document.querySelectorAll('.conv-fixo .btn, .ev-topo .btn, .aba-cab .btn')]
+    .filter((b) => b.offsetWidth && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent.trim()));
+  c.verificar(!cortados.length, `320px com letra mais larga: nenhum botão com o texto cortado${cortados.length ? ` (${cortados.join(', ')})` : ''}`);
   c.verificar(!p.erros.length, `sem erros${p.erros.length ? `: ${p.erros[0]}` : ''}`);
   if (process.env.TESTE_FOTOS) await p.screenshot({ path: `${process.env.TESTE_FOTOS}/agenda.png` });
   await p.context().close();

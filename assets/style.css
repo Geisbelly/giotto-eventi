@@ -2377,3 +2377,19 @@ html:not(.preco-ok) [data-preco] { visibility: hidden; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .esc.st-contratado .esc-st { color: var(--bg); } }
 .if-st select:focus-visible, .esc-st select:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
 @media print { .if-st::after, .esc-st::after { display: none; } }
+
+/* Topo do evento em tela estreita ou com letra maior: "Meus eventos" vira "Eventos" e, no limite, a linha quebra
+   em vez de empurrar o lápis para fora da tela. */
+.ev-voltar .vt-curto { display: none; }
+.ev-topo { flex-wrap: wrap; row-gap: 8px; }
+.ev-topo-acoes { margin-left: auto; }
+@media (max-width: 380px) {
+  .ev-voltar .vt-longo { display: none; }
+  .ev-voltar .vt-curto { display: inline; }
+  .ev-topo-acoes .btn.ev-ver { padding: 8px 10px; }
+}
+/* Barra de baixo dos convidados com letra larga: o texto do botão quebra em duas linhas em vez de ser cortado. */
+@media (max-width: 760px) {
+  .conv-fixo .btn { white-space: normal; line-height: 1.15; text-align: center; min-width: 0; }
+  .conv-fixo .btn:last-child { flex: 0 1 auto; }
+}
