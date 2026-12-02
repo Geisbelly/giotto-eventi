@@ -2393,3 +2393,14 @@ html:not(.preco-ok) [data-preco] { visibility: hidden; }
   .conv-fixo .btn { white-space: normal; line-height: 1.15; text-align: center; min-width: 0; }
   .conv-fixo .btn:last-child { flex: 0 1 auto; }
 }
+/* "Como chegar" e "Abrir no Maps" com letra larga: o texto quebra em duas linhas em vez de ser cortado. */
+.det-local-acoes .btn { white-space: normal; line-height: 1.15; text-align: center; }
+/* Resumo do evento no celular: a etiqueta ("Publicado", "Grátis"…) desce para baixo do texto em vez de
+   espremê-lo numa palavra por linha. */
+@media (max-width: 440px) {
+  .sec-row:has(> .selo-lib) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 8px; }
+  .sec-row:has(> .selo-lib) > .sec-ic { grid-row: 1 / span 2; align-self: center; }
+  .sec-row:has(> .selo-lib) > .sec-txt { grid-column: 2; grid-row: 1; }
+  .sec-row:has(> .selo-lib) > .selo-lib { grid-column: 2; grid-row: 2; justify-self: start; }
+  .sec-row:has(> .selo-lib) > .sec-seta { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+}

@@ -208,6 +208,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `23-favoritos-atalho` | logado: barra de baixo e atalho "Meus favoritos" na página inicial; link no topo no computador; visitante sem barra |
 | `24-paginas-catalogo` | uma página por local com os dados atuais, sitemap, dados estruturados, acessível, leva ao app |
+| `28-letra-larga` | a 320px, com fonte larga (DejaVu) e letra 12,5% maior, nada passa da tela e nenhum botão fica com o texto cortado nas telas principais |
 | `27-agenda-contatos` | "Da agenda" traz nome e celular, sem repetir nem pegar contato sem nome; sem a agenda no navegador, o botão some e "Colar lista" fica |
 | `26-sem-internet` | depois de uma visita, abre sem internet com o evento, tarefas e cronograma; marcar tarefa sem sinal sobe quando a conexão volta; não guarda fotos nem API |
 | `25-controles-estilo` | caixinhas e listas de escolha desenhadas pelo site em todas as abas do evento, nos dois temas; marcar tarefa salva |
@@ -266,6 +267,8 @@ As telas principais passam no axe-core (WCAG 2.1 AA), a 375px e a 1280px, nos te
 - convite: `--cor-botao` por estilo. Com **Cores → Escolher a cor…** (`convite.estilo = 'personalizada'`, `convite.cor = '#rrggbb'`), os tons saem da cor escolhida no seletor ou digitada em hexadecimal: o escuro (títulos) e o do botão escurecem até ter contraste de leitura. Vale também no HTML próprio do convite (blocos e abertura).
 
 Para repetir a verificação, rode o axe-core com o Playwright nas mesmas telas.
+
+Letra larga ou maior (a fonte do sistema enquanto a do site carrega, ou o tamanho da fonte aumentado no celular) não pode empurrar nada para fora da tela nem cortar o texto dos botões: o teste `28-letra-larga` confere isso a 320px nas telas principais. Botões em linha quebram o texto em duas linhas quando falta espaço, e no topo do evento "Meus eventos" vira "Eventos" em tela estreita.
 
 ## Prévia no WhatsApp e app no celular
 
