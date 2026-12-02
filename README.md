@@ -208,6 +208,7 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `13-organizar-link` | link de organizar junto: criar, aceitar com e sem conta, cancelar, só o dono cria |
 | `23-favoritos-atalho` | logado: barra de baixo e atalho "Meus favoritos" na página inicial; link no topo no computador; visitante sem barra |
 | `24-paginas-catalogo` | uma página por local com os dados atuais, sitemap, dados estruturados, acessível, leva ao app |
+| `27-agenda-contatos` | "Da agenda" traz nome e celular, sem repetir nem pegar contato sem nome; sem a agenda no navegador, o botão some e "Colar lista" fica |
 | `26-sem-internet` | depois de uma visita, abre sem internet com o evento, tarefas e cronograma; marcar tarefa sem sinal sobe quando a conexão volta; não guarda fotos nem API |
 | `25-controles-estilo` | caixinhas e listas de escolha desenhadas pelo site em todas as abas do evento, nos dois temas; marcar tarefa salva |
 | `14-internet-lenta` | o preço chega atrasado em "Criar conta" e o nome já digitado continua no formulário |
@@ -221,6 +222,10 @@ Para rodar só uma parte, passe o nome do caso: `npm test -- vazamento`.
 | `22-filtros-catalogo` | filtros do catálogo sem corte no celular (linhas de borda a borda, busca inteira), seta e caixas no estilo do site, painel ao lado no tablet |
 
 No GitHub, `.github/workflows/testes.yml` roda tudo a cada envio para o `main` e em cada pull request (aba **Actions**). Se aparecer um ✗ vermelho no commit, alguma mudança quebrou uma dessas garantias.
+
+## Convidados da agenda do celular
+
+Na aba Convidados, quem usa Chrome no Android vê **Da agenda** (na barra de baixo e na lista vazia): marca vários contatos de uma vez e eles entram com o nome e o WhatsApp. Entre vários números do contato, fica o celular. Quem já está na lista não repete, contato sem nome fica de fora e o limite do plano grátis vale igual ao de "Colar lista" (as duas usam `adicionarConvidados`). Onde o navegador não oferece a agenda (iPhone, computador), o botão não aparece e "Colar lista" fica no lugar.
 
 ## Sem internet (no dia da festa)
 

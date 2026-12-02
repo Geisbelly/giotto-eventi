@@ -2341,6 +2341,7 @@
       if (a === 'rsvp-atualizar') carregarRsvp(S.paginaEv, { avisar: true });
       if (a === 'rsvp-novo') novaResposta(null);
       if (a === 'conv-importar') importarConvidados();
+      if (a === 'conv-agenda') escolherDaAgenda();
       if (a === 'conv-colar-abrir') { if (S.abaEv !== 'convidados') irAbaEv('convidados'); const d = $('#conv-import'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); $('#conv-colar').focus(); } }
       if (a === 'rec-abrir') abrirRecepcao();
       if (a === 'msg-abrir') abrirMensagens();
@@ -3607,7 +3608,7 @@
     if (!todas.length) {
       return `<div class="conv-vazio">${ic('pessoas')}<p><strong>A lista de convidados está vazia.</strong> Adicione um por um ou cole a lista inteira. Cada convidado recebe um link com o nome dele, e as respostas aparecem aqui.</p>
         <div class="acoes-linha"><button type="button" class="btn ouro" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
-        <button type="button" class="btn" data-acao="conv-colar-abrir">Colar uma lista</button></div></div>`;
+        <button type="button" class="btn" data-acao="conv-colar-abrir">Colar uma lista</button>${TEM_AGENDA ? `<button type="button" class="btn" data-acao="conv-agenda">${ic('pessoas')}Da agenda</button>` : ''}</div></div>`;
     }
     const ls = convFiltradas(ev);
     return `<div class="ctab">
@@ -3639,13 +3640,14 @@
         <p class="meta">A lista e as respostas ficam juntas. Toque no lápis de uma linha para editar o convite ou a resposta.</p></div>
         <div class="acoes-linha">
           <button type="button" class="btn ouro so-largo" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
-          <button type="button" class="btn so-largo" data-acao="conv-colar-abrir">Colar lista</button>
+          <button type="button" class="btn${TEM_AGENDA ? '' : ' so-largo'}" data-acao="conv-colar-abrir">Colar lista</button>
           <button type="button" class="btn" data-acao="rsvp-novo" title="Para quem respondeu e não está na lista">Lançar resposta</button>
           <button type="button" class="btn" data-acao="rec-abrir">${ic('check')}Recepção</button></div></div>
       <details class="conv-cfg conv-import" id="conv-import"><summary>Colar uma lista de convidados</summary>
         <p class="ajuda">Um convidado por linha. Pode ter o WhatsApp e quantas pessoas o convite inclui, por exemplo:<br><code>Família Souza; 63 99999-0000; 4</code><br><code>Tia Ana 63988887777 2</code></p>
         <textarea id="conv-colar" rows="5" placeholder="Família Souza; 63 99999-0000; 4"></textarea>
-        <button type="button" class="btn" data-acao="conv-importar">${ic('mais')}Adicionar à lista</button>
+        <div class="acoes-linha"><button type="button" class="btn" data-acao="conv-importar">${ic('mais')}Adicionar à lista</button>
+        ${TEM_AGENDA ? `<button type="button" class="btn" data-acao="conv-agenda">${ic('pessoas')}Escolher da agenda</button>` : ''}</div>
       </details>
       ${faixaGratisHtml(ev, 'convidados')}
       <div class="cnum-grade conv-nums" id="conv-nums">${convNums(ev)}</div>
@@ -3674,7 +3676,7 @@
         </aside>
       </div>
       <div class="conv-fixo"><button type="button" class="btn primario grande" data-ev-add="convidados">${ic('mais')}Adicionar convidado</button>
-        <button type="button" class="btn grande" data-acao="conv-colar-abrir">Colar lista</button></div>`;
+        ${TEM_AGENDA ? `<button type="button" class="btn grande" data-acao="conv-agenda">${ic('pessoas')}Da agenda</button>` : '<button type="button" class="btn grande" data-acao="conv-colar-abrir">Colar lista</button>'}</div>`;
   }
   function abaConvite(ev) {
     const cv = ev.convite;
@@ -3786,31 +3788,55 @@
       </div>`;
   }
 
-  function importarConvidados() {
-    const ev = evAtual(); const ta = $('#conv-colar');
-    const linhas = (ta ? ta.value : '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  // Núcleo comum de "Colar lista" e "Da agenda": tira repetidos, respeita o plano grátis e avisa o que entrou.
+  function adicionarConvidados(ev, itens, vazio) {
     const tem = new Set(ev.convidados.map((c) => norm(c.nome)));
     let n = 0, rep = 0, cortou = 0;
     const cabe = gratis(ev) ? Math.max(0, limites().convidados - nLista(ev, 'convidados')) : Infinity;
-    for (const lin of linhas.slice(0, 300)) {
+    for (const it of itens.slice(0, 300)) {
+      const nome = String(it.nome || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (!nome) continue;
+      if (tem.has(norm(nome))) { rep++; continue; }
       if (n >= cabe) { cortou++; continue; }
+      tem.add(norm(nome));
+      ev.convidados.push({ id: idCurto(), nome, telefone: it.tel && digitos(it.tel) ? String(it.tel).trim().slice(0, 30) : '', lugares: it.lug ? Number(it.lug) : null });
+      n++;
+    }
+    if (!n && cortou) { abrirLiberar(`ter mais de ${limites().convidados} convidados`); return 0; }
+    if (!n) { toast(rep ? 'Esses nomes já estão na lista.' : vazio); return 0; }
+    salvarEvento(ev);
+    toast(`${plural(n, 'convidado adicionado', 'convidados adicionados')}${rep ? ` (${rep} já ${rep === 1 ? 'estava' : 'estavam'} na lista)` : ''}.`);
+    if (cortou) setTimeout(() => abrirLiberar(`adicionar os outros ${cortou} convidados`), 600);
+    return n;
+  }
+  function importarConvidados() {
+    const ta = $('#conv-colar');
+    const itens = (ta ? ta.value : '').split(/\n+/).map((x) => x.trim()).filter(Boolean).map((lin) => {
       let resto = lin;
       const tel = (resto.match(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\s*\d{4}[\s.-]?\d{4}/) || [])[0] || '';
       if (tel) resto = resto.replace(tel, ' ');
       const lug = (resto.match(/(?:^|[\s;,|-])(\d{1,2})\s*(?:pessoas?|lugares?)?\s*$/i) || [])[1];
       if (lug) resto = resto.replace(/(?:^|[\s;,|-])\d{1,2}\s*(?:pessoas?|lugares?)?\s*$/i, ' ');
-      const nome = resto.replace(/(^|\s)[-–]+(?=\s|$)/g, ' ').replace(/[;,|\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-      if (!nome) continue;
-      if (tem.has(norm(nome))) { rep++; continue; }
-      tem.add(norm(nome));
-      ev.convidados.push({ id: idCurto(), nome, telefone: digitos(tel) ? tel.trim() : '', lugares: lug ? Number(lug) : null });
-      n++;
-    }
-    if (!n && cortou) { abrirLiberar(`ter mais de ${limites().convidados} convidados`); return; }
-    if (!n) { toast(rep ? 'Esses nomes já estão na lista.' : 'Cole um convidado por linha.'); return; }
-    salvarEvento(ev);
-    toast(`${plural(n, 'convidado adicionado', 'convidados adicionados')}${rep ? ` (${rep} já estavam na lista)` : ''}.`);
-    if (cortou) setTimeout(() => abrirLiberar(`adicionar os outros ${cortou} convidados`), 600);
+      const nome = resto.replace(/(^|\s)[-–]+(?=\s|$)/g, ' ').replace(/[;,|\t]+/g, ' ');
+      return { nome, tel, lug };
+    });
+    adicionarConvidados(evAtual(), itens, 'Cole um convidado por linha.');
+  }
+  // Escolher da agenda do celular (Chrome no Android). Onde o navegador não oferece, o botão nem aparece.
+  const TEM_AGENDA = !!(navigator.contacts && navigator.contacts.select && 'ContactsManager' in window);
+  // Entre vários números do contato, prefere o celular brasileiro (o que tem WhatsApp).
+  function telDoContato(tels) {
+    const ls = (tels || []).map((t) => String(t || '').trim()).filter((t) => digitos(t).length >= 8);
+    const cel = ls.find((t) => /^(?:55)?\d{2}9\d{8}$/.test(digitos(t)));
+    return cel || ls[0] || '';
+  }
+  async function escolherDaAgenda() {
+    if (!TEM_AGENDA) return;
+    let cs;
+    try { cs = await navigator.contacts.select(['name', 'tel'], { multiple: true }); } catch { return; /* cancelou ou sem permissão */ }
+    if (!cs || !cs.length) return;
+    const ev = evAtual(); if (!ev) return;
+    adicionarConvidados(ev, cs.map((c) => ({ nome: (c.name || []).find((x) => x && x.trim()) || '', tel: telDoContato(c.tel) })), 'Os contatos escolhidos estão sem nome.');
   }
   function pendentes(ev) {
     const respondeu = new Set(rsvpsDe(ev.id).map((r) => r.convidado).filter(Boolean));
